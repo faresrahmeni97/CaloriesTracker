@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  apiUrl: 'https://calories-tracker-seven-chi.vercel.app',
+  apiUrl: 'https://caloriestracker-jnm8.onrender.com',
 }
