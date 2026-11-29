@@ -1,6 +1,5 @@
 // Production (Vercel). Remplacez par l'URL de votre service Render.
 export const environment = {
   production: true,
-  //apiUrl: 'https://caloriestracker-jnm8.onrender.com',
-  apiUrl: 'http://localhost:5092',
+  apiUrl: 'https://caloriestracker-jnm8.onrender.com'
 };
