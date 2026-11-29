@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:5092',
-};
+  apiUrl: 'https://calories-tracker-seven-chi.vercel.app',
+}

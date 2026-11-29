@@ -1,6 +1,7 @@
 """Convertit le backup SQL Server (Suivi_Calorique) en script Postgres pour app.daily_entries / app.weight_logs.
 
-Usage : python -I import_backup.py <backup.sql> <sortie.sql>
+Usage : python -I import_backup.py <backup.sql> [sortie.sql]
+Avec API_URL et API_TOKEN en variables d'environnement, importe via l'API (sortie.sql facultatif).
 """
 import json
 import os
@@ -9,7 +10,8 @@ import sys
 import urllib.request
 from datetime import date
 
-src, dst = sys.argv[1], sys.argv[2]
+src = sys.argv[1]
+dst = sys.argv[2] if len(sys.argv) > 2 else None
 text = open(src, encoding="utf-8-sig", errors="replace").read()
 
 TOKEN = re.compile(r"CAST\(N?'([^']*)' AS [A-Za-z]+(?:\(\d+, ?\d+\))?\)|CAST\((-?[\d.]+) AS [A-Za-z]+\(\d+, ?\d+\)\)|N'((?:[^']|'')*)'|(NULL)|(-?\d+)")
@@ -59,30 +61,31 @@ for stmt in re.split(r"\r?\nGO\r?\n", text):
     if poids is not None:
         weights.append((d, poids))
 
-lines = [
-    "-- Généré par scripts/import_backup.py : import de l'historique Suivi_Calorique",
-    "-- Idempotent (ON CONFLICT DO NOTHING sur user_id + date). Exige un seul utilisateur dans app.users.",
-    "DO $$",
-    "DECLARE uid uuid;",
-    "BEGIN",
-    "  IF (SELECT count(*) FROM app.users) <> 1 THEN",
-    "    RAISE EXCEPTION 'Attendu exactement 1 utilisateur dans app.users, trouvé %', (SELECT count(*) FROM app.users);",
-    "  END IF;",
-    "  SELECT id INTO uid FROM app.users;",
-    "  INSERT INTO app.daily_entries (id, user_id, date, calories_eaten, calories_burned, protein_g, carbs_g, fat_g, fiber_g, description, created_at) VALUES",
-]
-rows = [
-    f"    (gen_random_uuid(), uid, '{d}', {c}, {b}, {p}, {g}, {f}, {fi}, {q(desc) if desc else 'NULL'}, now())"
-    for d, c, b, p, g, f, fi, desc in entries
-]
-lines.append(",\n".join(rows))
-lines.append("  ON CONFLICT (user_id, date) DO NOTHING;")
-if weights:
-    lines.append("  INSERT INTO app.weight_logs (id, user_id, date, weight_kg, created_at) VALUES")
-    lines.append(",\n".join(f"    (gen_random_uuid(), uid, '{d}', {w}, now())" for d, w in weights))
+if dst:
+    lines = [
+        "-- Généré par scripts/import_backup.py : import de l'historique Suivi_Calorique",
+        "-- Idempotent (ON CONFLICT DO NOTHING sur user_id + date). Exige un seul utilisateur dans app.users.",
+        "DO $$",
+        "DECLARE uid uuid;",
+        "BEGIN",
+        "  IF (SELECT count(*) FROM app.users) <> 1 THEN",
+        "    RAISE EXCEPTION 'Attendu exactement 1 utilisateur dans app.users, trouvé %', (SELECT count(*) FROM app.users);",
+        "  END IF;",
+        "  SELECT id INTO uid FROM app.users;",
+        "  INSERT INTO app.daily_entries (id, user_id, date, calories_eaten, calories_burned, protein_g, carbs_g, fat_g, fiber_g, description, created_at) VALUES",
+    ]
+    rows = [
+        f"    (gen_random_uuid(), uid, '{d}', {c}, {b}, {p}, {g}, {f}, {fi}, {q(desc) if desc else 'NULL'}, now())"
+        for d, c, b, p, g, f, fi, desc in entries
+    ]
+    lines.append(",\n".join(rows))
     lines.append("  ON CONFLICT (user_id, date) DO NOTHING;")
-lines += ["END $$;", ""]
-open(dst, "w", encoding="utf-8").write("\n".join(lines))
+    if weights:
+        lines.append("  INSERT INTO app.weight_logs (id, user_id, date, weight_kg, created_at) VALUES")
+        lines.append(",\n".join(f"    (gen_random_uuid(), uid, '{d}', {w}, now())" for d, w in weights))
+        lines.append("  ON CONFLICT (user_id, date) DO NOTHING;")
+    lines += ["END $$;", ""]
+    open(dst, "w", encoding="utf-8").write("\n".join(lines))
 api, token = os.environ.get("API_URL"), os.environ.get("API_TOKEN")
 if api and token:
     def put(path, body):
