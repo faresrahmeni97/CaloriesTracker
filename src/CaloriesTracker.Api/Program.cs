@@ -56,6 +56,7 @@ app.MapGoalsEndpoints();
 app.MapDailyEntryEndpoints();
 app.MapWeightEndpoints();
 app.MapStatsEndpoints();
+app.MapShareEndpoints();
 app.MapApiKeyEndpoints();
 app.MapCaloriesMcp();
 

@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IUserGoalsRepository, UserGoalsRepository>();
         services.AddScoped<IDailyEntryRepository, DailyEntryRepository>();
         services.AddScoped<IWeightLogRepository, WeightLogRepository>();
+        services.AddScoped<ITrackingShareRepository, TrackingShareRepository>();
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))

@@ -1,14 +1,26 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
+import { ViewContext } from '../../core/view-context';
 import { EntryEditor } from '../entry/entry-editor';
 
-/** Coquille de l'app connectée : contenu + barre d'onglets translucide + éditeur de journée. */
+/** Coquille de l'app connectée : bandeau du suivi consulté + contenu + barre d'onglets translucide + éditeur de journée. */
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, RouterLink, RouterLinkActive, EntryEditor],
   template: `
+    @if (view.viewed(); as v) {
+      <div class="viewing" role="status" animate.enter="fade-in">
+        <span class="who">
+          <b>Suivi de {{ v.displayName }}</b>
+          <small>{{ v.permission === 'readWrite' ? 'Consultation et saisie' : 'Consultation seule' }}</small>
+        </span>
+        <button type="button" class="btn ghost" (click)="backToMine()">Mon suivi</button>
+      </div>
+    }
+
     <router-outlet />
 
     <nav class="tabbar" aria-label="Navigation principale">
@@ -35,6 +47,9 @@ import { EntryEditor } from '../entry/entry-editor';
           <circle cx="14" cy="10" r="5" /><path d="M5 24c1.5-5 5-7 9-7s7.5 2 9 7" />
         </svg>
         <span>Profil</span>
+        @if (store.pendingShareRequests() > 0) {
+          <i class="badge" [attr.aria-label]="store.pendingShareRequests() + ' demande(s) de partage'">{{ store.pendingShareRequests() }}</i>
+        }
       </a>
     </nav>
 
@@ -43,6 +58,51 @@ import { EntryEditor } from '../entry/entry-editor';
     }
   `,
   styles: `
+    .viewing {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+      background: rgba(10, 132, 255, 0.18);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 0.5px solid var(--separator);
+    }
+    .who {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      font-size: 15px;
+    }
+    .who b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .who small {
+      color: var(--text-2);
+      font-size: 12px;
+    }
+    .badge {
+      position: absolute;
+      top: 0;
+      left: calc(50% + 6px);
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 9px;
+      background: var(--bad);
+      color: #fff;
+      font-size: 11px;
+      font-style: normal;
+      font-weight: 700;
+      line-height: 18px;
+      text-align: center;
+    }
     .tabbar {
       position: fixed;
       left: 0;
@@ -65,6 +125,7 @@ import { EntryEditor } from '../entry/entry-editor';
       align-items: center;
       gap: 2px;
       padding: 4px 0;
+      position: relative;
       color: #8e8e93;
       font-size: 10px;
       font-weight: 500;
@@ -90,4 +151,20 @@ import { EntryEditor } from '../entry/entry-editor';
 })
 export class Shell {
   protected readonly store = inject(TrackingStore);
+  protected readonly view = inject(ViewContext);
+  private readonly router = inject(Router);
+
+  constructor() {
+    inject(TrackingApi)
+      .getShares()
+      .subscribe({
+        next: o => this.store.pendingShareRequests.set(o.incoming.filter(s => s.status === 'pending').length),
+        error: () => undefined,
+      });
+  }
+
+  protected backToMine(): void {
+    this.store.viewProfile(null);
+    this.router.navigateByUrl('/summary');
+  }
 }

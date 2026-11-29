@@ -2,6 +2,7 @@ using CaloriesTracker.Application.Dtos.ApiKeys;
 using CaloriesTracker.Application.Dtos.Auth;
 using CaloriesTracker.Application.Dtos.Entries;
 using CaloriesTracker.Application.Dtos.Goals;
+using CaloriesTracker.Application.Dtos.Shares;
 using CaloriesTracker.Application.Dtos.Stats;
 using CaloriesTracker.Application.Dtos.Weights;
 
@@ -50,4 +51,14 @@ public interface IApiKeyService
     Task RevokeAsync(Guid userId, Guid id, CancellationToken ct = default);
     /// <summary>Retourne l'appelant si le secret est une clé active, sinon null.</summary>
     Task<ApiKeyPrincipal?> AuthenticateAsync(string secret, CancellationToken ct = default);
+}
+
+public interface IShareService
+{
+    Task<SharesOverviewDto> GetOverviewAsync(Guid userId, CancellationToken ct = default);
+    Task<ShareDto> RequestAsync(Guid viewerId, RequestShareRequest request, CancellationToken ct = default);
+    Task<ShareDto> AcceptAsync(Guid ownerId, Guid id, SetSharePermissionRequest request, CancellationToken ct = default);
+    Task<ShareDto> SetPermissionAsync(Guid ownerId, Guid id, SetSharePermissionRequest request, CancellationToken ct = default);
+    /// <summary>Refus, retrait (propriétaire), annulation ou départ (lecteur).</summary>
+    Task DeleteAsync(Guid userId, Guid id, CancellationToken ct = default);
 }

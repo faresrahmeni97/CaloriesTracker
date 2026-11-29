@@ -31,11 +31,27 @@ frontend/                          application Angular
 | `GET /api/entries?from&to`, `GET/PUT/DELETE /api/entries/{yyyy-MM-dd}` | Une ligne par jour : totaux et description |
 | `GET /api/weights?from&to`, `PUT/DELETE /api/weights/{date}` | Pesées |
 | `GET /api/stats?period=week\|month\|sixMonths\|year&date=&today=` | KPIs et séries pour les graphiques |
+| `GET /api/shares`, `POST /api/shares/requests`, `POST /api/shares/{id}/accept`, `PUT/DELETE /api/shares/{id}` | Partage du suivi entre comptes (voir plus bas) |
 | `GET/POST /api/api-keys`, `DELETE /api/api-keys/{id}` | Clés d'accès du serveur MCP (JWT uniquement) |
 | `POST /mcp` | Serveur MCP (voir plus bas) |
 | `GET /health` | Health check utilisé par Render |
 
 Swagger est exposé à `/swagger` dans tous les environnements, y compris en production.
+
+## Partage du suivi
+
+Un utilisateur peut consulter le suivi d'un autre, une fois que celui-ci a accepté.
+
+1. **Demander.** Dans **Profil → Partage**, B saisit l'email du compte de A et l'accès souhaité, puis envoie la demande.
+2. **Accepter.** A voit un badge sur l'onglet Profil. Sous **Demandes reçues**, A choisit le niveau puis **Accepter**, ou **Refuser** :
+   - **Consultation seule** : B voit les journées, les pesées, les objectifs et les statistiques de A.
+   - **Consultation et saisie** : B peut aussi saisir, modifier et supprimer des journées et des pesées de A.
+3. **Consulter.** Sous **Suivis partagés avec moi**, B touche **Consulter**. Le Résumé, les Tendances et le Journal affichent alors le suivi de A, avec un bandeau « Suivi de A » en haut. **Mon suivi** dans ce bandeau ramène au sien.
+4. **Gérer.** A peut changer le niveau ou retirer l'accès à tout moment (**Ont accès à mon suivi**). B peut quitter un suivi ou annuler une demande.
+
+Le partage est à sens unique : si A veut aussi voir le suivi de B, A fait sa propre demande. Les objectifs ne se modifient que sur son propre compte.
+
+Côté API, les routes de suivi (`/api/entries`, `/api/weights`, `/api/stats`, `GET /api/goals`) acceptent un paramètre `ownerId` facultatif. Sans lui, on lit son propre suivi. Avec lui, le serveur vérifie qu'un partage accepté existe : lecture pour GET, « consultation et saisie » pour PUT et DELETE. Sinon il répond 403.
 
 ## Serveur MCP
 
@@ -48,8 +64,9 @@ L'API expose un serveur MCP (transport HTTP, sans session) sur `/mcp`. Il fait p
 | `parse_meal_text`, `save_day_from_text` | « Analyser le texte » : lit le tableau de Claude et enregistre la journée |
 | `list_weights`, `log_weight`, `delete_weight` | Pesées |
 | `get_stats` | Résumé et Tendances (`week`, `month`, `sixMonths`, `year`) |
+| `list_shared_profiles` | Suivis partagés avec moi. Leur `ownerId` se passe aux autres outils pour lire ou saisir chez l'autre |
 
-Ne sont volontairement pas exposés : inscription, connexion, changement de mot de passe et gestion des clés, qui restent réservés à l'application web.
+Ne sont volontairement pas exposés : inscription, connexion, changement de mot de passe, gestion des clés et des partages (demander, accepter, retirer), qui restent réservés à l'application web.
 
 **Authentification.** `/mcp` accepte soit le JWT de l'application, soit une clé d'accès personnelle (`ct_...`), plus pratique car elle n'expire pas toutes les 15 minutes. Une clé n'est acceptée que sur `/mcp`.
 

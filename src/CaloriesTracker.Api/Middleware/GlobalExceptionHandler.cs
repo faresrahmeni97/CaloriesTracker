@@ -19,6 +19,7 @@ public sealed class GlobalExceptionHandler(
             },
             NotFoundException => Problem(StatusCodes.Status404NotFound, "Ressource introuvable", exception.Message),
             ConflictException => Problem(StatusCodes.Status409Conflict, "Conflit", exception.Message),
+            ForbiddenException => Problem(StatusCodes.Status403Forbidden, "Accès refusé", exception.Message),
             UnauthorizedException => Problem(StatusCodes.Status401Unauthorized, "Non autorisé", exception.Message),
             BadHttpRequestException bad => Problem(bad.StatusCode, "Requête invalide", "Paramètres de requête invalides."),
             _ => Problem(StatusCodes.Status500InternalServerError, "Erreur interne", "Une erreur inattendue est survenue.")

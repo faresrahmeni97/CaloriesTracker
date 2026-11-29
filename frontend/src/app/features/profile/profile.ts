@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth/auth.service';
 import { TrackingStore } from '../../core/tracking-store';
+import { ViewContext } from '../../core/view-context';
 import { describeError } from '../auth/auth-page';
 import { ApiKeysSection } from './api-keys-section';
+import { SharingSection } from './sharing-section';
 import { GoalsDraft, draftFrom, toUpsert } from '../onboarding/goals-draft';
 
 interface GoalField {
@@ -31,7 +33,7 @@ const FIELDS: GoalField[] = [
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, ApiKeysSection],
+  imports: [FormsModule, ApiKeysSection, SharingSection],
   template: `
     <main class="page">
       <h1 class="large-title">Profil</h1>
@@ -45,7 +47,12 @@ const FIELDS: GoalField[] = [
       </section>
 
       <h2 class="section-title">Objectifs</h2>
-      @if (draft(); as d) {
+      @if (view.viewed(); as v) {
+        <section class="card">
+          <p class="muted note">Vous consultez le suivi de {{ v.displayName }}. Revenez au vôtre pour modifier vos objectifs.</p>
+          <button type="button" class="btn secondary" (click)="store.viewProfile(null)">Revenir à mon suivi</button>
+        </section>
+      } @else if (draft(); as d) {
         <form class="card" (ngSubmit)="saveGoals(d)">
           @if (goalsMsg()) {
             <div [class]="goalsOk() ? 'ok-banner' : 'error-banner'" role="status">{{ goalsMsg() }}</div>
@@ -73,6 +80,8 @@ const FIELDS: GoalField[] = [
           <button class="btn" type="submit" [disabled]="savingGoals()">{{ savingGoals() ? 'Enregistrement…' : 'Enregistrer les objectifs' }}</button>
         </form>
       }
+
+      <app-sharing-section />
 
       <app-api-keys-section />
 
@@ -123,6 +132,10 @@ const FIELDS: GoalField[] = [
       font-size: 13px;
       margin: 10px 4px 0;
     }
+    .note {
+      margin: 0 0 14px;
+      font-size: 15px;
+    }
     .logout {
       margin-top: 28px;
     }
@@ -143,7 +156,8 @@ const FIELDS: GoalField[] = [
 })
 export class Profile {
   protected readonly auth = inject(AuthService);
-  private readonly store = inject(TrackingStore);
+  protected readonly store = inject(TrackingStore);
+  protected readonly view = inject(ViewContext);
 
   protected readonly fields = FIELDS;
   protected readonly draft = signal<GoalsDraft | null>(null);
@@ -158,7 +172,12 @@ export class Profile {
   protected newPwd = '';
 
   constructor() {
-    this.store.loadGoals(true).then(g => this.draft.set(draftFrom(g)));
+    this.store.loadGoals(true);
+    // Formulaire = ses propres objectifs ; vide pendant la consultation d'un autre suivi.
+    effect(() => {
+      const g = this.store.goals();
+      this.draft.set(this.view.isOther() || !g ? null : draftFrom(g));
+    });
   }
 
   protected saveGoals(d: GoalsDraft): void {

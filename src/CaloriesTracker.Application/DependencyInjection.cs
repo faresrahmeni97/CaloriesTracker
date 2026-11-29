@@ -1,3 +1,4 @@
+using CaloriesTracker.Application.Interfaces.Security;
 using CaloriesTracker.Application.Interfaces.Services;
 using CaloriesTracker.Application.Services;
 using FluentValidation;
@@ -18,6 +19,8 @@ public static class DependencyInjection
         services.AddScoped<IDailyEntryService, DailyEntryService>();
         services.AddScoped<IWeightService, WeightService>();
         services.AddScoped<IStatsService, StatsService>();
+        services.AddScoped<IShareService, ShareService>();
+        services.AddScoped<ITrackingAccess, TrackingAccess>();
 
         return services;
     }

@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<UserGoals> UserGoals => Set<UserGoals>();
     public DbSet<DailyEntry> DailyEntries => Set<DailyEntry>();
     public DbSet<WeightLog> WeightLogs => Set<WeightLog>();
+    public DbSet<TrackingShare> TrackingShares => Set<TrackingShare>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

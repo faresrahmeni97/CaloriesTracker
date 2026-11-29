@@ -11,17 +11,18 @@ public static class DailyEntryEndpoints
     {
         var group = app.MapGroup("/api/entries")
             .WithTags("Entries")
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithDescription(OwnerHelp.Text);
 
-        group.MapGet("/", async (DateOnly from, DateOnly to, IDailyEntryService entries, ICurrentUser user, CancellationToken ct) =>
-                Results.Ok(await entries.GetRangeAsync(user.RequireId(), from, to, ct)))
+        group.MapGet("/", async (DateOnly from, DateOnly to, Guid? ownerId, IDailyEntryService entries, ITrackingAccess access, CancellationToken ct) =>
+                Results.Ok(await entries.GetRangeAsync(await access.ReadAsync(ownerId, ct), from, to, ct)))
             .WithName("GetEntries")
             .WithSummary("Journées saisies entre deux dates incluses (yyyy-MM-dd).")
             .Produces<IReadOnlyList<DailyEntryDto>>()
             .ProducesValidationProblem();
 
-        group.MapGet("/{date}", async (DateOnly date, IDailyEntryService entries, ICurrentUser user, CancellationToken ct) =>
-                await entries.GetByDateAsync(user.RequireId(), date, ct) is { } entry
+        group.MapGet("/{date}", async (DateOnly date, Guid? ownerId, IDailyEntryService entries, ITrackingAccess access, CancellationToken ct) =>
+                await entries.GetByDateAsync(await access.ReadAsync(ownerId, ct), date, ct) is { } entry
                     ? Results.Ok(entry)
                     : Results.NoContent())
             .WithName("GetEntry")
@@ -29,9 +30,9 @@ public static class DailyEntryEndpoints
             .Produces<DailyEntryDto>()
             .Produces(StatusCodes.Status204NoContent);
 
-        group.MapPut("/{date}", async (DateOnly date, UpsertDailyEntryRequest request, IDailyEntryService entries, ICurrentUser user, CancellationToken ct) =>
+        group.MapPut("/{date}", async (DateOnly date, Guid? ownerId, UpsertDailyEntryRequest request, IDailyEntryService entries, ITrackingAccess access, CancellationToken ct) =>
             {
-                var (entry, created) = await entries.UpsertAsync(user.RequireId(), date, request, ct);
+                var (entry, created) = await entries.UpsertAsync(await access.WriteAsync(ownerId, ct), date, request, ct);
                 return created ? Results.Created($"/api/entries/{date:yyyy-MM-dd}", entry) : Results.Ok(entry);
             })
             .WithValidation<UpsertDailyEntryRequest>()
@@ -40,9 +41,9 @@ public static class DailyEntryEndpoints
             .Produces<DailyEntryDto>()
             .Produces<DailyEntryDto>(StatusCodes.Status201Created);
 
-        group.MapDelete("/{date}", async (DateOnly date, IDailyEntryService entries, ICurrentUser user, CancellationToken ct) =>
+        group.MapDelete("/{date}", async (DateOnly date, Guid? ownerId, IDailyEntryService entries, ITrackingAccess access, CancellationToken ct) =>
             {
-                await entries.DeleteAsync(user.RequireId(), date, ct);
+                await entries.DeleteAsync(await access.WriteAsync(ownerId, ct), date, ct);
                 return Results.NoContent();
             })
             .WithName("DeleteEntry")

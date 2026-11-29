@@ -10,11 +10,12 @@ public static class StatsEndpoints
     {
         var group = app.MapGroup("/api/stats")
             .WithTags("Stats")
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithDescription(OwnerHelp.Text);
 
-        group.MapGet("/", async (string period, DateOnly? date, DateOnly? today, IStatsService stats, ICurrentUser user, CancellationToken ct) =>
+        group.MapGet("/", async (string period, DateOnly? date, DateOnly? today, Guid? ownerId, IStatsService stats, ITrackingAccess access, CancellationToken ct) =>
                 Enum.TryParse<StatsPeriod>(period, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
-                    ? Results.Ok(await stats.GetAsync(user.RequireId(), parsed, date, today, ct))
+                    ? Results.Ok(await stats.GetAsync(await access.ReadAsync(ownerId, ct), parsed, date, today, ct))
                     : Results.ValidationProblem(new Dictionary<string, string[]>
                     {
                         [nameof(period)] = [$"Valeurs possibles : {string.Join(", ", Enum.GetNames<StatsPeriod>())}."]

@@ -8,6 +8,7 @@ using CaloriesTracker.Application.Exceptions;
 using CaloriesTracker.Application.Interfaces.Security;
 using CaloriesTracker.Application.Interfaces.Services;
 using CaloriesTracker.Application.Parsing;
+using CaloriesTracker.Domain.Enums;
 using FluentValidation;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -16,7 +17,8 @@ using AppValidationException = CaloriesTracker.Application.Exceptions.Validation
 namespace CaloriesTracker.Api.Mcp;
 
 /// <summary>
-/// Outils MCP : mêmes actions que l'application web, sur les données de l'utilisateur authentifié.
+/// Outils MCP : mêmes actions que l'application web, sur les données de l'utilisateur authentifié
+/// ou d'un utilisateur qui lui a partagé son suivi (paramètre ownerId).
 /// Chaque outil passe par les mêmes services et validateurs que l'API REST.
 /// </summary>
 [McpServerToolType]
@@ -26,10 +28,14 @@ public sealed class CaloriesTools(
     IDailyEntryService entries,
     IWeightService weights,
     IStatsService stats,
+    IShareService shares,
+    ITrackingAccess access,
     ICurrentUser user,
     IServiceProvider services)
 {
     private const string DateHelp = "Date au format yyyy-MM-dd.";
+    private const string OwnerHelp =
+        "Id d'un autre utilisateur dont vous consultez le suivi (voir list_shared_profiles). Absent : votre propre suivi.";
 
     // ── Profil et objectifs ────────────────────────────────────────────────
 
@@ -45,7 +51,8 @@ public sealed class CaloriesTools(
 
     [McpServerTool(Name = "get_goals", ReadOnly = true)]
     [Description("Objectifs : calories max, calories actives, protéines min, fibres min, poids de départ et cible.")]
-    public Task<GoalsDto> GetGoals(CancellationToken ct) => Run(() => goals.GetAsync(user.RequireId(), ct));
+    public Task<GoalsDto> GetGoals([Description(OwnerHelp)] Guid? ownerId = null, CancellationToken ct = default) =>
+        Run(async () => await goals.GetAsync(await access.ReadAsync(ownerId, ct), ct));
 
     [McpServerTool(Name = "set_goals", Idempotent = true)]
     [Description("Crée (onboarding) ou remplace les objectifs. Tous les champs sont réécrits : lisez d'abord get_goals pour modifier une valeur.")]
@@ -66,20 +73,34 @@ public sealed class CaloriesTools(
             dailyCaloriesMax, activeCaloriesGoal, maintenanceCalories, proteinMinG, fiberMinG,
             carbsMaxG, fatMaxG, initialWeightKg, targetWeightKg, heightCm, startDate)), ct));
 
+    [McpServerTool(Name = "list_shared_profiles", ReadOnly = true)]
+    [Description("Utilisateurs qui vous ont donné accès à leur suivi (ownerId à passer aux autres outils) et niveau : " +
+                 "Read = consultation, ReadWrite = consultation et saisie. Les demandes se gèrent dans l'application web.")]
+    public Task<object> ListSharedProfiles(CancellationToken ct) =>
+        Run<object>(async () =>
+        {
+            var overview = await shares.GetOverviewAsync(user.RequireId(), ct);
+            return overview.Outgoing
+                .Where(s => s.Status == ShareStatus.Accepted)
+                .Select(s => new { ownerId = s.Owner.Id, s.Owner.DisplayName, s.Owner.Email, s.Permission })
+                .ToList();
+        });
+
     // ── Journées ───────────────────────────────────────────────────────────
 
     [McpServerTool(Name = "get_day", ReadOnly = true)]
     [Description("Journée saisie à cette date (totaux et description), ou null s'il n'y a pas de saisie.")]
-    public Task<DailyEntryDto?> GetDay([Description(DateHelp)] DateOnly date, CancellationToken ct) =>
-        Run(() => entries.GetByDateAsync(user.RequireId(), date, ct));
+    public Task<DailyEntryDto?> GetDay([Description(DateHelp)] DateOnly date, [Description(OwnerHelp)] Guid? ownerId = null, CancellationToken ct = default) =>
+        Run(async () => await entries.GetByDateAsync(await access.ReadAsync(ownerId, ct), date, ct));
 
     [McpServerTool(Name = "list_days", ReadOnly = true)]
     [Description("Journées saisies entre deux dates incluses (400 jours max). C'est le journal de l'application.")]
     public Task<IReadOnlyList<DailyEntryDto>> ListDays(
         [Description("Début, " + DateHelp)] DateOnly from,
         [Description("Fin incluse, " + DateHelp)] DateOnly to,
-        CancellationToken ct) =>
-        Run(() => entries.GetRangeAsync(user.RequireId(), from, to, ct));
+        [Description(OwnerHelp)] Guid? ownerId = null,
+        CancellationToken ct = default) =>
+        Run(async () => await entries.GetRangeAsync(await access.ReadAsync(ownerId, ct), from, to, ct));
 
     [McpServerTool(Name = "save_day", Idempotent = true)]
     [Description("Crée ou remplace la journée (une seule ligne par date). Tous les champs sont réécrits. " +
@@ -93,12 +114,13 @@ public sealed class CaloriesTools(
         [Description("Lipides en g.")] decimal fatG,
         [Description("Fibres en g.")] decimal fiberG,
         [Description("Détail de la journée (tableau des repas, notes).")] string? description = null,
+        [Description(OwnerHelp)] Guid? ownerId = null,
         CancellationToken ct = default) =>
         Run<object>(async () =>
         {
             var request = Validated(new UpsertDailyEntryRequest(
                 caloriesEaten, caloriesBurned, proteinG, carbsG, fatG, fiberG, description));
-            var (entry, created) = await entries.UpsertAsync(user.RequireId(), date, request, ct);
+            var (entry, created) = await entries.UpsertAsync(await access.WriteAsync(ownerId, ct), date, request, ct);
             return new { created, entry };
         });
 
@@ -117,10 +139,11 @@ public sealed class CaloriesTools(
         [Description(DateHelp)] DateOnly date,
         [Description("Tableau et notes de la journée.")] string text,
         [Description("Calories actives brûlées, si absentes du texte.")] int? caloriesBurned = null,
+        [Description(OwnerHelp)] Guid? ownerId = null,
         CancellationToken ct = default) =>
         Run<object>(async () =>
         {
-            var userId = user.RequireId();
+            var userId = await access.WriteAsync(ownerId, ct);
             var parsed = MealTextParser.Extract(text);
             var existing = await entries.GetByDateAsync(userId, date, ct);
 
@@ -147,10 +170,10 @@ public sealed class CaloriesTools(
 
     [McpServerTool(Name = "delete_day", Destructive = true, Idempotent = true)]
     [Description("Supprime la journée saisie à cette date.")]
-    public Task<string> DeleteDay([Description(DateHelp)] DateOnly date, CancellationToken ct) =>
+    public Task<string> DeleteDay([Description(DateHelp)] DateOnly date, [Description(OwnerHelp)] Guid? ownerId = null, CancellationToken ct = default) =>
         Run(async () =>
         {
-            await entries.DeleteAsync(user.RequireId(), date, ct);
+            await entries.DeleteAsync(await access.WriteAsync(ownerId, ct), date, ct);
             return $"Journée du {date:yyyy-MM-dd} supprimée.";
         });
 
@@ -161,27 +184,29 @@ public sealed class CaloriesTools(
     public Task<IReadOnlyList<WeightLogDto>> ListWeights(
         [Description("Début, " + DateHelp)] DateOnly from,
         [Description("Fin incluse, " + DateHelp)] DateOnly to,
-        CancellationToken ct) =>
-        Run(() => weights.GetRangeAsync(user.RequireId(), from, to, ct));
+        [Description(OwnerHelp)] Guid? ownerId = null,
+        CancellationToken ct = default) =>
+        Run(async () => await weights.GetRangeAsync(await access.ReadAsync(ownerId, ct), from, to, ct));
 
     [McpServerTool(Name = "log_weight", Idempotent = true)]
     [Description("Enregistre ou remplace la pesée d'une date.")]
     public Task<object> LogWeight(
         [Description(DateHelp)] DateOnly date,
         [Description("Poids en kg (25-400).")] decimal weightKg,
-        CancellationToken ct) =>
+        [Description(OwnerHelp)] Guid? ownerId = null,
+        CancellationToken ct = default) =>
         Run<object>(async () =>
         {
-            var (log, created) = await weights.UpsertAsync(user.RequireId(), date, Validated(new UpsertWeightRequest(weightKg)), ct);
+            var (log, created) = await weights.UpsertAsync(await access.WriteAsync(ownerId, ct), date, Validated(new UpsertWeightRequest(weightKg)), ct);
             return new { created, weight = log };
         });
 
     [McpServerTool(Name = "delete_weight", Destructive = true, Idempotent = true)]
     [Description("Supprime la pesée d'une date.")]
-    public Task<string> DeleteWeight([Description(DateHelp)] DateOnly date, CancellationToken ct) =>
+    public Task<string> DeleteWeight([Description(DateHelp)] DateOnly date, [Description(OwnerHelp)] Guid? ownerId = null, CancellationToken ct = default) =>
         Run(async () =>
         {
-            await weights.DeleteAsync(user.RequireId(), date, ct);
+            await weights.DeleteAsync(await access.WriteAsync(ownerId, ct), date, ct);
             return $"Pesée du {date:yyyy-MM-dd} supprimée.";
         });
 
@@ -193,12 +218,13 @@ public sealed class CaloriesTools(
         [Description("week, month, sixMonths ou year.")] string period,
         [Description("Une date dans la période voulue (yyyy-MM-dd) ; la période en cours par défaut.")] DateOnly? date = null,
         [Description("Date du jour côté utilisateur (yyyy-MM-dd), pour la série de jours consécutifs.")] DateOnly? today = null,
+        [Description(OwnerHelp)] Guid? ownerId = null,
         CancellationToken ct = default) =>
-        Run(() =>
+        Run(async () =>
         {
             if (!Enum.TryParse<StatsPeriod>(period, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
                 throw new AppValidationException(nameof(period), $"Valeurs possibles : {string.Join(", ", Enum.GetNames<StatsPeriod>())}.");
-            return stats.GetAsync(user.RequireId(), parsed, date, today, ct);
+            return await stats.GetAsync(await access.ReadAsync(ownerId, ct), parsed, date, today, ct);
         });
 
     // ── Outils internes ────────────────────────────────────────────────────

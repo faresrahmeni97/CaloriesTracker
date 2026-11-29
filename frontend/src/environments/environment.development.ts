@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  apiUrl: 'https://caloriestracker-jnm8.onrender.com',
+  apiUrl: 'http://localhost:5092',
 }

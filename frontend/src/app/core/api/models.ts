@@ -144,3 +144,28 @@ export interface CreatedApiKey {
   key: ApiKey;
   secret: string;
 }
+
+export type SharePermission = 'read' | 'readWrite';
+export type ShareStatus = 'pending' | 'accepted';
+
+export interface ShareUser {
+  id: string;
+  displayName: string;
+  email: string;
+}
+
+export interface Share {
+  id: string;
+  owner: ShareUser;
+  viewer: ShareUser;
+  status: ShareStatus;
+  permission: SharePermission;
+  createdAt: string;
+  respondedAt: string | null;
+}
+
+/** incoming : qui voit (ou demande à voir) mon suivi. outgoing : les suivis que je vois (ou demande à voir). */
+export interface SharesOverview {
+  incoming: Share[];
+  outgoing: Share[];
+}

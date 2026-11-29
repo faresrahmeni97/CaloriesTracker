@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { DailyEntry } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
+import { ViewContext } from '../../core/view-context';
 import { addDays, addMonths, formatLongDay, formatMonth, n0, toIso, todayIso, fromIso } from '../../core/util/dates';
 import { ActivityRings } from '../../shared/activity-rings';
 import { dayRings } from '../../shared/day-rings';
@@ -95,6 +97,8 @@ import { dayRings } from '../../shared/day-rings';
   `,
 })
 export class History {
+  private readonly view = inject(ViewContext);
+  private readonly router = inject(Router);
   private readonly api = inject(TrackingApi);
   private readonly store = inject(TrackingStore);
 
@@ -152,6 +156,7 @@ export class History {
 
   protected open(date: string): void {
     this.store.selectedDate.set(date);
-    this.store.openEditor(date);
+    if (this.view.canWrite()) this.store.openEditor(date);
+    else this.router.navigateByUrl('/summary');
   }
 }

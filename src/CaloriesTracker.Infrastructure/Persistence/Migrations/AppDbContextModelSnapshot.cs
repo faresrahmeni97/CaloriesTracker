@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129205820_AddApiKeys";
+    public override string LastMigrationId => "20261129215927_AddTrackingShares";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -200,6 +200,61 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_refresh_tokens_user_id");
 
                 b.ToTable("refresh_tokens", "app");
+            });
+
+        modelBuilder.Entity("CaloriesTracker.Domain.Entities.TrackingShare", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<string>("Permission")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("permission");
+
+                b.Property<DateTime?>("RespondedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("responded_at");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("ViewerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("viewer_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_tracking_shares");
+
+                b.HasIndex("ViewerId")
+                    .HasDatabaseName("ix_tracking_shares_viewer_id");
+
+                b.HasIndex("OwnerId", "ViewerId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_tracking_shares_owner_id_viewer_id");
+
+                b.ToTable("tracking_shares", "app", t =>
+                    {
+                        t.HasCheckConstraint("ck_tracking_shares_not_self", "owner_id <> viewer_id");
+                    });
             });
 
         modelBuilder.Entity("CaloriesTracker.Domain.Entities.User", b =>
@@ -398,6 +453,27 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_refresh_tokens_users_user_id");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("CaloriesTracker.Domain.Entities.TrackingShare", b =>
+            {
+                b.HasOne("CaloriesTracker.Domain.Entities.User", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_tracking_shares_users_owner_id");
+
+                b.HasOne("CaloriesTracker.Domain.Entities.User", "Viewer")
+                    .WithMany()
+                    .HasForeignKey("ViewerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_tracking_shares_users_viewer_id");
+
+                b.Navigation("Owner");
+
+                b.Navigation("Viewer");
             });
 
         modelBuilder.Entity("CaloriesTracker.Domain.Entities.UserGoals", b =>

@@ -3,40 +3,56 @@ import { Observable, firstValueFrom, tap } from 'rxjs';
 import { Goals, UpsertGoals } from './api/models';
 import { TrackingApi } from './api/tracking-api';
 import { todayIso } from './util/dates';
+import { ViewContext, ViewedProfile } from './view-context';
 
 /**
- * État partagé entre les écrans : objectifs, éditeur de journée ouvert,
+ * État partagé entre les écrans : objectifs, éditeur de journée ouvert, suivi consulté,
  * et un compteur de révision que les pages écoutent pour se recharger.
  */
 @Injectable({ providedIn: 'root' })
 export class TrackingStore {
   private readonly api = inject(TrackingApi);
+  private readonly view = inject(ViewContext);
 
   readonly goals = signal<Goals | null>(null);
   readonly selectedDate = signal(todayIso());
   readonly editorDate = signal<string | null>(null);
   readonly revision = signal(0);
+  /** Demandes d'accès à mon suivi en attente de réponse (badge de l'onglet Profil). */
+  readonly pendingShareRequests = signal(0);
 
   readonly hasGoals = computed(() => this.goals() !== null);
 
   async loadGoals(force = false): Promise<Goals | null> {
     if (this.goals() && !force) return this.goals();
+    const ownerId = this.view.viewed()?.ownerId;
     const g = await firstValueFrom(this.api.getGoals());
-    this.goals.set(g);
+    // Ignore une réponse arrivée après un changement de suivi.
+    if (this.view.viewed()?.ownerId === ownerId) this.goals.set(g);
     return g;
   }
 
   saveGoals(body: UpsertGoals): Observable<Goals> {
     return this.api.saveGoals(body).pipe(
       tap(g => {
-        this.goals.set(g);
+        if (!this.view.isOther()) this.goals.set(g);
         this.bump();
       }),
     );
   }
 
+  /** Bascule sur le suivi d'un autre utilisateur, ou revient au sien (null). */
+  viewProfile(profile: ViewedProfile | null): void {
+    this.view.viewed.set(profile);
+    this.goals.set(null);
+    this.editorDate.set(null);
+    this.selectedDate.set(todayIso());
+    this.loadGoals(true).catch(() => undefined);
+    this.bump();
+  }
+
   openEditor(date: string): void {
-    this.editorDate.set(date);
+    if (this.view.canWrite()) this.editorDate.set(date);
   }
 
   closeEditor(): void {
@@ -48,8 +64,10 @@ export class TrackingStore {
   }
 
   reset(): void {
+    this.view.viewed.set(null);
     this.goals.set(null);
     this.editorDate.set(null);
     this.selectedDate.set(todayIso());
+    this.pendingShareRequests.set(0);
   }
 }

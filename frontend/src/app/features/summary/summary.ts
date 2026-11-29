@@ -5,6 +5,7 @@ import { DailyEntry, Stats } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { TrackingStore } from '../../core/tracking-store';
+import { ViewContext } from '../../core/view-context';
 import {
   addDays,
   formatLongDay,
@@ -69,14 +70,18 @@ interface MacroBar {
       } @else {
         <div class="stagger">
           <!-- Anneaux du jour -->
-          <section class="card rings-card pressable" (click)="edit()">
+          <section class="card rings-card" [class.pressable]="canWrite()" (click)="edit()">
             @if (!entry()) {
               <div class="empty">
                 <app-activity-rings [data]="rings()" [size]="150" />
                 <div>
                   <div class="value-lg">Aucune saisie</div>
-                  <p class="muted">Collez le résumé de Claude ou saisissez vos totaux.</p>
-                  <button class="btn" type="button">Saisir la journée</button>
+                  @if (canWrite()) {
+                    <p class="muted">Collez le résumé de Claude ou saisissez vos totaux.</p>
+                    <button class="btn" type="button">Saisir la journée</button>
+                  } @else {
+                    <p class="muted">Rien n'a été saisi ce jour-là.</p>
+                  }
                 </div>
               </div>
             } @else {
@@ -153,7 +158,9 @@ interface MacroBar {
 
             <h2 class="section-title">
               Repas
-              <button class="btn ghost" type="button" (click)="edit()">Modifier</button>
+              @if (canWrite()) {
+                <button class="btn ghost" type="button" (click)="edit()">Modifier</button>
+              }
             </h2>
             <section class="card">
               @if (e.description) {
@@ -318,6 +325,7 @@ export class Summary {
   private readonly api = inject(TrackingApi);
   private readonly auth = inject(AuthService);
   protected readonly store = inject(TrackingStore);
+  protected readonly canWrite = inject(ViewContext).canWrite;
 
   protected readonly today = todayIso();
   protected readonly weekStart = signal(startOfWeek(this.store.selectedDate()));

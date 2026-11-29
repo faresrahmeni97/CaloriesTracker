@@ -4,11 +4,12 @@ import { provideRouter, withComponentInputBinding, withViewTransitions } from '@
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
+import { sharedViewInterceptor } from './core/shared-view.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, sharedViewInterceptor])),
     provideRouter(routes, withComponentInputBinding(), withViewTransitions()),
     // Restaure la session avant la première navigation (les guards lisent l'utilisateur).
     provideAppInitializer(() => inject(AuthService).restoreSession()),

@@ -1,5 +1,6 @@
 using CaloriesTracker.Application.Dtos.Entries;
 using CaloriesTracker.Application.Dtos.Goals;
+using CaloriesTracker.Application.Dtos.Shares;
 using CaloriesTracker.Application.Dtos.Weights;
 using FluentValidation;
 
@@ -39,4 +40,18 @@ public sealed class UpsertDailyEntryRequestValidator : AbstractValidator<UpsertD
 public sealed class UpsertWeightRequestValidator : AbstractValidator<UpsertWeightRequest>
 {
     public UpsertWeightRequestValidator() => RuleFor(x => x.WeightKg).InclusiveBetween(25m, 400m);
+}
+
+public sealed class RequestShareRequestValidator : AbstractValidator<RequestShareRequest>
+{
+    public RequestShareRequestValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.Permission).IsInEnum();
+    }
+}
+
+public sealed class SetSharePermissionRequestValidator : AbstractValidator<SetSharePermissionRequest>
+{
+    public SetSharePermissionRequestValidator() => RuleFor(x => x.Permission).IsInEnum();
 }

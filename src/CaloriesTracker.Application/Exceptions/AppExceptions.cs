@@ -6,6 +6,8 @@ public sealed class NotFoundException(string message) : AppException(message);
 
 public sealed class ConflictException(string message) : AppException(message);
 
+public sealed class ForbiddenException(string message = "Accès refusé.") : AppException(message);
+
 public sealed class UnauthorizedException(string message = "Non autorisé.") : AppException(message);
 
 public sealed class ValidationException(IDictionary<string, string[]> errors)
