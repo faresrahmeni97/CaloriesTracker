@@ -1,0 +1,14 @@
+using CaloriesTracker.Domain.Common;
+
+namespace CaloriesTracker.Domain.Entities;
+
+public class RefreshToken : BaseEntity
+{
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    public string TokenHash { get; set; } = string.Empty;
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+
+    public bool IsActive(DateTime utcNow) => RevokedAt is null && ExpiresAt > utcNow;
+}

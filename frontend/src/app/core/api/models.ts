@@ -1,0 +1,125 @@
+export interface UserDto {
+  id: string;
+  email: string;
+  displayName: string;
+  role: string;
+  onboardingCompleted: boolean;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
+  user: UserDto;
+}
+
+export interface Goals {
+  dailyCaloriesMax: number;
+  activeCaloriesGoal: number;
+  maintenanceCalories: number | null;
+  proteinMinG: number;
+  fiberMinG: number;
+  carbsMaxG: number | null;
+  fatMaxG: number | null;
+  initialWeightKg: number;
+  targetWeightKg: number | null;
+  heightCm: number | null;
+  startDate: string;
+  updatedAt?: string | null;
+}
+
+export type UpsertGoals = Omit<Goals, 'updatedAt' | 'startDate'> & { startDate: string | null };
+
+export interface DailyEntry {
+  id: string;
+  date: string;
+  caloriesEaten: number;
+  caloriesBurned: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export type UpsertEntry = Pick<
+  DailyEntry,
+  'caloriesEaten' | 'caloriesBurned' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG' | 'description'
+>;
+
+export interface WeightLog {
+  id: string;
+  date: string;
+  weightKg: number;
+}
+
+export type StatsPeriod = 'week' | 'month' | 'sixMonths' | 'year';
+export type StatsGranularity = 'day' | 'week' | 'month';
+
+export interface StatsBucket {
+  start: string;
+  end: string;
+  daysLogged: number;
+  caloriesEaten: number;
+  caloriesBurned: number;
+  netCalories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  weightKg: number | null;
+}
+
+export interface StatsSummary {
+  daysInPeriod: number;
+  daysLogged: number;
+  avgCaloriesEaten: number;
+  avgCaloriesBurned: number;
+  avgNetCalories: number;
+  avgProteinG: number;
+  avgCarbsG: number;
+  avgFatG: number;
+  avgFiberG: number;
+  totalCaloriesEaten: number;
+  totalCaloriesBurned: number;
+  daysUnderCalorieMax: number;
+  daysProteinGoalMet: number;
+  daysFiberGoalMet: number;
+  daysBurnGoalMet: number;
+  estimatedDeficitKcal: number | null;
+  estimatedFatLossKg: number | null;
+}
+
+export interface WeightSummary {
+  initialKg: number;
+  targetKg: number | null;
+  currentKg: number | null;
+  currentDate: string | null;
+  changeSinceStartKg: number | null;
+  periodStartKg: number | null;
+  periodEndKg: number | null;
+  periodChangeKg: number | null;
+  progressToTargetPct: number | null;
+}
+
+export interface Stats {
+  period: StatsPeriod;
+  granularity: StatsGranularity;
+  from: string;
+  to: string;
+  buckets: StatsBucket[];
+  summary: StatsSummary;
+  weight: WeightSummary | null;
+  currentStreakDays: number;
+}
+
+export interface ProblemDetails {
+  title?: string;
+  detail?: string;
+  status?: number;
+  errors?: Record<string, string[]>;
+}

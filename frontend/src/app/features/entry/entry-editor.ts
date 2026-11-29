@@ -1,0 +1,268 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Observable, forkJoin, of } from 'rxjs';
+import { TrackingApi } from '../../core/api/tracking-api';
+import { TrackingStore } from '../../core/tracking-store';
+import { formatLongDay } from '../../core/util/dates';
+import { extractTotals } from '../../core/util/meal-parser';
+import { Sheet } from '../../shared/sheet';
+import { describeError } from '../auth/auth-page';
+
+interface Draft {
+  caloriesEaten: number | null;
+  caloriesBurned: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  fiberG: number | null;
+  description: string;
+  weightKg: number | null;
+}
+
+const EMPTY: Draft = {
+  caloriesEaten: null,
+  caloriesBurned: null,
+  proteinG: null,
+  carbsG: null,
+  fatG: null,
+  fiberG: null,
+  description: '',
+  weightKg: null,
+};
+
+@Component({
+  selector: 'app-entry-editor',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, Sheet],
+  template: `
+    <app-sheet [title]="title()" (closed)="close()">
+      <button sheet-action type="button" class="btn ghost save" [disabled]="saving() || loading()" (click)="save()">OK</button>
+
+      @if (error()) {
+        <div class="error-banner" role="alert">{{ error() }}</div>
+      }
+
+      <label class="field">
+        <span>Description de la journée</span>
+        <textarea
+          class="textarea"
+          name="description"
+          [(ngModel)]="d.description"
+          placeholder="Collez ici le tableau renvoyé par Claude (Aliment | kcal | Prot | Gluc | Lip …) ou décrivez vos repas."
+          rows="6"
+        ></textarea>
+      </label>
+      <div class="parse">
+        <button type="button" class="btn secondary" (click)="analyse()" [disabled]="!d.description.trim()">
+          Analyser le texte et remplir les totaux
+        </button>
+        @if (parseInfo()) {
+          <p class="muted info" aria-live="polite">{{ parseInfo() }}</p>
+        }
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <span><i class="swatch" style="background: var(--c-calories)"></i>Mangées</span>
+          <div class="input-suffix">
+            <input class="input" type="number" inputmode="numeric" name="ce" [(ngModel)]="d.caloriesEaten" required />
+            <em>kcal</em>
+          </div>
+        </label>
+        <label class="field">
+          <span><i class="swatch" style="background: var(--c-burned)"></i>Actives brûlées</span>
+          <div class="input-suffix">
+            <input class="input" type="number" inputmode="numeric" name="cb" [(ngModel)]="d.caloriesBurned" />
+            <em>kcal</em>
+          </div>
+        </label>
+        <label class="field">
+          <span><i class="swatch" style="background: var(--c-protein)"></i>Protéines</span>
+          <div class="input-suffix">
+            <input class="input" type="number" inputmode="decimal" step="0.1" name="p" [(ngModel)]="d.proteinG" />
+            <em>g</em>
+          </div>
+        </label>
+        <label class="field">
+          <span><i class="swatch" style="background: var(--c-carbs)"></i>Glucides</span>
+          <div class="input-suffix">
+            <input class="input" type="number" inputmode="decimal" step="0.1" name="c" [(ngModel)]="d.carbsG" />
+            <em>g</em>
+          </div>
+        </label>
+        <label class="field">
+          <span><i class="swatch" style="background: var(--c-fat)"></i>Lipides</span>
+          <div class="input-suffix">
+            <input class="input" type="number" inputmode="decimal" step="0.1" name="l" [(ngModel)]="d.fatG" />
+            <em>g</em>
+          </div>
+        </label>
+        <label class="field">
+          <span><i class="swatch" style="background: var(--c-fiber)"></i>Fibres</span>
+          <div class="input-suffix">
+            <input class="input" type="number" inputmode="decimal" step="0.1" name="f" [(ngModel)]="d.fiberG" />
+            <em>g</em>
+          </div>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Poids du jour (optionnel)</span>
+        <div class="input-suffix">
+          <input class="input" type="number" inputmode="decimal" step="0.1" name="w" [(ngModel)]="d.weightKg" />
+          <em>kg</em>
+        </div>
+      </label>
+
+      <button type="button" class="btn" [disabled]="saving() || loading()" (click)="save()">
+        {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+      </button>
+      @if (exists()) {
+        <button type="button" class="btn danger" [disabled]="saving()" (click)="remove()">Supprimer cette journée</button>
+      }
+    </app-sheet>
+  `,
+  styles: `
+    .save {
+      font-weight: 600;
+    }
+    .parse {
+      margin: -2px 0 18px;
+    }
+    .parse .btn {
+      font-size: 15px;
+      padding: 11px 14px;
+    }
+    .info {
+      font-size: 13px;
+      margin: 8px 4px 0;
+    }
+    .btn.danger {
+      margin-top: 8px;
+    }
+  `,
+})
+export class EntryEditor implements OnInit {
+  readonly date = input.required<string>();
+
+  private readonly api = inject(TrackingApi);
+  private readonly store = inject(TrackingStore);
+
+  protected d: Draft = { ...EMPTY };
+  protected readonly loading = signal(true);
+  protected readonly saving = signal(false);
+  protected readonly exists = signal(false);
+  private hadWeight = false;
+  protected readonly error = signal<string | null>(null);
+  protected readonly parseInfo = signal<string | null>(null);
+  protected readonly title = signal('');
+
+  ngOnInit(): void {
+    const date = this.date();
+    this.title.set(formatLongDay(date));
+    forkJoin({ entry: this.api.getEntry(date), weights: this.api.getWeights(date, date) }).subscribe({
+      next: ({ entry, weights }) => {
+        if (entry) {
+          this.exists.set(true);
+          this.d = {
+            caloriesEaten: entry.caloriesEaten,
+            caloriesBurned: entry.caloriesBurned,
+            proteinG: entry.proteinG,
+            carbsG: entry.carbsG,
+            fatG: entry.fatG,
+            fiberG: entry.fiberG,
+            description: entry.description ?? '',
+            weightKg: null,
+          };
+        }
+        this.hadWeight = weights.length > 0;
+        this.d = { ...this.d, weightKg: weights[0]?.weightKg ?? null };
+        this.loading.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.error.set(describeError(err));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected analyse(): void {
+    const t = extractTotals(this.d.description);
+    const found: string[] = [];
+    const apply = <K extends keyof Draft>(key: K, value: Draft[K] | undefined, label: string) => {
+      if (value != null) {
+        this.d = { ...this.d, [key]: value };
+        found.push(label);
+      }
+    };
+    apply('caloriesEaten', t.caloriesEaten, 'calories');
+    apply('proteinG', t.proteinG, 'protéines');
+    apply('carbsG', t.carbsG, 'glucides');
+    apply('fatG', t.fatG, 'lipides');
+    apply('fiberG', t.fiberG, 'fibres');
+    apply('caloriesBurned', t.caloriesBurned, 'actives brûlées');
+    this.parseInfo.set(
+      found.length
+        ? `Rempli : ${found.join(', ')}. Vérifiez avant d'enregistrer.`
+        : "Aucun total reconnu. Le texte doit contenir un tableau avec une ligne « Total ».",
+    );
+  }
+
+  protected save(): void {
+    const d = this.d;
+    if (d.caloriesEaten == null || (d.caloriesEaten as unknown) === '') {
+      this.error.set('Indiquez au moins les calories mangées.');
+      return;
+    }
+    const num = (v: number | null) => (v == null || (v as unknown) === '' ? 0 : +v);
+    const date = this.date();
+
+    this.saving.set(true);
+    this.error.set(null);
+
+    const weight = d.weightKg == null || (d.weightKg as unknown) === '' ? null : +d.weightKg;
+    const weight$: Observable<unknown> =
+      weight != null ? this.api.saveWeight(date, weight) : this.hadWeight ? this.api.deleteWeight(date) : of(null);
+
+    forkJoin([
+      this.api.saveEntry(date, {
+        caloriesEaten: num(d.caloriesEaten),
+        caloriesBurned: num(d.caloriesBurned),
+        proteinG: num(d.proteinG),
+        carbsG: num(d.carbsG),
+        fatG: num(d.fatG),
+        fiberG: num(d.fiberG),
+        description: d.description.trim() || null,
+      }),
+      weight$,
+    ]).subscribe({
+      next: () => this.done(),
+      error: (err: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.error.set(describeError(err));
+      },
+    });
+  }
+
+  protected remove(): void {
+    if (!confirm('Supprimer la saisie de cette journée ?')) return;
+    this.saving.set(true);
+    this.api.deleteEntry(this.date()).subscribe({
+      next: () => this.done(),
+      error: (err: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.error.set(describeError(err));
+      },
+    });
+  }
+
+  protected close(): void {
+    this.store.closeEditor();
+  }
+
+  private done(): void {
+    this.store.bump();
+    this.store.closeEditor();
+  }
+}
