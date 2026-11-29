@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth/auth.service';
 import { TrackingStore } from '../../core/tracking-store';
 import { describeError } from '../auth/auth-page';
+import { ApiKeysSection } from './api-keys-section';
 import { GoalsDraft, draftFrom, toUpsert } from '../onboarding/goals-draft';
 
 interface GoalField {
@@ -30,7 +31,7 @@ const FIELDS: GoalField[] = [
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, ApiKeysSection],
   template: `
     <main class="page">
       <h1 class="large-title">Profil</h1>
@@ -72,6 +73,8 @@ const FIELDS: GoalField[] = [
           <button class="btn" type="submit" [disabled]="savingGoals()">{{ savingGoals() ? 'Enregistrement…' : 'Enregistrer les objectifs' }}</button>
         </form>
       }
+
+      <app-api-keys-section />
 
       <h2 class="section-title">Sécurité</h2>
       <form class="card" (ngSubmit)="changePassword()" #pf="ngForm">

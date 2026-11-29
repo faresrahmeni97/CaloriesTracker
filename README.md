@@ -53,9 +53,10 @@ Ne sont volontairement pas exposés : inscription, connexion, changement de mot 
 
 **Authentification.** `/mcp` accepte soit le JWT de l'application, soit une clé d'accès personnelle (`ct_...`), plus pratique car elle n'expire pas toutes les 15 minutes. Une clé n'est acceptée que sur `/mcp`.
 
-1. Connectez-vous dans Swagger (`POST /api/auth/login`, puis **Authorize** avec l'`accessToken`).
-2. `POST /api/api-keys` avec `{ "name": "Claude", "expiresInDays": 90 }` (`expiresInDays` est facultatif). Le secret n'est renvoyé qu'une fois : copiez-le.
-3. `DELETE /api/api-keys/{id}` révoque une clé. Dix clés actives au maximum.
+1. Dans l'application, ouvrez **Profil → Accès Claude (MCP)** et touchez **Nouvelle clé**. Le secret n'est affiché qu'une fois : copiez-le, avec la commande toute prête pour Claude Code.
+2. Le même écran liste les clés (dernière utilisation, expiration) et permet de les révoquer. Dix clés actives au maximum.
+
+Côté API : `GET/POST /api/api-keys` et `DELETE /api/api-keys/{id}`, avec le JWT de l'application.
 
 **Brancher Claude** (remplacez `<clé>` par le secret) :
 

@@ -2,9 +2,9 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { DailyEntry, Goals, Stats, StatsPeriod, UpsertEntry, UpsertGoals, WeightLog } from './models';
+import { ApiKey, CreateApiKey, CreatedApiKey, DailyEntry, Goals, Stats, StatsPeriod, UpsertEntry, UpsertGoals, WeightLog } from './models';
 
-/** Accès aux endpoints métier (objectifs, journées, poids, stats). */
+/** Accès aux endpoints métier (objectifs, journées, poids, stats, clés MCP). */
 @Injectable({ providedIn: 'root' })
 export class TrackingApi {
   private readonly http = inject(HttpClient);
@@ -44,6 +44,18 @@ export class TrackingApi {
 
   deleteWeight(date: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/weights/${date}`);
+  }
+
+  getApiKeys(): Observable<ApiKey[]> {
+    return this.http.get<ApiKey[]>(`${this.base}/api/api-keys`);
+  }
+
+  createApiKey(body: CreateApiKey): Observable<CreatedApiKey> {
+    return this.http.post<CreatedApiKey>(`${this.base}/api/api-keys`, body);
+  }
+
+  revokeApiKey(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/api-keys/${id}`);
   }
 
   getStats(period: StatsPeriod, date: string, today: string): Observable<Stats> {

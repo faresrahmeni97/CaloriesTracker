@@ -123,3 +123,24 @@ export interface ProblemDetails {
   status?: number;
   errors?: Record<string, string[]>;
 }
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface CreateApiKey {
+  name: string;
+  expiresInDays: number | null;
+}
+
+/** Le secret n'est renvoyé qu'à la création. */
+export interface CreatedApiKey {
+  key: ApiKey;
+  secret: string;
+}
