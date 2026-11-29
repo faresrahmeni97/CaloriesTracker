@@ -10,6 +10,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<UserGoals> UserGoals => Set<UserGoals>();
     public DbSet<DailyEntry> DailyEntries => Set<DailyEntry>();
     public DbSet<WeightLog> WeightLogs => Set<WeightLog>();

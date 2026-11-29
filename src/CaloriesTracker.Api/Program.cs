@@ -17,6 +17,7 @@ builder.Services
     .AddJwtAuth(builder.Configuration)
     .AddFrontendCors(builder.Configuration)
     .AddAuthRateLimiting()
+    .AddCaloriesMcp()
     .AddSwaggerDocs();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -55,6 +56,8 @@ app.MapGoalsEndpoints();
 app.MapDailyEntryEndpoints();
 app.MapWeightEndpoints();
 app.MapStatsEndpoints();
+app.MapApiKeyEndpoints();
+app.MapCaloriesMcp();
 
 if (app.Configuration.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()))
 {

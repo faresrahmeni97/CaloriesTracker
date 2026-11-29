@@ -1,3 +1,4 @@
+using CaloriesTracker.Application.Dtos.ApiKeys;
 using CaloriesTracker.Application.Dtos.Auth;
 using FluentValidation;
 
@@ -43,5 +44,14 @@ public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePas
             .Matches("[A-Za-z]").WithMessage("Le mot de passe doit contenir une lettre.")
             .Matches("[0-9]").WithMessage("Le mot de passe doit contenir un chiffre.")
             .NotEqual(x => x.CurrentPassword).WithMessage("Le nouveau mot de passe doit être différent.");
+    }
+}
+
+public sealed class CreateApiKeyRequestValidator : AbstractValidator<CreateApiKeyRequest>
+{
+    public CreateApiKeyRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(60);
+        RuleFor(x => x.ExpiresInDays).InclusiveBetween(1, 365).When(x => x.ExpiresInDays.HasValue);
     }
 }

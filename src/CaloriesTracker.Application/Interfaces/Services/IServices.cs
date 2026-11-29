@@ -1,3 +1,4 @@
+using CaloriesTracker.Application.Dtos.ApiKeys;
 using CaloriesTracker.Application.Dtos.Auth;
 using CaloriesTracker.Application.Dtos.Entries;
 using CaloriesTracker.Application.Dtos.Goals;
@@ -40,4 +41,13 @@ public interface IWeightService
 public interface IStatsService
 {
     Task<StatsDto> GetAsync(Guid userId, StatsPeriod period, DateOnly? anchor, DateOnly? today, CancellationToken ct = default);
+}
+
+public interface IApiKeyService
+{
+    Task<IReadOnlyList<ApiKeyDto>> ListAsync(Guid userId, CancellationToken ct = default);
+    Task<CreatedApiKeyDto> CreateAsync(Guid userId, CreateApiKeyRequest request, CancellationToken ct = default);
+    Task RevokeAsync(Guid userId, Guid id, CancellationToken ct = default);
+    /// <summary>Retourne l'appelant si le secret est une clé active, sinon null.</summary>
+    Task<ApiKeyPrincipal?> AuthenticateAsync(string secret, CancellationToken ct = default);
 }

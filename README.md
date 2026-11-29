@@ -31,9 +31,48 @@ frontend/                          application Angular
 | `GET /api/entries?from&to`, `GET/PUT/DELETE /api/entries/{yyyy-MM-dd}` | Une ligne par jour : totaux et description |
 | `GET /api/weights?from&to`, `PUT/DELETE /api/weights/{date}` | Pesées |
 | `GET /api/stats?period=week\|month\|sixMonths\|year&date=&today=` | KPIs et séries pour les graphiques |
+| `GET/POST /api/api-keys`, `DELETE /api/api-keys/{id}` | Clés d'accès du serveur MCP (JWT uniquement) |
+| `POST /mcp` | Serveur MCP (voir plus bas) |
 | `GET /health` | Health check utilisé par Render |
 
 Swagger est exposé à `/swagger` dans tous les environnements, y compris en production.
+
+## Serveur MCP
+
+L'API expose un serveur MCP (transport HTTP, sans session) sur `/mcp`. Il fait pour l'utilisateur connecté la même chose que l'application web, avec les mêmes services et validateurs.
+
+| Outil | Équivalent dans l'application |
+|---|---|
+| `get_profile`, `get_goals`, `set_goals` | Profil, onboarding, objectifs |
+| `list_days`, `get_day`, `save_day`, `delete_day` | Journal et feuille de saisie d'une journée |
+| `parse_meal_text`, `save_day_from_text` | « Analyser le texte » : lit le tableau de Claude et enregistre la journée |
+| `list_weights`, `log_weight`, `delete_weight` | Pesées |
+| `get_stats` | Résumé et Tendances (`week`, `month`, `sixMonths`, `year`) |
+
+Ne sont volontairement pas exposés : inscription, connexion, changement de mot de passe et gestion des clés, qui restent réservés à l'application web.
+
+**Authentification.** `/mcp` accepte soit le JWT de l'application, soit une clé d'accès personnelle (`ct_...`), plus pratique car elle n'expire pas toutes les 15 minutes. Une clé n'est acceptée que sur `/mcp`.
+
+1. Connectez-vous dans Swagger (`POST /api/auth/login`, puis **Authorize** avec l'`accessToken`).
+2. `POST /api/api-keys` avec `{ "name": "Claude", "expiresInDays": 90 }` (`expiresInDays` est facultatif). Le secret n'est renvoyé qu'une fois : copiez-le.
+3. `DELETE /api/api-keys/{id}` révoque une clé. Dix clés actives au maximum.
+
+**Brancher Claude** (remplacez `<clé>` par le secret) :
+
+```bash
+claude mcp add --transport http calories https://caloriestracker-jnm8.onrender.com/mcp --header "Authorization: Bearer <clé>"
+```
+
+Pour Claude Desktop, passez par le pont `mcp-remote` dans `claude_desktop_config.json` :
+
+```json
+{ "mcpServers": { "calories": { "command": "npx", "args": [
+  "-y", "mcp-remote", "https://caloriestracker-jnm8.onrender.com/mcp",
+  "--header", "Authorization:${CALORIES_AUTH}" ],
+  "env": { "CALORIES_AUTH": "Bearer <clé>" } } } }
+```
+
+Le connecteur personnalisé de claude.ai exige OAuth, que l'API ne propose pas : il ne peut pas s'y connecter.
 
 ## Lancer en local
 

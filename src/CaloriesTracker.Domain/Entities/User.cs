@@ -12,6 +12,7 @@ public class User : BaseEntity
 
     public UserGoals? Goals { get; set; }
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
+    public ICollection<ApiKey> ApiKeys { get; set; } = new List<ApiKey>();
     public ICollection<DailyEntry> DailyEntries { get; set; } = new List<DailyEntry>();
     public ICollection<WeightLog> WeightLogs { get; set; } = new List<WeightLog>();
 }

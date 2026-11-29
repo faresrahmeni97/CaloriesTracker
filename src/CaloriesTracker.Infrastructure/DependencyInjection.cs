@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IUserGoalsRepository, UserGoalsRepository>();
         services.AddScoped<IDailyEntryRepository, DailyEntryRepository>();
         services.AddScoped<IWeightLogRepository, WeightLogRepository>();

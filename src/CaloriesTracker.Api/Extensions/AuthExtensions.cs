@@ -1,5 +1,6 @@
 using System.Text;
 using CaloriesTracker.Infrastructure.Security;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -8,12 +9,19 @@ namespace CaloriesTracker.Api.Extensions;
 public static class AuthExtensions
 {
     public const string AdminOnly = "AdminOnly";
+    private const string SmartScheme = "JwtOrApiKey";
 
     public static IServiceCollection AddJwtAuth(this IServiceCollection services, IConfiguration configuration)
     {
         var jwt = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        services.AddAuthentication(SmartScheme)
+            .AddPolicyScheme(SmartScheme, SmartScheme, options =>
+                options.ForwardDefaultSelector = context =>
+                    ApiKeyAuthenticationHandler.AppliesTo(context.Request)
+                        ? ApiKeyAuthenticationHandler.SchemeName
+                        : JwtBearerDefaults.AuthenticationScheme)
+            .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null)
             .AddJwtBearer(options =>
             {
                 options.MapInboundClaims = false;

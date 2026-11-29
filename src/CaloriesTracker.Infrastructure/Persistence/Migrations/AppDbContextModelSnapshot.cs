@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129170035_InitialCreate";
+    public override string LastMigrationId => "20261129205820_AddApiKeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,68 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("CaloriesTracker.Domain.Entities.ApiKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTime?>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("KeyHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("key_hash");
+
+                b.Property<DateTime?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Prefix")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("prefix");
+
+                b.Property<DateTime?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("revoked_at");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_api_keys");
+
+                b.HasIndex("KeyHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_api_keys_key_hash");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_api_keys_user_id");
+
+                b.ToTable("api_keys", "app");
+            });
 
         modelBuilder.Entity("CaloriesTracker.Domain.Entities.DailyEntry", b =>
             {
@@ -302,6 +364,18 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("weight_logs", "app");
             });
 
+        modelBuilder.Entity("CaloriesTracker.Domain.Entities.ApiKey", b =>
+            {
+                b.HasOne("CaloriesTracker.Domain.Entities.User", "User")
+                    .WithMany("ApiKeys")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_api_keys_users_user_id");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("CaloriesTracker.Domain.Entities.DailyEntry", b =>
             {
                 b.HasOne("CaloriesTracker.Domain.Entities.User", "User")
@@ -352,6 +426,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("CaloriesTracker.Domain.Entities.User", b =>
             {
+                b.Navigation("ApiKeys");
+
                 b.Navigation("DailyEntries");
 
                 b.Navigation("Goals");

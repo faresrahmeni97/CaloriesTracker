@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
 
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IApiKeyService, ApiKeyService>();
         services.AddScoped<IGoalsService, GoalsService>();
         services.AddScoped<IDailyEntryService, DailyEntryService>();
         services.AddScoped<IWeightService, WeightService>();

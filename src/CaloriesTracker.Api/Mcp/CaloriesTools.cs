@@ -1,0 +1,235 @@
+using System.ComponentModel;
+using CaloriesTracker.Application.Dtos.Auth;
+using CaloriesTracker.Application.Dtos.Entries;
+using CaloriesTracker.Application.Dtos.Goals;
+using CaloriesTracker.Application.Dtos.Stats;
+using CaloriesTracker.Application.Dtos.Weights;
+using CaloriesTracker.Application.Exceptions;
+using CaloriesTracker.Application.Interfaces.Security;
+using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Parsing;
+using FluentValidation;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+using AppValidationException = CaloriesTracker.Application.Exceptions.ValidationException;
+
+namespace CaloriesTracker.Api.Mcp;
+
+/// <summary>
+/// Outils MCP : mêmes actions que l'application web, sur les données de l'utilisateur authentifié.
+/// Chaque outil passe par les mêmes services et validateurs que l'API REST.
+/// </summary>
+[McpServerToolType]
+public sealed class CaloriesTools(
+    IAuthService auth,
+    IGoalsService goals,
+    IDailyEntryService entries,
+    IWeightService weights,
+    IStatsService stats,
+    ICurrentUser user,
+    IServiceProvider services)
+{
+    private const string DateHelp = "Date au format yyyy-MM-dd.";
+
+    // ── Profil et objectifs ────────────────────────────────────────────────
+
+    [McpServerTool(Name = "get_profile", ReadOnly = true)]
+    [Description("Profil de l'utilisateur connecté, avec ses objectifs (null tant que l'onboarding n'est pas fait).")]
+    public Task<object> GetProfile(CancellationToken ct) =>
+        Run<object>(async () =>
+        {
+            var me = await auth.GetMeAsync(user.RequireId(), ct);
+            GoalsDto? currentGoals = me.OnboardingCompleted ? await goals.GetAsync(me.Id, ct) : null;
+            return new { user = me, goals = currentGoals };
+        });
+
+    [McpServerTool(Name = "get_goals", ReadOnly = true)]
+    [Description("Objectifs : calories max, calories actives, protéines min, fibres min, poids de départ et cible.")]
+    public Task<GoalsDto> GetGoals(CancellationToken ct) => Run(() => goals.GetAsync(user.RequireId(), ct));
+
+    [McpServerTool(Name = "set_goals", Idempotent = true)]
+    [Description("Crée (onboarding) ou remplace les objectifs. Tous les champs sont réécrits : lisez d'abord get_goals pour modifier une valeur.")]
+    public Task<GoalsDto> SetGoals(
+        [Description("Calories max par jour (500-10000).")] int dailyCaloriesMax,
+        [Description("Objectif de calories actives brûlées par jour (0-5000).")] int activeCaloriesGoal,
+        [Description("Protéines minimum par jour, en g.")] int proteinMinG,
+        [Description("Fibres minimum par jour, en g.")] int fiberMinG,
+        [Description("Poids de départ en kg (25-400).")] decimal initialWeightKg,
+        [Description("Calories de maintenance, si connues.")] int? maintenanceCalories = null,
+        [Description("Glucides max par jour, en g.")] int? carbsMaxG = null,
+        [Description("Lipides max par jour, en g.")] int? fatMaxG = null,
+        [Description("Poids cible en kg.")] decimal? targetWeightKg = null,
+        [Description("Taille en cm.")] int? heightCm = null,
+        [Description("Date de début du suivi (yyyy-MM-dd) ; aujourd'hui par défaut à la création.")] DateOnly? startDate = null,
+        CancellationToken ct = default) =>
+        Run(() => goals.UpsertAsync(user.RequireId(), Validated(new UpsertGoalsRequest(
+            dailyCaloriesMax, activeCaloriesGoal, maintenanceCalories, proteinMinG, fiberMinG,
+            carbsMaxG, fatMaxG, initialWeightKg, targetWeightKg, heightCm, startDate)), ct));
+
+    // ── Journées ───────────────────────────────────────────────────────────
+
+    [McpServerTool(Name = "get_day", ReadOnly = true)]
+    [Description("Journée saisie à cette date (totaux et description), ou null s'il n'y a pas de saisie.")]
+    public Task<DailyEntryDto?> GetDay([Description(DateHelp)] DateOnly date, CancellationToken ct) =>
+        Run(() => entries.GetByDateAsync(user.RequireId(), date, ct));
+
+    [McpServerTool(Name = "list_days", ReadOnly = true)]
+    [Description("Journées saisies entre deux dates incluses (400 jours max). C'est le journal de l'application.")]
+    public Task<IReadOnlyList<DailyEntryDto>> ListDays(
+        [Description("Début, " + DateHelp)] DateOnly from,
+        [Description("Fin incluse, " + DateHelp)] DateOnly to,
+        CancellationToken ct) =>
+        Run(() => entries.GetRangeAsync(user.RequireId(), from, to, ct));
+
+    [McpServerTool(Name = "save_day", Idempotent = true)]
+    [Description("Crée ou remplace la journée (une seule ligne par date). Tous les champs sont réécrits. " +
+                 "Pour enregistrer le tableau d'un repas tel que Claude le produit, préférez save_day_from_text.")]
+    public Task<object> SaveDay(
+        [Description(DateHelp)] DateOnly date,
+        [Description("Calories mangées.")] int caloriesEaten,
+        [Description("Calories actives brûlées.")] int caloriesBurned,
+        [Description("Protéines en g.")] decimal proteinG,
+        [Description("Glucides en g.")] decimal carbsG,
+        [Description("Lipides en g.")] decimal fatG,
+        [Description("Fibres en g.")] decimal fiberG,
+        [Description("Détail de la journée (tableau des repas, notes).")] string? description = null,
+        CancellationToken ct = default) =>
+        Run<object>(async () =>
+        {
+            var request = Validated(new UpsertDailyEntryRequest(
+                caloriesEaten, caloriesBurned, proteinG, carbsG, fatG, fiberG, description));
+            var (entry, created) = await entries.UpsertAsync(user.RequireId(), date, request, ct);
+            return new { created, entry };
+        });
+
+    [McpServerTool(Name = "parse_meal_text", ReadOnly = true)]
+    [Description("Lit un tableau de repas (| Aliment | kcal | Prot | Gluc | Lip |) et renvoie les totaux trouvés, " +
+                 "sans rien enregistrer. Les champs absents du texte valent null.")]
+    public ParsedMealTotals ParseMealText([Description("Tableau et notes tels que Claude les a produits.")] string text) =>
+        MealTextParser.Extract(text);
+
+    [McpServerTool(Name = "save_day_from_text", Idempotent = true)]
+    [Description("Enregistre une journée à partir du tableau de repas : calories, protéines, glucides et lipides viennent " +
+                 "de la ligne « Total journée », les fibres de « Fibres estimées ~9 / 30 g », les calories actives de " +
+                 "« 900 kcal actives brûlées ». Le texte complet est conservé comme description. " +
+                 "Les valeurs non trouvées gardent celles de la journée existante (0 sinon) et sont listées dans notFound.")]
+    public Task<object> SaveDayFromText(
+        [Description(DateHelp)] DateOnly date,
+        [Description("Tableau et notes de la journée.")] string text,
+        [Description("Calories actives brûlées, si absentes du texte.")] int? caloriesBurned = null,
+        CancellationToken ct = default) =>
+        Run<object>(async () =>
+        {
+            var userId = user.RequireId();
+            var parsed = MealTextParser.Extract(text);
+            var existing = await entries.GetByDateAsync(userId, date, ct);
+
+            var notFound = new List<string>();
+            T Pick<T>(string field, T? found, T? current, T zero) where T : struct
+            {
+                if (found is { } value) return value;
+                notFound.Add(field);
+                return current ?? zero;
+            }
+
+            var request = Validated(new UpsertDailyEntryRequest(
+                Pick("caloriesEaten", parsed.CaloriesEaten, existing?.CaloriesEaten, 0),
+                caloriesBurned ?? Pick("caloriesBurned", parsed.CaloriesBurned, existing?.CaloriesBurned, 0),
+                Pick("proteinG", parsed.ProteinG, existing?.ProteinG, 0m),
+                Pick("carbsG", parsed.CarbsG, existing?.CarbsG, 0m),
+                Pick("fatG", parsed.FatG, existing?.FatG, 0m),
+                Pick("fiberG", parsed.FiberG, existing?.FiberG, 0m),
+                text));
+
+            var (entry, created) = await entries.UpsertAsync(userId, date, request, ct);
+            return new { created, notFound, entry };
+        });
+
+    [McpServerTool(Name = "delete_day", Destructive = true, Idempotent = true)]
+    [Description("Supprime la journée saisie à cette date.")]
+    public Task<string> DeleteDay([Description(DateHelp)] DateOnly date, CancellationToken ct) =>
+        Run(async () =>
+        {
+            await entries.DeleteAsync(user.RequireId(), date, ct);
+            return $"Journée du {date:yyyy-MM-dd} supprimée.";
+        });
+
+    // ── Poids ──────────────────────────────────────────────────────────────
+
+    [McpServerTool(Name = "list_weights", ReadOnly = true)]
+    [Description("Pesées entre deux dates incluses.")]
+    public Task<IReadOnlyList<WeightLogDto>> ListWeights(
+        [Description("Début, " + DateHelp)] DateOnly from,
+        [Description("Fin incluse, " + DateHelp)] DateOnly to,
+        CancellationToken ct) =>
+        Run(() => weights.GetRangeAsync(user.RequireId(), from, to, ct));
+
+    [McpServerTool(Name = "log_weight", Idempotent = true)]
+    [Description("Enregistre ou remplace la pesée d'une date.")]
+    public Task<object> LogWeight(
+        [Description(DateHelp)] DateOnly date,
+        [Description("Poids en kg (25-400).")] decimal weightKg,
+        CancellationToken ct) =>
+        Run<object>(async () =>
+        {
+            var (log, created) = await weights.UpsertAsync(user.RequireId(), date, Validated(new UpsertWeightRequest(weightKg)), ct);
+            return new { created, weight = log };
+        });
+
+    [McpServerTool(Name = "delete_weight", Destructive = true, Idempotent = true)]
+    [Description("Supprime la pesée d'une date.")]
+    public Task<string> DeleteWeight([Description(DateHelp)] DateOnly date, CancellationToken ct) =>
+        Run(async () =>
+        {
+            await weights.DeleteAsync(user.RequireId(), date, ct);
+            return $"Pesée du {date:yyyy-MM-dd} supprimée.";
+        });
+
+    // ── Statistiques ───────────────────────────────────────────────────────
+
+    [McpServerTool(Name = "get_stats", ReadOnly = true)]
+    [Description("KPIs, moyennes, déficit estimé, série de jours et points de graphique pour une période (écran Résumé et Tendances).")]
+    public Task<StatsDto> GetStats(
+        [Description("week, month, sixMonths ou year.")] string period,
+        [Description("Une date dans la période voulue (yyyy-MM-dd) ; la période en cours par défaut.")] DateOnly? date = null,
+        [Description("Date du jour côté utilisateur (yyyy-MM-dd), pour la série de jours consécutifs.")] DateOnly? today = null,
+        CancellationToken ct = default) =>
+        Run(() =>
+        {
+            if (!Enum.TryParse<StatsPeriod>(period, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+                throw new AppValidationException(nameof(period), $"Valeurs possibles : {string.Join(", ", Enum.GetNames<StatsPeriod>())}.");
+            return stats.GetAsync(user.RequireId(), parsed, date, today, ct);
+        });
+
+    // ── Outils internes ────────────────────────────────────────────────────
+
+    /// <summary>Applique les mêmes règles que le filtre de validation de l'API REST.</summary>
+    private T Validated<T>(T request) where T : class
+    {
+        var result = ((IValidator<T>)services.GetService(typeof(IValidator<T>))!).Validate(request);
+        if (!result.IsValid)
+            throw new AppValidationException(result.ToDictionary());
+        return request;
+    }
+
+    /// <summary>
+    /// Les services lèvent des AppException (introuvable, validation…). Le SDK ne renvoie le message d'une
+    /// exception au client que pour une McpException ; sinon il le masque derrière une erreur générique.
+    /// </summary>
+    private static async Task<T> Run<T>(Func<Task<T>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (AppValidationException e)
+        {
+            var details = e.Errors.SelectMany(kv => kv.Value.Select(msg => $"{kv.Key} : {msg}"));
+            throw new McpException(string.Join(" ", details));
+        }
+        catch (AppException e)
+        {
+            throw new McpException(e.Message);
+        }
+    }
+}
