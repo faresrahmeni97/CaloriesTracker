@@ -1,13 +1,16 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-/** Feuille modale iOS : monte du bas avec un ressort, fond assombri, fermeture au clic dehors / Échap. */
+/**
+ * Feuille modale iOS en Liquid Glass (variante dense, lisible pour du texte) : flotte au-dessus du bas
+ * de l'écran, se pose avec un léger écrasement liquide, fond assombri, fermeture au clic dehors / Échap.
+ */
 @Component({
   selector: 'app-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" animate.enter="fade-in" animate.leave="fade-out" (click)="closed.emit()"></div>
-    <section class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="title()" animate.enter="sheet-in" animate.leave="sheet-out">
+    <section class="sheet glass strong" role="dialog" aria-modal="true" [attr.aria-label]="title()" animate.enter="sheet-in" animate.leave="sheet-out">
       <div class="grabber"></div>
       <header>
         <button type="button" class="btn ghost" (click)="closed.emit()">{{ cancelLabel() }}</button>
@@ -34,20 +37,23 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
     }
     .sheet {
       position: relative;
-      width: 100%;
+      width: calc(100% - 16px);
       max-width: 720px;
-      max-height: 94dvh;
-      background: #1c1c1e;
-      border-radius: 14px 14px 0 0;
+      max-height: calc(94dvh - env(safe-area-inset-bottom));
+      margin-bottom: calc(env(safe-area-inset-bottom) + 8px);
+      border-radius: 30px;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 -10px 40px rgba(0, 0, 0, 0.55);
     }
     .grabber {
       width: 36px;
       height: 5px;
       border-radius: 3px;
-      background: #48484a;
+      background: rgba(235, 235, 245, 0.3);
       margin: 6px auto 0;
     }
     header {
@@ -78,7 +84,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       animation: fade 0.25s ease reverse both;
     }
     .sheet-in {
-      animation: up 0.5s cubic-bezier(0.32, 0.72, 0, 1) both;
+      animation: up-liquid 0.62s cubic-bezier(0.32, 0.72, 0, 1) both;
     }
     .sheet-out {
       animation: up 0.3s cubic-bezier(0.32, 0.72, 0, 1) reverse both;
@@ -91,6 +97,18 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
     @keyframes up {
       from {
         transform: translateY(100%);
+      }
+    }
+    /* Monte, dépasse un peu en s'élargissant, puis se pose : la surface semble liquide. */
+    @keyframes up-liquid {
+      0% {
+        transform: translateY(100%) scaleX(0.92);
+      }
+      65% {
+        transform: translateY(-1.5%) scaleX(1.015);
+      }
+      100% {
+        transform: none;
       }
     }
   `,
