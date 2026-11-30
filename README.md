@@ -38,6 +38,19 @@ frontend/                          application Angular
 
 Swagger est exposé à `/swagger` dans tous les environnements, y compris en production.
 
+## Trophées et records
+
+L'onglet **Trophées** reprend la vitrine d'Apple Fitness. `GET /api/achievements` (et l'outil MCP `get_achievements`) recalcule tout sur l'historique complet ; rien n'est stocké.
+
+- **Familles** : Activité (bouclier orange), Régularité (cercle bleu), Nutrition (hexagone vert), Poids (cercle violet). Une médaille à gagner n'est qu'un contour gravé, avec sa progression.
+- **Trophées à répétition** : Journée parfaite, Semaine parfaite, Objectif actif 200 / 300 / 400 %, Brasier. Le nombre de fois s'affiche sous la médaille.
+- **Journée parfaite** : les trois anneaux fermés (calories sous le plafond, protéines et fibres au minimum).
+- **Records** : calories actives en un jour, semaine la plus active, plus longue série, série de journées parfaites, poids le plus bas, plus gros déficit.
+- **Célébration** : un trophée gagné depuis la dernière visite arrive en plein écran, en tournant sur lui-même. Les trophées déjà vus sont mémorisés par compte dans le navigateur (`localStorage`).
+- **Flamme** : la carte « Actives brûlées » du Résumé porte une flamme qui grandit avec le ratio calories actives / objectif (Éteint, Braises, Ça chauffe, En feu, Brasier, Incandescent). Au-delà de 100 % elle lâche des étincelles, au-delà de 300 % son cœur blanchit.
+
+Toutes les animations respectent « Réduire les animations » : la flamme reste fixe, les confettis disparaissent.
+
 ## Partage du suivi
 
 Un utilisateur peut consulter le suivi d'un autre, une fois que celui-ci a accepté.
@@ -90,7 +103,8 @@ Pour Claude Desktop, passez par le pont `mcp-remote` dans `claude_desktop_config
   "env": { "CALORIES_AUTH": "Bearer <clé>" } } } }
 ```
 
-Le connecteur personnalisé de claude.ai exige OAuth, que l'API ne propose pas : il ne peut pas s'y connecter.
+**claude.ai et applications mobiles** : ajoutez le connecteur depuis le web, il apparaît ensuite sur iOS et Android avec le même compte.
+Dans [claude.ai/settings/connectors](https://claude.ai/settings/connectors), choisissez **Ajouter un connecteur personnalisé**. Indiquez l'URL `https://caloriestracker-jnm8.onrender.com/mcp`. Sous **Request headers**, ajoutez `Authorization` avec la valeur `Bearer <clé>`. Pour changer la clé, supprimez le connecteur puis ajoutez-le de nouveau.
 
 ## Lancer en local
 

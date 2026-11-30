@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CaloriesTracker.Application.Dtos.Achievements;
 using CaloriesTracker.Application.Dtos.Auth;
 using CaloriesTracker.Application.Dtos.Entries;
 using CaloriesTracker.Application.Dtos.Goals;
@@ -28,6 +29,7 @@ public sealed class CaloriesTools(
     IDailyEntryService entries,
     IWeightService weights,
     IStatsService stats,
+    IAchievementService achievements,
     IShareService shares,
     ITrackingAccess access,
     ICurrentUser user,
@@ -226,6 +228,15 @@ public sealed class CaloriesTools(
                 throw new AppValidationException(nameof(period), $"Valeurs possibles : {string.Join(", ", Enum.GetNames<StatsPeriod>())}.");
             return await stats.GetAsync(await access.ReadAsync(ownerId, ct), parsed, date, today, ct);
         });
+
+    [McpServerTool(Name = "get_achievements", ReadOnly = true)]
+    [Description("Trophées (gagnés, avec leur date et leur nombre, ou en cours avec current / target) et records personnels " +
+                 "sur tout l'historique : de quoi féliciter ou motiver l'utilisateur.")]
+    public Task<AchievementsDto> GetAchievements(
+        [Description("Date du jour côté utilisateur (yyyy-MM-dd).")] DateOnly? today = null,
+        [Description(OwnerHelp)] Guid? ownerId = null,
+        CancellationToken ct = default) =>
+        Run(async () => await achievements.GetAsync(await access.ReadAsync(ownerId, ct), today, ct));
 
     // ── Outils internes ────────────────────────────────────────────────────
 

@@ -1,15 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AchievementsStore } from '../../core/achievements-store';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
 import { ViewContext } from '../../core/view-context';
+import { Celebration } from '../../shared/celebration';
 import { EntryEditor } from '../entry/entry-editor';
 
 /** Coquille de l'app connectée : bandeau du suivi consulté + contenu + barre d'onglets translucide + éditeur de journée. */
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, EntryEditor],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, EntryEditor, Celebration],
   template: `
     @if (view.viewed(); as v) {
       <div class="viewing" role="status" animate.enter="fade-in">
@@ -42,6 +44,12 @@ import { EntryEditor } from '../entry/entry-editor';
         </svg>
         <span>Journal</span>
       </a>
+      <a routerLink="/awards" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <svg viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="11" r="7" /><path d="M10.5 17 8.5 25l5.5-3 5.5 3-2-8" /><path d="m14 7.8 1 2 2.2.3-1.6 1.6.4 2.2-2-1-2 1 .4-2.2-1.6-1.6 2.2-.3z" />
+        </svg>
+        <span>Trophées</span>
+      </a>
       <a routerLink="/profile" routerLinkActive="active" ariaCurrentWhenActive="page">
         <svg viewBox="0 0 28 28" aria-hidden="true">
           <circle cx="14" cy="10" r="5" /><path d="M5 24c1.5-5 5-7 9-7s7.5 2 9 7" />
@@ -56,6 +64,8 @@ import { EntryEditor } from '../entry/entry-editor';
     @if (store.editorDate(); as date) {
       <app-entry-editor [date]="date" />
     }
+
+    <app-celebration />
   `,
   styles: `
     .viewing {
@@ -153,8 +163,16 @@ export class Shell {
   protected readonly store = inject(TrackingStore);
   protected readonly view = inject(ViewContext);
   private readonly router = inject(Router);
+  private readonly achievements = inject(AchievementsStore);
 
   constructor() {
+    // Trophées à jour après chaque saisie et à chaque changement de suivi : les nouveaux sont célébrés.
+    effect(() => {
+      this.store.revision();
+      this.view.viewed();
+      untracked(() => this.achievements.load());
+    });
+
     inject(TrackingApi)
       .getShares()
       .subscribe({

@@ -10,7 +10,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
     <section class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="title()" animate.enter="sheet-in" animate.leave="sheet-out">
       <div class="grabber"></div>
       <header>
-        <button type="button" class="btn ghost" (click)="closed.emit()">Annuler</button>
+        <button type="button" class="btn ghost" (click)="closed.emit()">{{ cancelLabel() }}</button>
         <h2>{{ title() }}</h2>
         <span class="spacer"><ng-content select="[sheet-action]" /></span>
       </header>
@@ -97,5 +97,6 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 })
 export class Sheet {
   readonly title = input('');
+  readonly cancelLabel = input('Annuler');
   readonly closed = output<void>();
 }

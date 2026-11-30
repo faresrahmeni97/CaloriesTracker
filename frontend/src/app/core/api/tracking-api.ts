@@ -4,6 +4,7 @@ import { Observable, catchError, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ViewContext } from '../view-context';
 import {
+  Achievements,
   ApiKey,
   CreateApiKey,
   CreatedApiKey,
@@ -64,6 +65,10 @@ export class TrackingApi {
 
   deleteWeight(date: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/weights/${date}`, { params: this.owner() });
+  }
+
+  getAchievements(today: string): Observable<Achievements> {
+    return this.http.get<Achievements>(`${this.base}/api/achievements`, { params: this.owner({ today }) });
   }
 
   getShares(): Observable<SharesOverview> {

@@ -169,3 +169,36 @@ export interface SharesOverview {
   incoming: Share[];
   outgoing: Share[];
 }
+
+export type AchievementCategory = 'activity' | 'consistency' | 'nutrition' | 'weight';
+
+/** Trophée gagné (earnedOn) ou en cours (current / target). count > 1 : gagné plusieurs fois. */
+export interface Achievement {
+  id: string;
+  category: AchievementCategory;
+  title: string;
+  description: string;
+  earned: boolean;
+  earnedOn: string | null;
+  count: number;
+  current: number;
+  target: number;
+  unit: string;
+}
+
+export interface PersonalRecord {
+  id: string;
+  title: string;
+  value: number | null;
+  unit: string;
+  date: string | null;
+}
+
+export interface Achievements {
+  records: PersonalRecord[];
+  badges: Achievement[];
+  earnedCount: number;
+  totalCount: number;
+  currentStreak: number;
+  perfectDays: number;
+}

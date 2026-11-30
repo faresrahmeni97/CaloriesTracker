@@ -30,6 +30,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'summary' },
       { path: 'summary', title: 'Résumé · Calories', loadComponent: () => import('./features/summary/summary').then(m => m.Summary) },
       { path: 'trends', title: 'Tendances · Calories', loadComponent: () => import('./features/trends/trends').then(m => m.Trends) },
+      { path: 'awards', title: 'Trophées · Calories', loadComponent: () => import('./features/awards/awards').then(m => m.Awards) },
       { path: 'journal', title: 'Journal · Calories', loadComponent: () => import('./features/history/history').then(m => m.History) },
       { path: 'profile', title: 'Profil · Calories', loadComponent: () => import('./features/profile/profile').then(m => m.Profile) },
     ],

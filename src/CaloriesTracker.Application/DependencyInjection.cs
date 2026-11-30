@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IDailyEntryService, DailyEntryService>();
         services.AddScoped<IWeightService, WeightService>();
         services.AddScoped<IStatsService, StatsService>();
+        services.AddScoped<IAchievementService, AchievementService>();
         services.AddScoped<IShareService, ShareService>();
         services.AddScoped<ITrackingAccess, TrackingAccess>();
 

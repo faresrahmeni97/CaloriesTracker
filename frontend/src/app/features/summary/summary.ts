@@ -4,6 +4,7 @@ import { forkJoin } from 'rxjs';
 import { DailyEntry, Stats } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { AuthService } from '../../core/auth/auth.service';
+import { AchievementsStore } from '../../core/achievements-store';
 import { TrackingStore } from '../../core/tracking-store';
 import { ViewContext } from '../../core/view-context';
 import {
@@ -16,6 +17,9 @@ import {
   todayIso,
 } from '../../core/util/dates';
 import { ActivityRings } from '../../shared/activity-rings';
+import { badgeArt, progressOf, remainingText } from '../../shared/badge-art';
+import { Flame, burnLevel } from '../../shared/flame';
+import { Medal } from '../../shared/medal';
 import { CountUp } from '../../shared/count-up';
 import { dayRings } from '../../shared/day-rings';
 import { MealTable } from '../../shared/meal-table';
@@ -32,7 +36,7 @@ interface MacroBar {
 @Component({
   selector: 'app-summary',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActivityRings, CountUp, MealTable, RouterLink],
+  imports: [ActivityRings, CountUp, MealTable, RouterLink, Flame, Medal],
   template: `
     <main class="page">
       <header class="top">
@@ -100,13 +104,34 @@ interface MacroBar {
             }
           </section>
 
+          @if (motivation(); as m) {
+            <section class="card coach" [class]="'tone-' + m.tone" role="status">
+              <span class="coach-icon" aria-hidden="true">
+                @if (m.tone === 'fire') {
+                  <app-flame [intensity]="2" [size]="26" />
+                } @else if (m.tone === 'ok') {
+                  <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                } @else {
+                  <svg viewBox="0 0 24 24"><path d="M12 3.5 14.3 9l5.7.5-4.3 3.8 1.3 5.7L12 16l-5 3 1.3-5.7L4 9.5 9.7 9z" /></svg>
+                }
+              </span>
+              <div>
+                <div class="coach-title">{{ m.title }}</div>
+                <div class="muted small">{{ m.text }}</div>
+              </div>
+            </section>
+          }
+
           @if (entry(); as e) {
             <div class="grid-2 kpis">
-              <section class="card">
+              <section class="card burn" [style.--heat]="heat()">
+                <app-flame class="burn-flame" [intensity]="burnRatio()" [size]="68" />
                 <div class="eyebrow"><i class="swatch" style="background: var(--c-burned)"></i>Actives brûlées</div>
                 <div class="value-lg"><app-count-up [value]="e.caloriesBurned" /><span class="unit">kcal</span></div>
                 <div class="meter"><span [style.width.%]="pct(e.caloriesBurned, goals()?.activeCaloriesGoal)" style="background: var(--c-burned)"></span></div>
-                <div class="muted small">Objectif {{ fmt0(goals()?.activeCaloriesGoal) }} kcal</div>
+                <div class="muted small">
+                  <b class="burn-level">{{ burn().label }}</b> · {{ fmt0(burnRatio() * 100) }} % de {{ fmt0(goals()?.activeCaloriesGoal) }} kcal
+                </div>
               </section>
               <section class="card">
                 <div class="eyebrow">Bilan net</div>
@@ -133,6 +158,29 @@ interface MacroBar {
                 </section>
               }
             </div>
+
+            @if (achievements(); as a) {
+              <h2 class="section-title">
+                Trophées
+                <a routerLink="/awards" class="btn ghost">Tout afficher</a>
+              </h2>
+              <a class="card trophies pressable" routerLink="/awards" [attr.aria-label]="'Trophées : ' + a.earnedCount + ' sur ' + a.totalCount">
+                <div class="medals" aria-hidden="true">
+                  @for (b of recentBadges(); track b.id) {
+                    <app-medal [art]="art(b)" [size]="58" />
+                  } @empty {
+                    <app-medal [art]="placeholderArt" [earned]="false" [size]="58" />
+                  }
+                </div>
+                <div class="trophy-text">
+                  <div><b>{{ a.earnedCount }}</b> <span class="muted">sur {{ a.totalCount }}</span></div>
+                  @if (nextBadge(); as n) {
+                    <div class="muted small">Prochain : {{ n.title }}</div>
+                    <div class="meter"><span [style.width.%]="progressPct(n)" [style.background]="art(n).to"></span></div>
+                  }
+                </div>
+              </a>
+            }
 
             <h2 class="section-title">Nutriments</h2>
             <section class="card macros">
@@ -175,6 +223,89 @@ interface MacroBar {
     </main>
   `,
   styles: `
+    .burn {
+      grid-column: 1 / -1;
+      position: relative;
+      overflow: hidden;
+      padding-right: 104px;
+      background:
+        radial-gradient(circle at 88% 22%, rgba(255, 106, 0, calc(var(--heat, 0) * 0.32)), transparent 62%),
+        var(--surface);
+      transition: background 0.6s var(--ease-out);
+    }
+    .burn-flame {
+      position: absolute;
+      top: 50%;
+      right: 22px;
+      transform: translateY(-50%);
+    }
+    .burn-level {
+      color: var(--c-burned);
+      font-weight: 600;
+    }
+    .coach {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .coach-icon {
+      flex: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: var(--surface-2);
+    }
+    .coach-icon svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .tone-ok .coach-icon {
+      color: var(--ok);
+      background: rgba(48, 209, 88, 0.16);
+    }
+    .tone-info .coach-icon {
+      color: #ffd60a;
+      background: rgba(255, 214, 10, 0.14);
+    }
+    .tone-fire .coach-icon {
+      background: rgba(255, 106, 0, 0.16);
+    }
+    .coach-title {
+      font-weight: 600;
+    }
+    .trophies {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: inherit;
+      text-decoration: none;
+    }
+    .medals {
+      display: flex;
+      flex: none;
+    }
+    .medals app-medal + app-medal {
+      margin-left: -8px;
+    }
+    .medals app-medal {
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+    }
+    .trophy-text {
+      flex: 1;
+      min-width: 0;
+    }
+    .trophy-text b {
+      font-family: var(--font-rounded);
+      font-size: 22px;
+    }
     .top {
       display: flex;
       align-items: flex-end;
@@ -245,6 +376,11 @@ interface MacroBar {
       display: grid;
       gap: 10px;
       min-width: 0;
+    }
+    /* « 1 850/2 000 kcal » doit tenir à côté des anneaux, même sur un iPhone étroit. */
+    .legend .value-lg {
+      font-size: clamp(19px, 5.6vw, 26px);
+      white-space: nowrap;
     }
     .status {
       font-size: 13px;
@@ -325,7 +461,11 @@ export class Summary {
   private readonly api = inject(TrackingApi);
   private readonly auth = inject(AuthService);
   protected readonly store = inject(TrackingStore);
-  protected readonly canWrite = inject(ViewContext).canWrite;
+  private readonly view = inject(ViewContext);
+  protected readonly canWrite = this.view.canWrite;
+  private readonly achievementsStore = inject(AchievementsStore);
+  protected readonly achievements = this.achievementsStore.data;
+  protected readonly placeholderArt = badgeArt({ id: 'first-day', category: 'consistency' });
 
   protected readonly today = todayIso();
   protected readonly weekStart = signal(startOfWeek(this.store.selectedDate()));
@@ -405,6 +545,59 @@ export class Summary {
     const m = this.goals()?.maintenanceCalories;
     return e && m ? m + e.caloriesBurned - e.caloriesEaten : null;
   });
+
+  /** Calories actives / objectif actif : pilote la taille et la vivacité de la flamme. */
+  protected readonly burnRatio = computed(() => {
+    const e = this.entry();
+    const goal = this.goals()?.activeCaloriesGoal;
+    return e && goal ? e.caloriesBurned / goal : 0;
+  });
+  protected readonly burn = computed(() => burnLevel(this.burnRatio()));
+  protected readonly heat = computed(() => Math.min(1, this.burnRatio() / 2).toFixed(2));
+
+  protected readonly recentBadges = computed(() =>
+    (this.achievements()?.badges ?? [])
+      .filter(b => b.earned && b.earnedOn)
+      .sort((x, y) => (y.earnedOn! > x.earnedOn! ? 1 : y.earnedOn! < x.earnedOn! ? -1 : 0))
+      .slice(0, 3),
+  );
+  protected readonly nextBadge = computed(() =>
+    (this.achievements()?.badges ?? [])
+      .filter(b => !b.earned)
+      .sort((x, y) => progressOf(y) - progressOf(x))[0] ?? null,
+  );
+
+  /** Une phrase qui pousse à l'action, choisie selon la journée affichée. Rien quand on consulte un autre suivi. */
+  protected readonly motivation = computed<{ tone: 'fire' | 'ok' | 'info'; title: string; text: string } | null>(() => {
+    if (this.view.isOther()) return null;
+    const e = this.entry();
+    const g = this.goals();
+    const a = this.achievements();
+    const isToday = this.store.selectedDate() === this.today;
+    if (!e) {
+      return isToday
+        ? { tone: 'info', title: 'Nouvelle journée', text: 'Saisissez vos repas pour remplir les anneaux et garder votre série.' }
+        : null;
+    }
+    const perfect = !!g && e.caloriesEaten > 0 && e.caloriesEaten <= g.dailyCaloriesMax && e.proteinG >= g.proteinMinG && e.fiberG >= g.fiberMinG;
+    const r = this.burnRatio();
+    if (perfect && r >= 1) return { tone: 'ok', title: 'Journée parfaite', text: "Les trois anneaux sont fermés et l'objectif actif est atteint." };
+    if (r >= 2) return { tone: 'fire', title: burnLevel(r).label, text: `${n0(r * 100)} % de votre objectif actif. Vous êtes en feu !` };
+    if (perfect) return { tone: 'ok', title: 'Anneaux fermés', text: 'Calories, protéines et fibres : les trois objectifs sont tenus.' };
+    const near = (a?.badges ?? []).filter(b => !b.earned && progressOf(b) >= 0.6).sort((x, y) => progressOf(y) - progressOf(x))[0];
+    if (near) return { tone: 'info', title: `Bientôt « ${near.title} »`, text: `${remainingText(near)} pour décrocher ce trophée.` };
+    if (a && a.currentStreak >= 3 && isToday) return { tone: 'fire', title: `Série de ${a.currentStreak} jours`, text: 'Revenez demain pour la prolonger.' };
+    if (g) {
+      const burnLeft = g.activeCaloriesGoal - e.caloriesBurned;
+      if (burnLeft > 0) return { tone: 'info', title: 'Allumez la flamme', text: `Encore ${n0(burnLeft)} kcal actives pour atteindre votre objectif.` };
+      const protLeft = g.proteinMinG - e.proteinG;
+      if (protLeft > 0) return { tone: 'info', title: 'Presque', text: `Encore ${n1(protLeft)} g de protéines pour fermer l'anneau Protéines.` };
+    }
+    return null;
+  });
+
+  protected art = badgeArt;
+  protected progressPct = (b: Parameters<typeof progressOf>[0]) => Math.round(progressOf(b) * 100);
 
   protected fmt0 = n0;
   protected fmt1 = n1;

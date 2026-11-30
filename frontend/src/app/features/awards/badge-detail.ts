@@ -1,0 +1,249 @@
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { Achievement } from '../../core/api/models';
+import { formatDayFull, fromIso } from '../../core/util/dates';
+import { CATEGORY_LABEL, badgeArt, progressOf, progressText, remainingText } from '../../shared/badge-art';
+import { MEDAL_SHAPES, Medal } from '../../shared/medal';
+import { Sheet } from '../../shared/sheet';
+
+const SIZE = 210;
+const ENGRAVED_DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** Coupe un texte en lignes courtes pour la gravure au dos de la médaille. */
+function wrap(text: string, max = 16): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    if (line && (line + ' ' + word).length > max) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 3);
+}
+
+/**
+ * Fiche d'un trophée : la médaille tourne à l'ouverture et se fait pivoter au doigt (ou aux flèches) ;
+ * au dos, la date d'obtention gravée, ou la progression pour un trophée à gagner.
+ */
+@Component({
+  selector: 'app-badge-detail',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Sheet, Medal],
+  template: `
+    <app-sheet [title]="badge().title" cancelLabel="Fermer" (closed)="closed.emit()">
+      <div class="detail">
+        <div
+          class="stage"
+          tabindex="0"
+          role="img"
+          [attr.aria-label]="ariaLabel()"
+          (pointerdown)="grab($event)"
+          (pointermove)="drag($event)"
+          (pointerup)="release()"
+          (pointercancel)="release()"
+          (keydown.arrowleft)="turn(-180)"
+          (keydown.arrowright)="turn(180)"
+        >
+          <div class="spin-in">
+            <div class="coin" [class.settling]="!dragging()" [style.transform]="'rotateY(' + angle() + 'deg)'">
+              <app-medal class="face" [art]="art()" [earned]="badge().earned" [size]="size" [shine]="badge().earned" />
+              <svg class="face back" viewBox="0 0 100 100" [attr.width]="size" [attr.height]="size" aria-hidden="true">
+                <defs>
+                  <linearGradient id="backMetal" x1="1" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#f4f4f7" />
+                    <stop offset="0.45" stop-color="#a9a9b1" />
+                    <stop offset="0.7" stop-color="#e4e4e8" />
+                    <stop offset="1" stop-color="#8b8b93" />
+                  </linearGradient>
+                </defs>
+                <path [attr.d]="shape()" [attr.fill]="badge().earned ? 'url(#backMetal)' : '#0c0c0d'" [attr.stroke]="badge().earned ? 'rgba(0,0,0,.3)' : '#3a3a3c'" stroke-width="1.5" />
+                @for (l of engraving(); track $index) {
+                  <text x="50" [attr.y]="engravingTop() + $index * 9" text-anchor="middle" [class.lead]="$index === 0" [class.dim]="!badge().earned">{{ l }}</text>
+                }
+              </svg>
+            </div>
+          </div>
+        </div>
+        <p class="hint muted">Faites glisser la médaille pour la retourner.</p>
+
+        <div class="eyebrow family">{{ family() }}</div>
+        <h2>{{ badge().title }}</h2>
+        <p class="desc">{{ badge().description }}</p>
+
+        @if (badge().earned) {
+          <div class="status ok">Obtenu le {{ earnedOn() }}</div>
+          @if (badge().count > 1) {
+            <div class="muted">Gagné {{ badge().count }} fois</div>
+          }
+        } @else {
+          <div class="status">{{ progressText(badge()) }}</div>
+          <div class="meter" role="progressbar" aria-label="Progression" [attr.aria-valuenow]="pct()" aria-valuemin="0" aria-valuemax="100">
+            <span [style.width.%]="pct()" [style.background]="art().to"></span>
+          </div>
+          <div class="muted">{{ remainingText(badge()) }}</div>
+        }
+      </div>
+    </app-sheet>
+  `,
+  styles: `
+    .detail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 8px 8px 28px;
+    }
+    .stage {
+      perspective: 900px;
+      padding: 16px;
+      touch-action: pan-y;
+      cursor: grab;
+      border-radius: 24px;
+      outline-offset: 4px;
+    }
+    .stage:active {
+      cursor: grabbing;
+    }
+    .spin-in {
+      animation: medal-spin 1.3s cubic-bezier(0.16, 0.9, 0.3, 1.04) both;
+    }
+    .coin {
+      position: relative;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+    }
+    .coin.settling {
+      transition: transform 0.9s var(--spring);
+    }
+    .face {
+      display: block;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .back {
+      position: absolute;
+      inset: 0;
+      transform: rotateY(180deg);
+    }
+    .back text {
+      font-family: var(--font-rounded);
+      font-size: 6.5px;
+      font-weight: 600;
+      fill: #5b5b63;
+      letter-spacing: 0.3px;
+    }
+    .back text.lead {
+      font-size: 8px;
+      font-weight: 800;
+    }
+    .back text.dim {
+      fill: #6e6e73;
+    }
+    .hint {
+      font-size: 13px;
+      margin: 0 0 14px;
+    }
+    .family {
+      margin-top: 4px;
+    }
+    h2 {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 4px 0 6px;
+    }
+    .desc {
+      margin: 0 0 14px;
+      font-size: 17px;
+      color: var(--text-2);
+      max-width: 340px;
+    }
+    .status {
+      font-family: var(--font-rounded);
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .status.ok {
+      color: var(--ok);
+    }
+    .meter {
+      width: 220px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--surface-2);
+      overflow: hidden;
+      margin: 4px 0 8px;
+    }
+    .meter span {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+    }
+    @keyframes medal-spin {
+      from {
+        opacity: 0;
+        transform: rotateY(-360deg) scale(0.6);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  `,
+})
+export class BadgeDetail {
+  readonly badge = input.required<Achievement>();
+  readonly closed = output<void>();
+
+  protected readonly size = SIZE;
+  protected readonly angle = signal(0);
+  protected readonly dragging = signal(false);
+  private startX = 0;
+  private startAngle = 0;
+
+  protected readonly art = computed(() => badgeArt(this.badge()));
+  protected readonly shape = computed(() => MEDAL_SHAPES[this.art().shape]);
+  protected readonly family = computed(() => CATEGORY_LABEL[this.badge().category]);
+  protected readonly pct = computed(() => Math.round(progressOf(this.badge()) * 100));
+  protected readonly earnedOn = computed(() => (this.badge().earnedOn ? formatDayFull(this.badge().earnedOn!) : ''));
+
+  protected readonly engraving = computed(() => {
+    const b = this.badge();
+    const title = wrap(b.title.toUpperCase());
+    return b.earned ? [...title, '', b.earnedOn ? ENGRAVED_DATE.format(fromIso(b.earnedOn)) : ''] : [...title, '', progressText(b)];
+  });
+  protected readonly engravingTop = computed(() => 50 - ((this.engraving().length - 1) * 9) / 2 + 2);
+
+  protected readonly ariaLabel = computed(() => {
+    const b = this.badge();
+    return b.earned ? `Médaille ${b.title}, obtenue` : `Médaille ${b.title}, à gagner : ${progressText(b)}`;
+  });
+
+  protected readonly progressText = progressText;
+  protected readonly remainingText = remainingText;
+
+  protected grab(e: PointerEvent): void {
+    this.dragging.set(true);
+    this.startX = e.clientX;
+    this.startAngle = this.angle();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  protected drag(e: PointerEvent): void {
+    if (this.dragging()) this.angle.set(this.startAngle + (e.clientX - this.startX) * 0.9);
+  }
+
+  /** Au relâché, la médaille se pose sur la face la plus proche, avec un ressort. */
+  protected release(): void {
+    if (!this.dragging()) return;
+    this.dragging.set(false);
+    this.angle.set(Math.round(this.angle() / 180) * 180);
+  }
+
+  protected turn(delta: number): void {
+    this.angle.update(a => a + delta);
+  }
+}

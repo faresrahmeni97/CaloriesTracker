@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, tap } from 'rxjs';
+import { AchievementsStore } from './achievements-store';
 import { Goals, UpsertGoals } from './api/models';
 import { TrackingApi } from './api/tracking-api';
 import { todayIso } from './util/dates';
@@ -13,6 +14,7 @@ import { ViewContext, ViewedProfile } from './view-context';
 export class TrackingStore {
   private readonly api = inject(TrackingApi);
   private readonly view = inject(ViewContext);
+  private readonly achievements = inject(AchievementsStore);
 
   readonly goals = signal<Goals | null>(null);
   readonly selectedDate = signal(todayIso());
@@ -69,5 +71,6 @@ export class TrackingStore {
     this.editorDate.set(null);
     this.selectedDate.set(todayIso());
     this.pendingShareRequests.set(0);
+    this.achievements.reset();
   }
 }

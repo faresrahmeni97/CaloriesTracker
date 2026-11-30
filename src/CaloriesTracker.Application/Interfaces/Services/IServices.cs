@@ -1,3 +1,4 @@
+using CaloriesTracker.Application.Dtos.Achievements;
 using CaloriesTracker.Application.Dtos.ApiKeys;
 using CaloriesTracker.Application.Dtos.Auth;
 using CaloriesTracker.Application.Dtos.Entries;
@@ -61,4 +62,9 @@ public interface IShareService
     Task<ShareDto> SetPermissionAsync(Guid ownerId, Guid id, SetSharePermissionRequest request, CancellationToken ct = default);
     /// <summary>Refus, retrait (propriétaire), annulation ou départ (lecteur).</summary>
     Task DeleteAsync(Guid userId, Guid id, CancellationToken ct = default);
+}
+
+public interface IAchievementService
+{
+    Task<AchievementsDto> GetAsync(Guid userId, DateOnly? today, CancellationToken ct = default);
 }
