@@ -19,6 +19,7 @@ export interface ParsedTotals {
   fatG?: number;
   fiberG?: number;
   caloriesBurned?: number;
+  steps?: number;
 }
 
 const SEPARATOR = /^\s*\|?\s*:?-{2,}/;
@@ -142,6 +143,10 @@ export function extractTotals(text: string | null | undefined): ParsedTotals {
 
   const burned = text.match(/(\d[\d\s  ]*)\s*kcal\s+(?:actives?\s+)?br[uû]l[ée]+s?/i);
   if (burned) result.caloriesBurned = parseNumber(burned[1]);
+
+  // « 12 345 pas », « 8.500 steps » : séparateurs de milliers ignorés, sur une seule ligne.
+  const steps = text.match(/(\d(?:[0-9   .,]*\d)?)[   ]*(?:pas|steps)\b/i);
+  if (steps) result.steps = Number(steps[1].replace(/\D/g, ''));
 
   return result;
 }

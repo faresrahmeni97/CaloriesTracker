@@ -18,6 +18,7 @@ export interface AuthResponse {
 export interface Goals {
   dailyCaloriesMax: number;
   activeCaloriesGoal: number;
+  stepsGoal: number;
   maintenanceCalories: number | null;
   proteinMinG: number;
   fiberMinG: number;
@@ -41,6 +42,8 @@ export interface DailyEntry {
   carbsG: number;
   fatG: number;
   fiberG: number;
+  /** null tant que les pas du jour n'ont pas été saisis. */
+  steps: number | null;
   description: string | null;
   createdAt: string;
   updatedAt: string | null;
@@ -48,7 +51,7 @@ export interface DailyEntry {
 
 export type UpsertEntry = Pick<
   DailyEntry,
-  'caloriesEaten' | 'caloriesBurned' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG' | 'description'
+  'caloriesEaten' | 'caloriesBurned' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG' | 'steps' | 'description'
 >;
 
 export interface WeightLog {
@@ -71,6 +74,8 @@ export interface StatsBucket {
   carbsG: number;
   fatG: number;
   fiberG: number;
+  /** Moyenne des jours où les pas ont été saisis. */
+  steps: number;
   weightKg: number | null;
 }
 
@@ -84,12 +89,16 @@ export interface StatsSummary {
   avgCarbsG: number;
   avgFatG: number;
   avgFiberG: number;
+  avgSteps: number;
+  totalSteps: number;
+  daysWithSteps: number;
   totalCaloriesEaten: number;
   totalCaloriesBurned: number;
   daysUnderCalorieMax: number;
   daysProteinGoalMet: number;
   daysFiberGoalMet: number;
   daysBurnGoalMet: number;
+  daysStepsGoalMet: number;
   estimatedDeficitKcal: number | null;
   estimatedFatLossKg: number | null;
 }
@@ -170,7 +179,7 @@ export interface SharesOverview {
   outgoing: Share[];
 }
 
-export type AchievementCategory = 'activity' | 'consistency' | 'nutrition' | 'weight';
+export type AchievementCategory = 'activity' | 'steps' | 'consistency' | 'nutrition' | 'weight';
 
 /** Trophée gagné (earnedOn) ou en cours (current / target). count > 1 : gagné plusieurs fois. */
 export interface Achievement {

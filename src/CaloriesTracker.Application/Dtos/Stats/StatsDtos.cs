@@ -15,7 +15,10 @@ public enum StatsGranularity
     Month
 }
 
-/// <summary>Un point du graphique. Valeurs nutritionnelles = moyenne par jour saisi dans l'intervalle.</summary>
+/// <summary>
+/// Un point du graphique. Valeurs nutritionnelles = moyenne par jour saisi dans l'intervalle ;
+/// pas = moyenne des seuls jours où ils ont été saisis.
+/// </summary>
 public sealed record StatsBucketDto(
     DateOnly Start,
     DateOnly End,
@@ -27,6 +30,7 @@ public sealed record StatsBucketDto(
     double CarbsG,
     double FatG,
     double FiberG,
+    double Steps,
     decimal? WeightKg);
 
 public sealed record StatsSummaryDto(
@@ -39,12 +43,16 @@ public sealed record StatsSummaryDto(
     double AvgCarbsG,
     double AvgFatG,
     double AvgFiberG,
+    double AvgSteps,
+    long TotalSteps,
+    int DaysWithSteps,
     long TotalCaloriesEaten,
     long TotalCaloriesBurned,
     int DaysUnderCalorieMax,
     int DaysProteinGoalMet,
     int DaysFiberGoalMet,
     int DaysBurnGoalMet,
+    int DaysStepsGoalMet,
     long? EstimatedDeficitKcal,
     double? EstimatedFatLossKg);
 

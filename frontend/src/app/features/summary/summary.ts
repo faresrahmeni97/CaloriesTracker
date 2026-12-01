@@ -133,6 +133,23 @@ interface MacroBar {
                   <b class="burn-level">{{ burn().label }}</b> · {{ fmt0(burnRatio() * 100) }} % de {{ fmt0(goals()?.activeCaloriesGoal) }} kcal
                 </div>
               </section>
+              <section class="card steps" [class.pressable]="canWrite()" (click)="edit()">
+                <svg class="steps-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <ellipse cx="8" cy="7.5" rx="2.8" ry="4" /><ellipse cx="8" cy="14.6" rx="2.2" ry="1.8" />
+                  <ellipse cx="16" cy="10.5" rx="2.8" ry="4" /><ellipse cx="16" cy="17.6" rx="2.2" ry="1.8" />
+                </svg>
+                <div class="eyebrow"><i class="swatch" style="background: var(--c-steps)"></i>Pas</div>
+                @if (e.steps != null) {
+                  <div class="value-lg"><app-count-up [value]="e.steps" /><span class="unit">/ {{ fmt0(stepsGoal()) }}</span></div>
+                  <div class="meter"><span [style.width.%]="pct(e.steps, stepsGoal())" style="background: var(--c-steps)"></span></div>
+                  <div class="status small" [class.ok]="e.steps >= stepsGoal()">
+                    {{ e.steps >= stepsGoal() ? 'Objectif atteint' : 'Encore ' + fmt0(stepsGoal() - e.steps) + ' pas' }}
+                  </div>
+                } @else {
+                  <div class="value-lg dim">–</div>
+                  <div class="muted small">{{ canWrite() ? 'Touchez pour saisir vos pas' : 'Pas non saisis' }}</div>
+                }
+              </section>
               <section class="card">
                 <div class="eyebrow">Bilan net</div>
                 <div class="value-lg"><app-count-up [value]="e.caloriesEaten - e.caloriesBurned" /><span class="unit">kcal</span></div>
@@ -238,6 +255,24 @@ interface MacroBar {
       top: 50%;
       right: 22px;
       transform: translateY(-50%);
+    }
+    .steps {
+      grid-column: 1 / -1;
+      position: relative;
+      padding-right: 84px;
+    }
+    .steps-icon {
+      position: absolute;
+      top: 50%;
+      right: 26px;
+      width: 40px;
+      height: 40px;
+      transform: translateY(-50%);
+      fill: var(--c-steps);
+      opacity: 0.9;
+    }
+    .dim {
+      color: var(--text-3);
     }
     .burn-level {
       color: var(--c-burned);
@@ -553,6 +588,7 @@ export class Summary {
     return e && goal ? e.caloriesBurned / goal : 0;
   });
   protected readonly burn = computed(() => burnLevel(this.burnRatio()));
+  protected readonly stepsGoal = computed(() => this.goals()?.stepsGoal ?? 10_000);
   protected readonly heat = computed(() => Math.min(1, this.burnRatio() / 2).toFixed(2));
 
   protected readonly recentBadges = computed(() =>
@@ -590,6 +626,8 @@ export class Summary {
     if (g) {
       const burnLeft = g.activeCaloriesGoal - e.caloriesBurned;
       if (burnLeft > 0) return { tone: 'info', title: 'Allumez la flamme', text: `Encore ${n0(burnLeft)} kcal actives pour atteindre votre objectif.` };
+      const stepsLeft = g.stepsGoal - (e.steps ?? 0);
+      if (stepsLeft > 0 && isToday) return { tone: 'info', title: 'En marche', text: `Encore ${n0(stepsLeft)} pas pour atteindre vos ${n0(g.stepsGoal)} pas.` };
       const protLeft = g.proteinMinG - e.proteinG;
       if (protLeft > 0) return { tone: 'info', title: 'Presque', text: `Encore ${n1(protLeft)} g de protéines pour fermer l'anneau Protéines.` };
     }

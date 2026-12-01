@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129215927_AddTrackingShares";
+    public override string LastMigrationId => "20261201190935_AddSteps";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -137,6 +137,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(7, 2)
                     .HasColumnType("numeric(7,2)")
                     .HasColumnName("protein_g");
+
+                b.Property<int?>("Steps")
+                    .HasColumnType("integer")
+                    .HasColumnName("steps");
 
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -357,6 +361,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("StartDate")
                     .HasColumnType("date")
                     .HasColumnName("start_date");
+
+                b.Property<int>("StepsGoal")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(10000)
+                    .HasColumnName("steps_goal");
 
                 b.Property<decimal?>("TargetWeightKg")
                     .HasPrecision(5, 2)

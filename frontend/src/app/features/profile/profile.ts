@@ -20,6 +20,7 @@ interface GoalField {
 const FIELDS: GoalField[] = [
   { key: 'dailyCaloriesMax', label: 'Calories max / jour', unit: 'kcal', color: 'var(--c-calories)' },
   { key: 'activeCaloriesGoal', label: 'Objectif actives', unit: 'kcal', color: 'var(--c-burned)' },
+  { key: 'stepsGoal', label: 'Objectif de pas', unit: 'pas', color: 'var(--c-steps)' },
   { key: 'proteinMinG', label: 'Protéines min', unit: 'g', color: 'var(--c-protein)' },
   { key: 'fiberMinG', label: 'Fibres min', unit: 'g', color: 'var(--c-fiber)' },
   { key: 'carbsMaxG', label: 'Glucides max', unit: 'g', color: 'var(--c-carbs)' },

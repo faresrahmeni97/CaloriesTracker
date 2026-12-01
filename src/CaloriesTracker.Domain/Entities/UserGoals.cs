@@ -5,6 +5,8 @@ namespace CaloriesTracker.Domain.Entities;
 /// <summary>Objectifs définis à l'onboarding (une ligne par utilisateur).</summary>
 public class UserGoals : BaseEntity
 {
+    public const int DefaultStepsGoal = 10_000;
+
     public Guid UserId { get; set; }
     public User? User { get; set; }
 
@@ -12,6 +14,8 @@ public class UserGoals : BaseEntity
     public int DailyCaloriesMax { get; set; }
     /// <summary>Objectif de calories actives brûlées par jour.</summary>
     public int ActiveCaloriesGoal { get; set; }
+    /// <summary>Objectif de pas par jour.</summary>
+    public int StepsGoal { get; set; } = DefaultStepsGoal;
     /// <summary>Métabolisme de base + dépense hors sport (optionnel, sert à estimer le déficit).</summary>
     public int? MaintenanceCalories { get; set; }
 

@@ -47,6 +47,27 @@ public sealed class DailyEntryService(
         return (entry.ToDto(), created);
     }
 
+    public async Task<(DailyEntryDto Entry, bool Created)> SetStepsAsync(Guid userId, DateOnly date, int steps, CancellationToken ct = default)
+    {
+        var entry = await entries.GetByDateAsync(userId, date, ct);
+        var created = entry is null;
+
+        if (entry is null)
+        {
+            // Les repas viendront plus tard : la journée commence avec ses seuls pas.
+            entry = new DailyEntry { UserId = userId, Date = date };
+            entries.Add(entry);
+        }
+        else
+        {
+            entry.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        }
+
+        entry.Steps = steps;
+        await unitOfWork.SaveChangesAsync(ct);
+        return (entry.ToDto(), created);
+    }
+
     public async Task DeleteAsync(Guid userId, DateOnly date, CancellationToken ct = default)
     {
         var entry = await entries.GetByDateAsync(userId, date, ct)

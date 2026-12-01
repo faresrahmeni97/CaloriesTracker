@@ -52,7 +52,7 @@ public sealed class CaloriesTools(
         });
 
     [McpServerTool(Name = "get_goals", ReadOnly = true)]
-    [Description("Objectifs : calories max, calories actives, protéines min, fibres min, poids de départ et cible.")]
+    [Description("Objectifs : calories max, calories actives, pas par jour, protéines min, fibres min, poids de départ et cible.")]
     public Task<GoalsDto> GetGoals([Description(OwnerHelp)] Guid? ownerId = null, CancellationToken ct = default) =>
         Run(async () => await goals.GetAsync(await access.ReadAsync(ownerId, ct), ct));
 
@@ -70,10 +70,25 @@ public sealed class CaloriesTools(
         [Description("Poids cible en kg.")] decimal? targetWeightKg = null,
         [Description("Taille en cm.")] int? heightCm = null,
         [Description("Date de début du suivi (yyyy-MM-dd) ; aujourd'hui par défaut à la création.")] DateOnly? startDate = null,
+        [Description("Objectif de pas par jour (1000-100000). Absent : inchangé (10 000 à la création).")] int? stepsGoal = null,
         CancellationToken ct = default) =>
         Run(() => goals.UpsertAsync(user.RequireId(), Validated(new UpsertGoalsRequest(
             dailyCaloriesMax, activeCaloriesGoal, maintenanceCalories, proteinMinG, fiberMinG,
-            carbsMaxG, fatMaxG, initialWeightKg, targetWeightKg, heightCm, startDate)), ct));
+            carbsMaxG, fatMaxG, initialWeightKg, targetWeightKg, heightCm, startDate, stepsGoal)), ct));
+
+    [McpServerTool(Name = "set_steps_goal", Idempotent = true)]
+    [Description("Change seulement l'objectif de pas par jour (10 000 par défaut), sans toucher aux autres objectifs.")]
+    public Task<GoalsDto> SetStepsGoal(
+        [Description("Pas par jour (1000-100000).")] int stepsGoal,
+        CancellationToken ct = default) =>
+        Run(async () =>
+        {
+            var userId = user.RequireId();
+            var g = await goals.GetAsync(userId, ct);
+            return await goals.UpsertAsync(userId, Validated(new UpsertGoalsRequest(
+                g.DailyCaloriesMax, g.ActiveCaloriesGoal, g.MaintenanceCalories, g.ProteinMinG, g.FiberMinG,
+                g.CarbsMaxG, g.FatMaxG, g.InitialWeightKg, g.TargetWeightKg, g.HeightCm, g.StartDate, stepsGoal)), ct);
+        });
 
     [McpServerTool(Name = "list_shared_profiles", ReadOnly = true)]
     [Description("Utilisateurs qui vous ont donné accès à leur suivi (ownerId à passer aux autres outils) et niveau : " +
@@ -105,8 +120,9 @@ public sealed class CaloriesTools(
         Run(async () => await entries.GetRangeAsync(await access.ReadAsync(ownerId, ct), from, to, ct));
 
     [McpServerTool(Name = "save_day", Idempotent = true)]
-    [Description("Crée ou remplace la journée (une seule ligne par date). Tous les champs sont réécrits. " +
-                 "Pour enregistrer le tableau d'un repas tel que Claude le produit, préférez save_day_from_text.")]
+    [Description("Crée ou remplace la journée (une seule ligne par date). Tous les champs sont réécrits, sauf les pas " +
+                 "qui restent inchangés s'ils sont absents. Pour enregistrer le tableau d'un repas tel que Claude le produit, " +
+                 "préférez save_day_from_text ; pour les pas seuls, log_steps.")]
     public Task<object> SaveDay(
         [Description(DateHelp)] DateOnly date,
         [Description("Calories mangées.")] int caloriesEaten,
@@ -116,13 +132,31 @@ public sealed class CaloriesTools(
         [Description("Lipides en g.")] decimal fatG,
         [Description("Fibres en g.")] decimal fiberG,
         [Description("Détail de la journée (tableau des repas, notes).")] string? description = null,
+        [Description("Nombre de pas de la journée. Absent : celui déjà saisi est conservé.")] int? steps = null,
         [Description(OwnerHelp)] Guid? ownerId = null,
         CancellationToken ct = default) =>
         Run<object>(async () =>
         {
+            var userId = await access.WriteAsync(ownerId, ct);
+            steps ??= (await entries.GetByDateAsync(userId, date, ct))?.Steps;
             var request = Validated(new UpsertDailyEntryRequest(
-                caloriesEaten, caloriesBurned, proteinG, carbsG, fatG, fiberG, description));
-            var (entry, created) = await entries.UpsertAsync(await access.WriteAsync(ownerId, ct), date, request, ct);
+                caloriesEaten, caloriesBurned, proteinG, carbsG, fatG, fiberG, description, steps));
+            var (entry, created) = await entries.UpsertAsync(userId, date, request, ct);
+            return new { created, entry };
+        });
+
+    [McpServerTool(Name = "log_steps", Idempotent = true)]
+    [Description("Enregistre ou remplace le nombre de pas d'une date, sans toucher aux repas. " +
+                 "Crée la journée si elle n'existe pas encore (les repas pourront être ajoutés ensuite).")]
+    public Task<object> LogSteps(
+        [Description(DateHelp)] DateOnly date,
+        [Description("Nombre de pas (0-200000).")] int steps,
+        [Description(OwnerHelp)] Guid? ownerId = null,
+        CancellationToken ct = default) =>
+        Run<object>(async () =>
+        {
+            var request = Validated(new UpdateStepsRequest(steps));
+            var (entry, created) = await entries.SetStepsAsync(await access.WriteAsync(ownerId, ct), date, request.Steps, ct);
             return new { created, entry };
         });
 
@@ -135,12 +169,13 @@ public sealed class CaloriesTools(
     [McpServerTool(Name = "save_day_from_text", Idempotent = true)]
     [Description("Enregistre une journée à partir du tableau de repas : calories, protéines, glucides et lipides viennent " +
                  "de la ligne « Total journée », les fibres de « Fibres estimées ~9 / 30 g », les calories actives de " +
-                 "« 900 kcal actives brûlées ». Le texte complet est conservé comme description. " +
+                 "« 900 kcal actives brûlées », les pas de « 12 345 pas ». Le texte complet est conservé comme description. " +
                  "Les valeurs non trouvées gardent celles de la journée existante (0 sinon) et sont listées dans notFound.")]
     public Task<object> SaveDayFromText(
         [Description(DateHelp)] DateOnly date,
         [Description("Tableau et notes de la journée.")] string text,
         [Description("Calories actives brûlées, si absentes du texte.")] int? caloriesBurned = null,
+        [Description("Nombre de pas, s'il est absent du texte. Absent des deux : celui déjà saisi est conservé.")] int? steps = null,
         [Description(OwnerHelp)] Guid? ownerId = null,
         CancellationToken ct = default) =>
         Run<object>(async () =>
@@ -164,7 +199,8 @@ public sealed class CaloriesTools(
                 Pick("carbsG", parsed.CarbsG, existing?.CarbsG, 0m),
                 Pick("fatG", parsed.FatG, existing?.FatG, 0m),
                 Pick("fiberG", parsed.FiberG, existing?.FiberG, 0m),
-                text));
+                text,
+                steps ?? parsed.Steps ?? existing?.Steps));
 
             var (entry, created) = await entries.UpsertAsync(userId, date, request, ct);
             return new { created, notFound, entry };

@@ -15,6 +15,8 @@ public class DailyEntry : BaseEntity
     public decimal CarbsG { get; set; }
     public decimal FatG { get; set; }
     public decimal FiberG { get; set; }
+    /// <summary>Nombre de pas de la journée ; null tant qu'il n'a pas été saisi.</summary>
+    public int? Steps { get; set; }
 
     /// <summary>Détail libre de tout ce qui a été mangé (markdown accepté).</summary>
     public string? Description { get; set; }

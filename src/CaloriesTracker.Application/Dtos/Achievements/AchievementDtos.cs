@@ -3,7 +3,7 @@ namespace CaloriesTracker.Application.Dtos.Achievements;
 /// <summary>
 /// Trophée. Les gagnés ont EarnedOn ; les autres affichent Current / Target comme progression.
 /// Count &gt; 1 pour les trophées qu'on peut gagner plusieurs fois (semaine parfaite, 200 %…).
-/// Category : activity, consistency, nutrition, weight.
+/// Category : activity, steps, consistency, nutrition, weight.
 /// </summary>
 public sealed record AchievementDto(
     string Id,

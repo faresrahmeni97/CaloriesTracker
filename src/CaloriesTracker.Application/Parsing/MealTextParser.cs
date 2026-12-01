@@ -67,6 +67,13 @@ public static partial class MealTextParser
     [GeneratedRegex(@"(\d[\d\s  ]*)\s*kcal\s+(?:actives?\s+)?br[uû]l[ée]+s?", RegexOptions.IgnoreCase)]
     private static partial Regex BurnedCalories();
 
+    /// <summary>« 12 345 pas », « 8.500 steps » : séparateurs de milliers ignorés, sur une seule ligne.</summary>
+    [GeneratedRegex(@"(\d(?:[0-9   .,]*\d)?)[   ]*(?:pas|steps)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex StepsCount();
+
+    [GeneratedRegex(@"\D")]
+    private static partial Regex NonDigit();
+
     public static ParsedMealTotals Extract(string? text)
     {
         decimal? kcal = null, protein = null, carbs = null, fat = null, fiber = null, burned = null;
@@ -115,7 +122,12 @@ public static partial class MealTextParser
         var burnedMatch = BurnedCalories().Match(text);
         if (burnedMatch.Success) burned = ParseNumber(burnedMatch.Groups[1].Value);
 
-        return new ParsedMealTotals(ToInt(kcal), protein, carbs, fat, fiber, ToInt(burned));
+        var stepsMatch = StepsCount().Match(text);
+        int? steps = stepsMatch.Success && int.TryParse(NonDigit().Replace(stepsMatch.Groups[1].Value, ""), CultureInfo.InvariantCulture, out var s)
+            ? s
+            : null;
+
+        return new ParsedMealTotals(ToInt(kcal), protein, carbs, fat, fiber, ToInt(burned), steps);
     }
 
     /// <summary>"1 869" → 1869, "0,3" → 0.3, "~9" → 9.</summary>

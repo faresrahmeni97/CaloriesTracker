@@ -30,6 +30,7 @@ public interface IDailyEntryService
     Task<IReadOnlyList<DailyEntryDto>> GetRangeAsync(Guid userId, DateOnly from, DateOnly to, CancellationToken ct = default);
     Task<DailyEntryDto?> GetByDateAsync(Guid userId, DateOnly date, CancellationToken ct = default);
     Task<(DailyEntryDto Entry, bool Created)> UpsertAsync(Guid userId, DateOnly date, UpsertDailyEntryRequest request, CancellationToken ct = default);
+    Task<(DailyEntryDto Entry, bool Created)> SetStepsAsync(Guid userId, DateOnly date, int steps, CancellationToken ct = default);
     Task DeleteAsync(Guid userId, DateOnly date, CancellationToken ct = default);
 }
 

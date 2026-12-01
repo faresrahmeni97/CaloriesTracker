@@ -7,12 +7,15 @@ import { Flame } from '../../shared/flame';
 import { Medal } from '../../shared/medal';
 import { BadgeDetail } from './badge-detail';
 
-const ORDER: AchievementCategory[] = ['activity', 'consistency', 'nutrition', 'weight'];
+const ORDER: AchievementCategory[] = ['activity', 'steps', 'consistency', 'nutrition', 'weight'];
 
 /** Apparence d'un record : couleur et pictogramme. */
-const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' | 'rings' | 'scale' | 'down' }> = {
+const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' | 'rings' | 'scale' | 'down' | 'steps' }> = {
   'max-burn': { color: 'var(--c-burned)', icon: 'flame' },
   'best-week-burn': { color: 'var(--c-burned)', icon: 'flame' },
+  'max-steps': { color: 'var(--c-steps)', icon: 'steps' },
+  'best-week-steps': { color: 'var(--c-steps)', icon: 'steps' },
+  'longest-steps-streak': { color: 'var(--c-steps)', icon: 'calendar' },
   'longest-streak': { color: '#64d2ff', icon: 'calendar' },
   'longest-perfect': { color: 'var(--c-protein-end)', icon: 'rings' },
   'lowest-weight': { color: '#c58cff', icon: 'scale' },
@@ -83,6 +86,12 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
                   }
                   @case ('scale') {
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><path d="M8.5 9.5a5 5 0 0 1 7 0L12 13z" /></svg>
+                  }
+                  @case ('steps') {
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <ellipse cx="8" cy="7.5" rx="2.8" ry="4" /><ellipse cx="8" cy="14.6" rx="2.2" ry="1.8" />
+                      <ellipse cx="16" cy="10.5" rx="2.8" ry="4" /><ellipse cx="16" cy="17.6" rx="2.2" ry="1.8" />
+                    </svg>
                   }
                   @case ('down') {
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6" /></svg>
@@ -384,7 +393,7 @@ export class Awards {
   protected shortDate = (iso: string | null) => (iso ? formatShortDay(iso) : '');
   protected recordStyle = (r: PersonalRecord) => RECORD_STYLE[r.id] ?? { color: 'var(--text-2)', icon: 'rings' as const };
   protected fmtRecord = (r: PersonalRecord) => (r.unit === 'kg' ? n1(r.value) : n0(r.value));
-  protected recordDate = (r: PersonalRecord) => (r.id === 'best-week-burn' ? `Semaine du ${formatShortDay(r.date!)}` : formatShortDay(r.date!));
+  protected recordDate = (r: PersonalRecord) => (r.id.startsWith('best-week') ? `Semaine du ${formatShortDay(r.date!)}` : formatShortDay(r.date!));
 
   protected badgeLabel(b: Achievement): string {
     if (b.earned) return `${b.title}, obtenu le ${formatShortDay(b.earnedOn!)}${b.count > 1 ? `, ${b.count} fois` : ''}`;

@@ -72,7 +72,7 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
         @case (2) {
           <section class="step" animate.enter="step-in">
             <h1 class="large-title">Énergie</h1>
-            <p class="subtitle">Votre plafond de calories mangées et votre objectif de calories actives brûlées.</p>
+            <p class="subtitle">Votre plafond de calories mangées, votre objectif de calories actives brûlées et de pas.</p>
             <label class="field">
               <span><i class="swatch" style="background: var(--c-calories)"></i>Calories max par jour</span>
               <div class="input-suffix">
@@ -85,6 +85,13 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
               <div class="input-suffix">
                 <input class="input" type="number" inputmode="numeric" name="ac" [(ngModel)]="d.activeCaloriesGoal" />
                 <em>kcal</em>
+              </div>
+            </label>
+            <label class="field">
+              <span><i class="swatch" style="background: var(--c-steps)"></i>Objectif de pas</span>
+              <div class="input-suffix">
+                <input class="input" type="number" inputmode="numeric" name="sg" [(ngModel)]="d.stepsGoal" />
+                <em>pas</em>
               </div>
             </label>
             <label class="field">
@@ -154,6 +161,7 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
                 <li><i class="swatch" style="background: var(--c-protein)"></i>Protéines ≥ <b>{{ fmt0(d.proteinMinG) }}</b> g</li>
                 <li><i class="swatch" style="background: var(--c-fiber)"></i>Fibres ≥ <b>{{ fmt0(d.fiberMinG) }}</b> g</li>
                 <li><i class="swatch" style="background: var(--c-burned)"></i>Actives ≥ <b>{{ fmt0(d.activeCaloriesGoal) }}</b> kcal</li>
+                <li><i class="swatch" style="background: var(--c-steps)"></i>Pas ≥ <b>{{ fmt0(d.stepsGoal) }}</b></li>
               </ul>
             </div>
             <div class="list" style="margin-top: 16px">

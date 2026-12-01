@@ -22,7 +22,7 @@ import { CountUp } from '../../shared/count-up';
 import { LineChart, LinePoint } from '../../shared/line-chart';
 import { SegmentOption, SegmentedControl } from '../../shared/segmented-control';
 
-type MetricKey = 'eaten' | 'burned' | 'protein' | 'carbs' | 'fat' | 'fiber';
+type MetricKey = 'eaten' | 'burned' | 'steps' | 'protein' | 'carbs' | 'fat' | 'fiber';
 
 interface Metric {
   key: MetricKey;
@@ -39,6 +39,7 @@ interface Metric {
 const METRICS: Metric[] = [
   { key: 'eaten', label: 'Calories', color: 'var(--c-calories)', unit: 'kcal', decimals: 0, value: b => b.caloriesEaten, avg: s => s.summary.avgCaloriesEaten, goal: g => g?.dailyCaloriesMax ?? null, goalLabel: 'Plafond' },
   { key: 'burned', label: 'Actives', color: 'var(--c-burned)', unit: 'kcal', decimals: 0, value: b => b.caloriesBurned, avg: s => s.summary.avgCaloriesBurned, goal: g => g?.activeCaloriesGoal ?? null, goalLabel: 'Objectif' },
+  { key: 'steps', label: 'Pas', color: 'var(--c-steps)', unit: 'pas', decimals: 0, value: b => b.steps, avg: s => s.summary.avgSteps, goal: g => g?.stepsGoal ?? null, goalLabel: 'Objectif' },
   { key: 'protein', label: 'Protéines', color: 'var(--c-protein)', unit: 'g', decimals: 1, value: b => b.proteinG, avg: s => s.summary.avgProteinG, goal: g => g?.proteinMinG ?? null, goalLabel: 'Minimum' },
   { key: 'carbs', label: 'Glucides', color: 'var(--c-carbs)', unit: 'g', decimals: 1, value: b => b.carbsG, avg: s => s.summary.avgCarbsG, goal: g => g?.carbsMaxG ?? null, goalLabel: 'Plafond' },
   { key: 'fat', label: 'Lipides', color: 'var(--c-fat)', unit: 'g', decimals: 1, value: b => b.fatG, avg: s => s.summary.avgFatG, goal: g => g?.fatMaxG ?? null, goalLabel: 'Plafond' },
@@ -414,7 +415,9 @@ export class Trends {
       { label: 'Protéines atteintes', value: sum.daysProteinGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.proteinMinG)} g`, ratio: ratio(sum.daysProteinGoalMet), color: 'var(--c-protein)' },
       { label: 'Fibres atteintes', value: sum.daysFiberGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.fiberMinG)} g`, ratio: ratio(sum.daysFiberGoalMet), color: 'var(--c-fiber)' },
       { label: 'Objectif actif', value: sum.daysBurnGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.activeCaloriesGoal)} kcal`, ratio: ratio(sum.daysBurnGoalMet), color: 'var(--c-burned)' },
+      { label: 'Objectif de pas', value: sum.daysStepsGoalMet, unit: `/ ${sum.daysWithSteps} j`, hint: `≥ ${n0(g?.stepsGoal)} pas`, ratio: sum.daysWithSteps ? sum.daysStepsGoalMet / sum.daysWithSteps : 0, color: 'var(--c-steps)' },
       { label: 'Total brûlé', value: sum.totalCaloriesBurned, unit: 'kcal', hint: `${n0(sum.avgCaloriesBurned)} kcal/jour en moyenne` },
+      { label: 'Total pas', value: sum.totalSteps, unit: 'pas', hint: `${n0(sum.avgSteps)} pas/jour en moyenne` },
       { label: 'Bilan net moyen', value: sum.avgNetCalories, unit: 'kcal', hint: 'Mangées − actives, par jour' },
     ];
     if (sum.estimatedDeficitKcal != null) {

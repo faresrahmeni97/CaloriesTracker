@@ -5,6 +5,7 @@ export const MEDAL_SHAPES: Record<MedalShape, string> = {
   circle: 'M50 3 A47 47 0 1 1 49.99 3 Z',
   hexagon: 'M50 3 L90.7 26.5 L90.7 73.5 L50 97 L9.3 73.5 L9.3 26.5 Z',
   shield: 'M50 3 L88 13 Q94 15 94 21 L94 56 Q94 80 50 97 Q6 80 6 56 L6 21 Q6 15 12 13 Z',
+  octagon: 'M32 6.6 L68 6.6 L93.4 32 L93.4 68 L68 93.4 L32 93.4 L6.6 68 L6.6 32 Z',
 };
 
 /** Face intérieure : la même forme réduite autour du centre. */
@@ -84,6 +85,16 @@ const SPARK = 'M50 27 L55.5 44.5 L73 50 L55.5 55.5 L50 73 L44.5 55.5 L27 50 L44.
             <circle cx="50" cy="50" r="18" class="line" stroke-width="4.5" />
             <circle cx="50" cy="50" r="11.5" class="line" stroke-width="4.5" />
             <circle cx="50" cy="50" r="5" class="line" stroke-width="4.5" />
+          }
+          @case ('steps') {
+            <g transform="rotate(-12 41 47)">
+              <ellipse cx="41" cy="39" rx="7.5" ry="11" class="fillable" />
+              <ellipse cx="41" cy="58" rx="6" ry="5" class="fillable" />
+            </g>
+            <g transform="rotate(12 59 53)">
+              <ellipse cx="59" cy="45" rx="7.5" ry="11" class="fillable" />
+              <ellipse cx="59" cy="64" rx="6" ry="5" class="fillable" />
+            </g>
           }
           @case ('target') {
             <circle cx="50" cy="50" r="19" class="line" stroke-width="4" />

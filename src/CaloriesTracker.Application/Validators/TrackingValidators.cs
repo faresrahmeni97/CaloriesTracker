@@ -12,6 +12,7 @@ public sealed class UpsertGoalsRequestValidator : AbstractValidator<UpsertGoalsR
     {
         RuleFor(x => x.DailyCaloriesMax).InclusiveBetween(500, 10000);
         RuleFor(x => x.ActiveCaloriesGoal).InclusiveBetween(0, 5000);
+        RuleFor(x => x.StepsGoal).InclusiveBetween(1000, 100_000).When(x => x.StepsGoal.HasValue);
         RuleFor(x => x.MaintenanceCalories).InclusiveBetween(800, 6000).When(x => x.MaintenanceCalories.HasValue);
         RuleFor(x => x.ProteinMinG).InclusiveBetween(0, 500);
         RuleFor(x => x.FiberMinG).InclusiveBetween(0, 150);
@@ -25,6 +26,8 @@ public sealed class UpsertGoalsRequestValidator : AbstractValidator<UpsertGoalsR
 
 public sealed class UpsertDailyEntryRequestValidator : AbstractValidator<UpsertDailyEntryRequest>
 {
+    internal const int StepsMax = 200_000;
+
     public UpsertDailyEntryRequestValidator()
     {
         RuleFor(x => x.CaloriesEaten).InclusiveBetween(0, 20000);
@@ -33,8 +36,14 @@ public sealed class UpsertDailyEntryRequestValidator : AbstractValidator<UpsertD
         RuleFor(x => x.CarbsG).InclusiveBetween(0m, 2000m);
         RuleFor(x => x.FatG).InclusiveBetween(0m, 2000m);
         RuleFor(x => x.FiberG).InclusiveBetween(0m, 500m);
+        RuleFor(x => x.Steps).InclusiveBetween(0, StepsMax).When(x => x.Steps.HasValue);
         RuleFor(x => x.Description).MaximumLength(20000);
     }
+}
+
+public sealed class UpdateStepsRequestValidator : AbstractValidator<UpdateStepsRequest>
+{
+    public UpdateStepsRequestValidator() => RuleFor(x => x.Steps).InclusiveBetween(0, UpsertDailyEntryRequestValidator.StepsMax);
 }
 
 public sealed class UpsertWeightRequestValidator : AbstractValidator<UpsertWeightRequest>

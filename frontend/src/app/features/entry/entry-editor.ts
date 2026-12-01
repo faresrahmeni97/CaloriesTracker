@@ -16,6 +16,7 @@ interface Draft {
   carbsG: number | null;
   fatG: number | null;
   fiberG: number | null;
+  steps: number | null;
   description: string;
   weightKg: number | null;
 }
@@ -27,6 +28,7 @@ const EMPTY: Draft = {
   carbsG: null,
   fatG: null,
   fiberG: null,
+  steps: null,
   description: '',
   weightKg: null,
 };
@@ -108,6 +110,14 @@ const EMPTY: Draft = {
       </div>
 
       <label class="field">
+        <span><i class="swatch" style="background: var(--c-steps)"></i>Pas</span>
+        <div class="input-suffix">
+          <input class="input" type="number" inputmode="numeric" name="s" [(ngModel)]="d.steps" placeholder="—" />
+          <em>pas</em>
+        </div>
+      </label>
+
+      <label class="field">
         <span>Poids du jour (optionnel)</span>
         <div class="input-suffix">
           <input class="input" type="number" inputmode="decimal" step="0.1" name="w" [(ngModel)]="d.weightKg" />
@@ -172,6 +182,7 @@ export class EntryEditor implements OnInit {
             carbsG: entry.carbsG,
             fatG: entry.fatG,
             fiberG: entry.fiberG,
+            steps: entry.steps,
             description: entry.description ?? '',
             weightKg: null,
           };
@@ -202,6 +213,7 @@ export class EntryEditor implements OnInit {
     apply('fatG', t.fatG, 'lipides');
     apply('fiberG', t.fiberG, 'fibres');
     apply('caloriesBurned', t.caloriesBurned, 'actives brûlées');
+    apply('steps', t.steps, 'pas');
     this.parseInfo.set(
       found.length
         ? `Rempli : ${found.join(', ')}. Vérifiez avant d'enregistrer.`
@@ -211,11 +223,13 @@ export class EntryEditor implements OnInit {
 
   protected save(): void {
     const d = this.d;
-    if (d.caloriesEaten == null || (d.caloriesEaten as unknown) === '') {
-      this.error.set('Indiquez au moins les calories mangées.');
+    const empty = (v: number | null) => v == null || (v as unknown) === '';
+    // Les pas peuvent être saisis seuls, avant les repas.
+    if (empty(d.caloriesEaten) && empty(d.steps)) {
+      this.error.set('Indiquez au moins les calories mangées ou les pas.');
       return;
     }
-    const num = (v: number | null) => (v == null || (v as unknown) === '' ? 0 : +v);
+    const num = (v: number | null) => (empty(v) ? 0 : +v!);
     const date = this.date();
 
     this.saving.set(true);
@@ -233,6 +247,7 @@ export class EntryEditor implements OnInit {
         carbsG: num(d.carbsG),
         fatG: num(d.fatG),
         fiberG: num(d.fiberG),
+        steps: empty(d.steps) ? null : Math.round(+d.steps!),
         description: d.description.trim() || null,
       }),
       weight$,

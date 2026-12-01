@@ -12,6 +12,7 @@ public sealed class UserGoalsConfiguration : IEntityTypeConfiguration<UserGoals>
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => x.UserId).IsUnique();
 
+        builder.Property(x => x.StepsGoal).HasDefaultValue(UserGoals.DefaultStepsGoal);
         builder.Property(x => x.InitialWeightKg).HasPrecision(5, 2);
         builder.Property(x => x.TargetWeightKg).HasPrecision(5, 2);
 

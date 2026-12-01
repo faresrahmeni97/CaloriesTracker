@@ -7,4 +7,5 @@ public sealed record ParsedMealTotals(
     decimal? CarbsG,
     decimal? FatG,
     decimal? FiberG,
-    int? CaloriesBurned);
+    int? CaloriesBurned,
+    int? Steps = null);

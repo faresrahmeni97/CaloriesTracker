@@ -41,6 +41,17 @@ public static class DailyEntryEndpoints
             .Produces<DailyEntryDto>()
             .Produces<DailyEntryDto>(StatusCodes.Status201Created);
 
+        group.MapPut("/{date}/steps", async (DateOnly date, Guid? ownerId, UpdateStepsRequest request, IDailyEntryService entries, ITrackingAccess access, CancellationToken ct) =>
+            {
+                var (entry, created) = await entries.SetStepsAsync(await access.WriteAsync(ownerId, ct), date, request.Steps, ct);
+                return created ? Results.Created($"/api/entries/{date:yyyy-MM-dd}", entry) : Results.Ok(entry);
+            })
+            .WithValidation<UpdateStepsRequest>()
+            .WithName("UpdateEntrySteps")
+            .WithSummary("Enregistre le nombre de pas de la journée sans toucher au reste (crée la journée au besoin).")
+            .Produces<DailyEntryDto>()
+            .Produces<DailyEntryDto>(StatusCodes.Status201Created);
+
         group.MapDelete("/{date}", async (DateOnly date, Guid? ownerId, IDailyEntryService entries, ITrackingAccess access, CancellationToken ct) =>
             {
                 await entries.DeleteAsync(await access.WriteAsync(ownerId, ct), date, ct);

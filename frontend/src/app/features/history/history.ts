@@ -44,6 +44,9 @@ import { dayRings } from '../../shared/day-rings';
                 <div class="muted line">
                   <b class="kcal" [class.over]="d.over">{{ fmt(e.caloriesEaten) }}</b> kcal · {{ fmt(e.caloriesBurned) }} actives ·
                   {{ fmt(e.proteinG) }} g prot.
+                  @if (e.steps != null) {
+                    · {{ fmt(e.steps) }} pas
+                  }
                 </div>
               } @else {
                 <div class="muted line">Aucune saisie</div>

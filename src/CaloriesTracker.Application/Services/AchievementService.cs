@@ -1,3 +1,4 @@
+using System.Globalization;
 using CaloriesTracker.Application.Dtos.Achievements;
 using CaloriesTracker.Application.Interfaces.Repositories;
 using CaloriesTracker.Application.Interfaces.Services;
@@ -19,7 +20,10 @@ public sealed class AchievementService(
     private static readonly DateOnly MinDate = new(2000, 1, 1);
     private static readonly DateOnly MaxDate = new(2100, 12, 31);
 
+    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
+
     private const string Activity = "activity";
+    private const string Steps = "steps";
     private const string Consistency = "consistency";
     private const string Nutrition = "nutrition";
     private const string Weight = "weight";
@@ -48,6 +52,14 @@ public sealed class AchievementService(
         var burnedTotal = Cumulative(days, e => e.CaloriesBurned);
         var bestBurn = days.Count == 0 ? 0 : days.Max(e => e.CaloriesBurned);
 
+        var stepsGoal = goals?.StepsGoal ?? UserGoals.DefaultStepsGoal;
+        bool StepsMet(DailyEntry e) => e.Steps >= stepsGoal;
+        var stepsMet = Running(days, StepsMet);
+        var stepsRuns = Runs(days, StepsMet);
+        var stepsTotal = Cumulative(days, e => e.Steps ?? 0);
+        var bestSteps = days.Count == 0 ? 0 : days.Max(e => e.Steps ?? 0);
+        var goalText = stepsGoal.ToString("N0", French);
+
         var badges = new List<AchievementDto>
         {
             // Activité : le feu
@@ -60,6 +72,18 @@ public sealed class AchievementService(
             Milestone("burn-goal-100", Activity, "100 objectifs actifs", "Atteindre 100 fois l'objectif de calories actives.", burnMet, 100, "jours"),
             Milestone("burn-total-10k", Activity, "10 000 kcal brûlées", "Cumuler 10 000 kcal actives.", burnedTotal, 10_000, "kcal"),
             Milestone("burn-total-100k", Activity, "100 000 kcal brûlées", "Cumuler 100 000 kcal actives.", burnedTotal, 100_000, "kcal"),
+
+            // Pas
+            Milestone("steps-first", Steps, "Objectif de pas", $"Faire {goalText} pas en une journée.", stepsMet, 1, "jour"),
+            Milestone("steps-streak-7", Steps, "Semaine en marche", $"Atteindre {goalText} pas 7 jours d'affilée.", stepsRuns, 7, "jours"),
+            Milestone("steps-streak-30", Steps, "Mois en marche", $"Atteindre {goalText} pas 30 jours d'affilée.", stepsRuns, 30, "jours"),
+            Milestone("steps-goal-30", Steps, "30 objectifs de pas", "Atteindre 30 fois l'objectif de pas.", stepsMet, 30, "jours"),
+            Milestone("steps-goal-100", Steps, "100 objectifs de pas", "Atteindre 100 fois l'objectif de pas.", stepsMet, 100, "jours"),
+            StepsInADay("steps-15k", "Grand marcheur", 15_000, days, bestSteps),
+            StepsInADay("steps-20k", "Randonneur", 20_000, days, bestSteps),
+            StepsInADay("steps-30k", "Ultra-marcheur", 30_000, days, bestSteps),
+            Milestone("steps-total-100k", Steps, "100 000 pas", "Cumuler 100 000 pas.", stepsTotal, 100_000, "pas"),
+            Milestone("steps-total-1m", Steps, "Un million de pas", "Cumuler 1 000 000 de pas.", stepsTotal, 1_000_000, "pas"),
 
             // Régularité
             Milestone("first-day", Consistency, "Premier pas", "Saisir une première journée.", logged, 1, "jour"),
@@ -98,6 +122,10 @@ public sealed class AchievementService(
             Best("max-burn", "Calories actives en un jour", days.Select(e => new Point(e.Date, e.CaloriesBurned)), "kcal"),
             Best("best-week-burn", "Semaine la plus active",
                 days.GroupBy(e => StartOfWeek(e.Date)).Select(g => new Point(g.Key, g.Sum(e => e.CaloriesBurned))), "kcal"),
+            Best("max-steps", "Pas en un jour", days.Select(e => new Point(e.Date, e.Steps ?? 0)), "pas"),
+            Best("best-week-steps", "Semaine la plus marchée",
+                days.GroupBy(e => StartOfWeek(e.Date)).Select(g => new Point(g.Key, g.Sum(e => e.Steps ?? 0))), "pas"),
+            Best("longest-steps-streak", "Série objectif de pas", stepsRuns, "jours"),
             Best("longest-streak", "Plus longue série", streaks, "jours"),
             Best("longest-perfect", "Série de journées parfaites", perfectRuns, "jours"),
             Lowest("lowest-weight", "Poids le plus bas", weighIns.Select(w => new Point(w.Date, (double)w.WeightKg)), "kg"),
@@ -141,6 +169,10 @@ public sealed class AchievementService(
         return Repeatable($"burn-{factor * 100}", Activity, $"Objectif actif {factor * 100}\u00A0%",
             $"Brûler {factor} fois l'objectif de calories actives en une journée.", hits, best, target, "kcal");
     }
+
+    private static AchievementDto StepsInADay(string id, string title, int target, IReadOnlyList<DailyEntry> days, int best) =>
+        Repeatable(id, Steps, title, $"Faire {target.ToString("N0", French)} pas en une journée.",
+            days.Where(e => e.Steps >= target).Select(e => e.Date).ToList(), best, target, "pas");
 
     /// <summary>Semaine du lundi au dimanche dont les sept jours sont parfaits.</summary>
     private static AchievementDto PerfectWeek(HashSet<DateOnly> perfect, IReadOnlyList<DailyEntry> days, DateOnly today)

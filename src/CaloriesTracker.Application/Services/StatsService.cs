@@ -77,7 +77,7 @@ public sealed class StatsService(
         decimal? weight = w.Count == 0 ? null : Math.Round(w.Average(x => x.WeightKg), 1);
 
         if (e.Count == 0)
-            return new StatsBucketDto(start, end, 0, 0, 0, 0, 0, 0, 0, 0, weight);
+            return new StatsBucketDto(start, end, 0, 0, 0, 0, 0, 0, 0, 0, 0, weight);
 
         return new StatsBucketDto(
             start, end, e.Count,
@@ -88,6 +88,7 @@ public sealed class StatsService(
             Round(e.Average(x => (double)x.CarbsG)),
             Round(e.Average(x => (double)x.FatG)),
             Round(e.Average(x => (double)x.FiberG)),
+            AvgSteps(e),
             weight);
     }
 
@@ -113,12 +114,16 @@ public sealed class StatsService(
             Avg(x => (double)x.CarbsG),
             Avg(x => (double)x.FatG),
             Avg(x => (double)x.FiberG),
+            AvgSteps(e),
+            e.Sum(x => (long)(x.Steps ?? 0)),
+            e.Count(x => x.Steps is not null),
             e.Sum(x => (long)x.CaloriesEaten),
             e.Sum(x => (long)x.CaloriesBurned),
             goals is null ? 0 : e.Count(x => x.CaloriesEaten <= goals.DailyCaloriesMax),
             goals is null ? 0 : e.Count(x => x.ProteinG >= goals.ProteinMinG),
             goals is null ? 0 : e.Count(x => x.FiberG >= goals.FiberMinG),
             goals is null ? 0 : e.Count(x => x.CaloriesBurned >= goals.ActiveCaloriesGoal),
+            goals is null ? 0 : e.Count(x => x.Steps >= goals.StepsGoal),
             deficit,
             deficit is null ? null : Math.Round(deficit.Value / KcalPerKgFat, 2));
     }
@@ -164,4 +169,11 @@ public sealed class StatsService(
     }
 
     private static double Round(double v) => Math.Round(v, 1);
+
+    /// <summary>Moyenne des jours où les pas ont été saisis : un jour sans podomètre ne compte pas pour zéro.</summary>
+    private static double AvgSteps(IReadOnlyList<DailyEntry> e)
+    {
+        var withSteps = e.Where(x => x.Steps is not null).ToList();
+        return withSteps.Count == 0 ? 0 : Math.Round(withSteps.Average(x => (double)x.Steps!.Value));
+    }
 }

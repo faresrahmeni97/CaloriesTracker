@@ -12,12 +12,12 @@ public static class MappingExtensions
         new(user.Id, user.Email, user.DisplayName, user.Role.ToString(), onboardingCompleted, user.CreatedAt);
 
     public static GoalsDto ToDto(this UserGoals g) =>
-        new(g.DailyCaloriesMax, g.ActiveCaloriesGoal, g.MaintenanceCalories, g.ProteinMinG, g.FiberMinG,
+        new(g.DailyCaloriesMax, g.ActiveCaloriesGoal, g.StepsGoal, g.MaintenanceCalories, g.ProteinMinG, g.FiberMinG,
             g.CarbsMaxG, g.FatMaxG, g.InitialWeightKg, g.TargetWeightKg, g.HeightCm, g.StartDate, g.UpdatedAt);
 
     public static DailyEntryDto ToDto(this DailyEntry e) =>
         new(e.Id, e.Date, e.CaloriesEaten, e.CaloriesBurned, e.ProteinG, e.CarbsG, e.FatG, e.FiberG,
-            e.Description, e.CreatedAt, e.UpdatedAt);
+            e.Steps, e.Description, e.CreatedAt, e.UpdatedAt);
 
     public static WeightLogDto ToDto(this WeightLog w) => new(w.Id, w.Date, w.WeightKg);
 
@@ -25,6 +25,8 @@ public static class MappingExtensions
     {
         g.DailyCaloriesMax = r.DailyCaloriesMax;
         g.ActiveCaloriesGoal = r.ActiveCaloriesGoal;
+        // Absent : on garde l'objectif en place (10 000 pas pour un nouveau compte).
+        if (r.StepsGoal is { } stepsGoal) g.StepsGoal = stepsGoal;
         g.MaintenanceCalories = r.MaintenanceCalories;
         g.ProteinMinG = r.ProteinMinG;
         g.FiberMinG = r.FiberMinG;
@@ -44,6 +46,7 @@ public static class MappingExtensions
         e.CarbsG = r.CarbsG;
         e.FatG = r.FatG;
         e.FiberG = r.FiberG;
+        e.Steps = r.Steps;
         e.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
     }
 }

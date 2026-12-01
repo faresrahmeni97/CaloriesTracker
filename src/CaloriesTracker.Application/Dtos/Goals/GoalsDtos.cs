@@ -3,6 +3,7 @@ namespace CaloriesTracker.Application.Dtos.Goals;
 public sealed record GoalsDto(
     int DailyCaloriesMax,
     int ActiveCaloriesGoal,
+    int StepsGoal,
     int? MaintenanceCalories,
     int ProteinMinG,
     int FiberMinG,
@@ -25,4 +26,5 @@ public sealed record UpsertGoalsRequest(
     decimal InitialWeightKg,
     decimal? TargetWeightKg,
     int? HeightCm,
-    DateOnly? StartDate);
+    DateOnly? StartDate,
+    int? StepsGoal = null);

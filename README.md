@@ -28,7 +28,8 @@ frontend/                          application Angular
 |---|---|
 | `POST /api/auth/register` · `login` · `refresh` · `logout` · `change-password`, `GET /api/auth/me` | Authentification JWT avec rotation des refresh tokens |
 | `GET/PUT /api/goals` | Objectifs : création à l'onboarding, puis modification |
-| `GET /api/entries?from&to`, `GET/PUT/DELETE /api/entries/{yyyy-MM-dd}` | Une ligne par jour : totaux et description |
+| `GET /api/entries?from&to`, `GET/PUT/DELETE /api/entries/{yyyy-MM-dd}` | Une ligne par jour : totaux, pas et description |
+| `PUT /api/entries/{yyyy-MM-dd}/steps` | Pas de la journée seuls (crée la journée au besoin, sans toucher aux repas) |
 | `GET /api/weights?from&to`, `PUT/DELETE /api/weights/{date}` | Pesées |
 | `GET /api/stats?period=week\|month\|sixMonths\|year&date=&today=` | KPIs et séries pour les graphiques |
 | `GET /api/shares`, `POST /api/shares/requests`, `POST /api/shares/{id}/accept`, `PUT/DELETE /api/shares/{id}` | Partage du suivi entre comptes (voir plus bas) |
@@ -42,10 +43,11 @@ Swagger est exposé à `/swagger` dans tous les environnements, y compris en pro
 
 L'onglet **Trophées** reprend la vitrine d'Apple Fitness. `GET /api/achievements` (et l'outil MCP `get_achievements`) recalcule tout sur l'historique complet ; rien n'est stocké.
 
-- **Familles** : Activité (bouclier orange), Régularité (cercle bleu), Nutrition (hexagone vert), Poids (cercle violet). Une médaille à gagner n'est qu'un contour gravé, avec sa progression.
-- **Trophées à répétition** : Journée parfaite, Semaine parfaite, Objectif actif 200 / 300 / 400 %, Brasier. Le nombre de fois s'affiche sous la médaille.
+- **Familles** : Activité (bouclier orange), Pas (octogone turquoise), Régularité (cercle bleu), Nutrition (hexagone vert), Poids (cercle violet). Une médaille à gagner n'est qu'un contour gravé, avec sa progression.
+- **Trophées à répétition** : Journée parfaite, Semaine parfaite, Objectif actif 200 / 300 / 400 %, Brasier, 15 000 / 20 000 / 30 000 pas en un jour. Le nombre de fois s'affiche sous la médaille.
+- **Pas** : objectif de pas (10 000 par défaut, modifiable dans Profil → Objectifs) atteint 1, 30 et 100 fois, 7 et 30 jours d'affilée, 100 000 et 1 000 000 de pas cumulés.
 - **Journée parfaite** : les trois anneaux fermés (calories sous le plafond, protéines et fibres au minimum).
-- **Records** : calories actives en un jour, semaine la plus active, plus longue série, série de journées parfaites, poids le plus bas, plus gros déficit.
+- **Records** : calories actives en un jour, semaine la plus active, pas en un jour, semaine la plus marchée, série objectif de pas, plus longue série, série de journées parfaites, poids le plus bas, plus gros déficit.
 - **Célébration** : un trophée gagné depuis la dernière visite arrive en plein écran, en tournant sur lui-même. Les trophées déjà vus sont mémorisés par compte dans le navigateur (`localStorage`).
 - **Flamme** : la carte « Actives brûlées » du Résumé porte une flamme qui grandit avec le ratio calories actives / objectif (Éteint, Braises, Ça chauffe, En feu, Brasier, Incandescent). Au-delà de 100 % elle lâche des étincelles, au-delà de 300 % son cœur blanchit.
 
@@ -72,8 +74,9 @@ L'API expose un serveur MCP (transport HTTP, sans session) sur `/mcp`. Il fait p
 
 | Outil | Équivalent dans l'application |
 |---|---|
-| `get_profile`, `get_goals`, `set_goals` | Profil, onboarding, objectifs |
+| `get_profile`, `get_goals`, `set_goals`, `set_steps_goal` | Profil, onboarding, objectifs |
 | `list_days`, `get_day`, `save_day`, `delete_day` | Journal et feuille de saisie d'une journée |
+| `log_steps` | Pas de la journée seuls |
 | `parse_meal_text`, `save_day_from_text` | « Analyser le texte » : lit le tableau de Claude et enregistre la journée |
 | `list_weights`, `log_weight`, `delete_weight` | Pesées |
 | `get_stats` | Résumé et Tendances (`week`, `month`, `sixMonths`, `year`) |

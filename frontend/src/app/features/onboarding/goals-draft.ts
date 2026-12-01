@@ -1,10 +1,13 @@
 import { Goals, UpsertGoals } from '../../core/api/models';
 import { todayIso } from '../../core/util/dates';
 
+export const DEFAULT_STEPS_GOAL = 10_000;
+
 /** Brouillon d'objectifs éditable (onboarding et profil). */
 export interface GoalsDraft {
   dailyCaloriesMax: number | null;
   activeCaloriesGoal: number | null;
+  stepsGoal: number | null;
   maintenanceCalories: number | null;
   proteinMinG: number | null;
   fiberMinG: number | null;
@@ -22,6 +25,7 @@ export function draftFrom(g: Goals | null): GoalsDraft {
     : {
         dailyCaloriesMax: 1500,
         activeCaloriesGoal: 500,
+        stepsGoal: DEFAULT_STEPS_GOAL,
         maintenanceCalories: null,
         proteinMinG: null,
         fiberMinG: 30,
@@ -40,6 +44,7 @@ export function toUpsert(d: GoalsDraft): UpsertGoals {
   return {
     dailyCaloriesMax: n(d.dailyCaloriesMax) ?? 0,
     activeCaloriesGoal: n(d.activeCaloriesGoal) ?? 0,
+    stepsGoal: n(d.stepsGoal) ?? DEFAULT_STEPS_GOAL,
     maintenanceCalories: n(d.maintenanceCalories),
     proteinMinG: n(d.proteinMinG) ?? 0,
     fiberMinG: n(d.fiberMinG) ?? 0,

@@ -1,7 +1,7 @@
 import { Achievement, AchievementCategory } from '../core/api/models';
 
-export type MedalShape = 'circle' | 'hexagon' | 'shield';
-export type MedalIcon = 'flame' | 'rings' | 'spark' | 'target';
+export type MedalShape = 'circle' | 'hexagon' | 'shield' | 'octagon';
+export type MedalIcon = 'flame' | 'rings' | 'spark' | 'target' | 'steps';
 
 /** Apparence d'une médaille : forme par famille, teinte par famille, motif par trophée. */
 export interface BadgeArt {
@@ -14,6 +14,7 @@ export interface BadgeArt {
 
 export const CATEGORY_LABEL: Record<AchievementCategory, string> = {
   activity: 'Activité',
+  steps: 'Pas',
   consistency: 'Régularité',
   nutrition: 'Nutrition',
   weight: 'Poids',
@@ -22,6 +23,7 @@ export const CATEGORY_LABEL: Record<AchievementCategory, string> = {
 /** Une forme et une teinte par famille : on reconnaît la famille d'un coup d'œil, même en contour. */
 const FAMILY: Record<AchievementCategory, Pick<BadgeArt, 'shape' | 'from' | 'to'>> = {
   activity: { shape: 'shield', from: '#ffd60a', to: '#ff453a' },
+  steps: { shape: 'octagon', from: '#7dffe6', to: '#00a094' },
   consistency: { shape: 'circle', from: '#64d2ff', to: '#0a84ff' },
   nutrition: { shape: 'hexagon', from: '#d4ff4f', to: '#30b94d' },
   weight: { shape: 'circle', from: '#e0a3ff', to: '#7d5cff' },
@@ -36,6 +38,16 @@ const GLYPH: Record<string, Pick<BadgeArt, 'text' | 'icon'>> = {
   'burn-goal-100': { text: '100' },
   'burn-total-10k': { text: '10k' },
   'burn-total-100k': { text: '100k' },
+  'steps-first': { icon: 'steps' },
+  'steps-streak-7': { text: '7' },
+  'steps-streak-30': { text: '30' },
+  'steps-goal-30': { text: '×30' },
+  'steps-goal-100': { text: '×100' },
+  'steps-15k': { text: '15k' },
+  'steps-20k': { text: '20k' },
+  'steps-30k': { text: '30k' },
+  'steps-total-100k': { text: '100k' },
+  'steps-total-1m': { text: '1M' },
   'first-day': { icon: 'spark' },
   'streak-7': { text: '7' },
   'streak-30': { text: '30' },
