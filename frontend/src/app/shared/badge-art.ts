@@ -4,13 +4,35 @@ import { CHALLENGE_FX } from './ring-variants';
 export type MedalShape = 'circle' | 'hexagon' | 'shield' | 'octagon' | 'burst';
 export type MedalIcon = 'flame' | 'rings' | 'spark' | 'target' | 'steps';
 
-/** Apparence d'une médaille : forme par famille, teinte par famille, motif par trophée. */
+/**
+ * Les quatre factures des récompenses Apple Fitness :
+ * enamel  émail blanc et cercles d'émail colorés cloisonnés d'or, grand chiffre en fil d'or (Move Goals) ;
+ * split   émail coloré en haut, bandeau de métal gravé en diagonale en bas (Perfect Month, défis mensuels) ;
+ * dark    laque noire cerclée d'or, pictogramme en or massif (records d'entraînement) ;
+ * half    moitié haute en or gravé, moitié basse noire striée de chevrons d'or (plus longue séance).
+ */
+export type MedalStyle = 'enamel' | 'split' | 'dark' | 'half';
+export type MedalMetal = 'gold' | 'silver';
+
+/** Apparence d'une médaille. from / to : teintes de l'émail (claire, profonde), reprises par les jauges. */
 export interface BadgeArt {
+  style: MedalStyle;
   shape: MedalShape;
+  metal: MedalMetal;
   from: string;
   to: string;
+  /** Émail arc-en-ciel (Semaine parfaite). */
+  prism?: boolean;
   text?: string;
   icon?: MedalIcon;
+  /** Gravure du bandeau (style split). */
+  band?: string;
+  /** Chevrons d'or (style half) : 1 à 4. */
+  chevrons?: number;
+  /** Étincelles autour de la médaille : réservé aux défis. */
+  sparkle?: boolean;
+  /** Varie la disposition des cercles d'émail d'une médaille à l'autre. */
+  seed: number;
 }
 
 export const CATEGORY_LABEL: Record<AchievementCategory, string> = {
@@ -22,68 +44,108 @@ export const CATEGORY_LABEL: Record<AchievementCategory, string> = {
   weight: 'Poids',
 };
 
-/** Une forme et une teinte par famille : on reconnaît la famille d'un coup d'œil, même en contour. */
-const FAMILY: Record<AchievementCategory, Pick<BadgeArt, 'shape' | 'from' | 'to'>> = {
-  challenge: { shape: 'burst', from: '#ffe27a', to: '#e07b00' },
-  activity: { shape: 'shield', from: '#ffd60a', to: '#ff453a' },
-  steps: { shape: 'octagon', from: '#7dffe6', to: '#00a094' },
-  consistency: { shape: 'circle', from: '#64d2ff', to: '#0a84ff' },
-  nutrition: { shape: 'hexagon', from: '#d4ff4f', to: '#30b94d' },
-  weight: { shape: 'circle', from: '#e0a3ff', to: '#7d5cff' },
+/** Émaux vifs, dans l'esprit des récompenses Apple. */
+const ENAMEL = {
+  red: ['#ff8a7a', '#ff3b4f'],
+  orange: ['#ffc15e', '#ff8a00'],
+  yellow: ['#fff27a', '#ffcc00'],
+  green: ['#b8f56e', '#34c759'],
+  mint: ['#7dffe6', '#00c7be'],
+  cyan: ['#7ff0ff', '#1fc8f2'],
+  blue: ['#7ec4ff', '#2f7bff'],
+  indigo: ['#a8a4ff', '#5e5ce6'],
+  purple: ['#d59cff', '#9b4dff'],
+  pink: ['#ff9fd0', '#ff3fa0'],
+} as const;
+
+type Design = Omit<BadgeArt, 'seed' | 'from' | 'to'> & { enamel?: keyof typeof ENAMEL };
+
+/** Une famille = un style et une forme ; chaque trophée y ajoute son chiffre ou son pictogramme. */
+const FAMILY: Record<AchievementCategory, Design> = {
+  challenge: { style: 'split', shape: 'hexagon', metal: 'gold', sparkle: true },
+  activity: { style: 'dark', shape: 'circle', metal: 'gold', enamel: 'orange' },
+  steps: { style: 'dark', shape: 'hexagon', metal: 'gold', enamel: 'mint' },
+  consistency: { style: 'enamel', shape: 'circle', metal: 'gold', enamel: 'indigo' },
+  nutrition: { style: 'split', shape: 'hexagon', metal: 'silver', enamel: 'green' },
+  weight: { style: 'enamel', shape: 'circle', metal: 'gold', enamel: 'pink' },
 };
 
-const GLYPH: Record<string, Pick<BadgeArt, 'text' | 'icon'>> = {
-  'full-day': { text: '5/5' },
-  'week-under-max': { text: 'MAX' },
-  'week-protein': { text: 'P' },
-  'week-fiber': { text: 'F' },
-  'week-burn': { icon: 'flame' },
-  'week-steps': { icon: 'steps' },
-  'full-week': { text: '7/7' },
-  'perfect-week': { icon: 'rings' },
+const DESIGN: Record<string, Partial<Design>> = {
+  // Défis : hexagone d'émail aux couleurs de leur animation, bandeau d'or gravé
+  'full-day': { text: '5', band: 'JOURNÉE' },
+  'week-under-max': { text: '7', band: 'PLAFOND' },
+  'week-protein': { text: '7', band: 'PROTÉINES' },
+  'week-fiber': { text: '7', band: 'FIBRES' },
+  'week-burn': { text: '7', band: 'ACTIF' },
+  'week-steps': { text: '7', band: 'PAS' },
+  'perfect-week': { text: '7', band: 'PARFAITE' },
+  'full-week': { text: '7', band: 'COMPLÈTE' },
+
+  // Activité : laque noire et or, comme les records d'entraînement
   'burn-first': { icon: 'flame' },
-  'burn-200': { text: '200%' },
-  'burn-300': { text: '300%' },
-  'burn-400': { text: '400%' },
+  'burn-200': { style: 'half', icon: 'flame', chevrons: 2 },
+  'burn-300': { style: 'half', icon: 'flame', chevrons: 3 },
+  'burn-400': { style: 'half', icon: 'flame', chevrons: 4 },
   'burn-1000': { text: '1000' },
   'burn-goal-100': { text: '100' },
   'burn-total-10k': { text: '10k' },
   'burn-total-100k': { text: '100k' },
+
+  // Pas : hexagone noir, et la montagne de chevrons pour les longues journées
   'steps-first': { icon: 'steps' },
   'steps-streak-30': { text: '30' },
   'steps-goal-30': { text: '×30' },
   'steps-goal-100': { text: '×100' },
-  'steps-15k': { text: '15k' },
-  'steps-20k': { text: '20k' },
-  'steps-30k': { text: '30k' },
+  'steps-15k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 1 },
+  'steps-20k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 2 },
+  'steps-30k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 3 },
   'steps-total-100k': { text: '100k' },
   'steps-total-1m': { text: '1M' },
-  'first-day': { icon: 'spark' },
-  'streak-7': { text: '7' },
-  'streak-30': { text: '30' },
-  'streak-100': { text: '100' },
-  'days-50': { text: '50' },
-  'days-365': { text: '365' },
-  'perfect-day': { icon: 'rings' },
-  'perfect-10': { text: '10' },
-  'perfect-100': { text: '100' },
-  'protein-30': { text: 'P' },
-  'fiber-30': { text: 'F' },
-  'weight-1': { text: '−1' },
-  'weight-5': { text: '−5' },
-  'weight-10': { text: '−10' },
-  'weight-target': { icon: 'target' },
+
+  // Régularité : émail cloisonné et grands chiffres en fil d'or
+  'first-day': { icon: 'spark', enamel: 'yellow' },
+  'streak-7': { text: '7', enamel: 'cyan' },
+  'streak-30': { text: '30', enamel: 'blue' },
+  'streak-100': { text: '100', enamel: 'indigo' },
+  'days-50': { text: '50', enamel: 'purple' },
+  'days-365': { text: '365', enamel: 'red' },
+
+  // Nutrition : hexagones à bandeau d'argent, comme les défis mensuels
+  'perfect-day': { style: 'enamel', shape: 'circle', metal: 'gold', icon: 'rings', enamel: 'red' },
+  'perfect-10': { text: '10', band: 'PARFAITES', enamel: 'red' },
+  'perfect-100': { text: '100', band: 'PARFAITES', enamel: 'orange' },
+  'protein-30': { text: '30', band: 'PROTÉINES', enamel: 'green' },
+  'fiber-30': { text: '30', band: 'FIBRES', enamel: 'cyan' },
+
+  // Poids
+  'weight-1': { text: '−1', enamel: 'pink' },
+  'weight-5': { text: '−5', enamel: 'purple' },
+  'weight-10': { text: '−10', enamel: 'indigo' },
+  'weight-target': { icon: 'target', enamel: 'pink' },
 };
 
+const GOLD_FACE = ['#ffe9a3', '#c9971c'];
+
 export function badgeArt(a: Pick<Achievement, 'id' | 'category'>): BadgeArt {
-  const art: BadgeArt = { ...FAMILY[a.category], ...(GLYPH[a.id] ?? { icon: 'spark' }) };
+  const d: Design = { ...FAMILY[a.category], ...(DESIGN[a.id] ?? { icon: 'spark' }) };
+  let [from, to]: readonly string[] = d.enamel ? ENAMEL[d.enamel] : GOLD_FACE;
+  if (d.style === 'dark' || d.style === 'half') [from, to] = GOLD_FACE;
+
   // Un défi prend les couleurs de son animation rare : on reconnaît l'Améthyste, l'Émeraude…
   const fx = a.category === 'challenge' ? CHALLENGE_FX[a.id] : undefined;
   if (fx) {
-    art.from = fx.prism ? '#ff2a68' : fx.stops[0].color;
-    art.to = fx.prism ? '#2ee8ff' : fx.nova ? '#b48cff' : fx.stops[fx.stops.length - 1].glow;
+    from = fx.stops[0].color;
+    to = fx.nova ? '#b48cff' : fx.stops[fx.stops.length - 1].glow;
   }
-  return art;
+
+  const { enamel: _, ...rest } = d;
+  return { ...rest, from, to, prism: fx?.prism, seed: hash(a.id) };
+}
+
+function hash(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return h;
 }
 
 /** Avancement de 0 à 1 d'un trophée non gagné. */

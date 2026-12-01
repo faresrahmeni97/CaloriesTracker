@@ -36,7 +36,7 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
         <section class="card hero rise">
           <div class="showcase" aria-hidden="true">
             @for (b of recent(); track b.id; let i = $index) {
-              <app-medal class="stacked" [style.--i]="i" [art]="art(b)" [size]="i === 0 ? 92 : 70" [shine]="i === 0" />
+              <app-medal class="stacked" [style.--i]="i" [art]="art(b)" [size]="i === 0 ? 92 : 70" [shine]="i === 0" [tilt]="true" />
             } @empty {
               <app-medal [art]="placeholder" [earned]="false" [size]="80" />
             }
@@ -119,7 +119,7 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
             @for (b of g.badges; track b.id) {
               <button type="button" class="badge pressable" (click)="selected.set(b)" [attr.aria-label]="badgeLabel(b)">
                 <span class="medal-wrap">
-                  <app-medal [art]="art(b)" [earned]="b.earned" [size]="96" />
+                  <app-medal [art]="art(b)" [earned]="b.earned" [size]="96" [tilt]="true" />
                   @if (b.count > 1) {
                     <span class="count" aria-hidden="true">{{ b.count }}</span>
                   }

@@ -5,7 +5,8 @@ import { Achievement } from '../core/api/models';
 import { badgeArt } from './badge-art';
 import { Medal } from './medal';
 
-const CONFETTI_COLORS = ['#fa114f', '#a6ff00', '#3fd0ff', '#ffd60a', '#ff9f0a', '#bf5af2'];
+/** Surtout des paillettes d'or, quelques éclats de couleur. */
+const CONFETTI_COLORS = ['#ffe9a3', '#ffd23f', '#e0a526', '#fff6d6', '#f5c242', '#fa114f', '#c99a2e', '#3fd0ff'];
 
 /**
  * Le moment fort : un trophée tout juste gagné arrive en tournant sur lui-même, sous une pluie de confettis.
@@ -37,7 +38,7 @@ const CONFETTI_COLORS = ['#fa114f', '#a6ff00', '#3fd0ff', '#ffd60a', '#ff9f0a', 
           <div class="eyebrow tag">{{ b.count > 1 ? 'Trophée regagné' : 'Nouveau trophée' }}</div>
           <div class="stage">
             <div class="halo" [style.background]="halo(b)"></div>
-            <app-medal class="spin-in" [art]="art(b)" [size]="196" [shine]="true" />
+            <app-medal class="spin-in" [art]="art(b)" [size]="196" [shine]="true" [tilt]="true" />
           </div>
           <h2 id="cel-title">{{ b.title }}</h2>
           @if (b.count > 1) {
@@ -160,13 +161,25 @@ const CONFETTI_COLORS = ['#fa114f', '#a6ff00', '#3fd0ff', '#ffd60a', '#ff9f0a', 
         opacity: 0.65;
       }
     }
+    /* Les paillettes pivotent sur elles-mêmes en tombant : elles accrochent la lumière par éclats. */
     @keyframes fall {
       0% {
-        transform: translateY(0) rotate(0deg);
+        transform: translateY(0) rotate(0deg) rotateX(0deg);
+        filter: brightness(1);
+      }
+      25% {
+        filter: brightness(1.6);
+      }
+      50% {
+        filter: brightness(0.8);
+      }
+      75% {
+        filter: brightness(1.5);
       }
       100% {
-        transform: translateY(calc(110vh + 280px)) rotate(var(--spin, 540deg));
+        transform: translateY(calc(110vh + 280px)) rotate(var(--spin, 540deg)) rotateX(1080deg);
         opacity: 0.9;
+        filter: brightness(1);
       }
     }
     @media (prefers-reduced-motion: reduce) {

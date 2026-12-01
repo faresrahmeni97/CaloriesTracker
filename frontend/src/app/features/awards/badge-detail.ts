@@ -51,14 +51,19 @@ function wrap(text: string, max = 16): string[] {
         >
           <div class="spin-in">
             <div class="coin" [class.settling]="!dragging()" [style.transform]="'rotateY(' + angle() + 'deg)'">
-              <app-medal class="face" [art]="art()" [earned]="badge().earned" [size]="size" [shine]="badge().earned" />
-              <svg class="face back" viewBox="0 0 100 100" [attr.width]="size" [attr.height]="size" aria-hidden="true">
+              <app-medal class="face front" [art]="art()" [earned]="badge().earned" [size]="size" [shine]="badge().earned" />
+              <!-- Tranche de la pièce : des couches de métal empilées en profondeur, visibles quand elle tourne -->
+              @for (z of edges; track z) {
+                <svg class="edge" viewBox="0 0 100 100" [attr.width]="size" [attr.height]="size" [style.transform]="'translateZ(' + z + 'px)'" aria-hidden="true">
+                  <path [attr.d]="shape()" [attr.fill]="edgeColor()" />
+                </svg>
+              }
+              <svg class="face back" [class.gold]="art().metal === 'gold'" viewBox="0 0 100 100" [attr.width]="size" [attr.height]="size" aria-hidden="true">
                 <defs>
                   <linearGradient id="backMetal" x1="1" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#f4f4f7" />
-                    <stop offset="0.45" stop-color="#a9a9b1" />
-                    <stop offset="0.7" stop-color="#e4e4e8" />
-                    <stop offset="1" stop-color="#8b8b93" />
+                    @for (c of backStops(); track $index) {
+                      <stop [attr.offset]="$index / (backStops().length - 1)" [attr.stop-color]="c" />
+                    }
                   </linearGradient>
                 </defs>
                 <path [attr.d]="shape()" [attr.fill]="badge().earned ? 'url(#backMetal)' : '#0c0c0d'" [attr.stroke]="badge().earned ? 'rgba(0,0,0,.3)' : '#3a3a3c'" stroke-width="1.5" />
@@ -166,10 +171,17 @@ function wrap(text: string, max = 16): string[] {
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
     }
+    .front {
+      transform: translateZ(5px);
+    }
     .back {
       position: absolute;
       inset: 0;
-      transform: rotateY(180deg);
+      transform: rotateY(180deg) translateZ(5px);
+    }
+    .edge {
+      position: absolute;
+      inset: 0;
     }
     .back text {
       font-family: var(--font-rounded);
@@ -181,6 +193,9 @@ function wrap(text: string, max = 16): string[] {
     .back text.lead {
       font-size: 8px;
       font-weight: 800;
+    }
+    .back.gold text {
+      fill: #6e4c0c;
     }
     .back text.dim {
       fill: #6e6e73;
@@ -242,6 +257,8 @@ export class BadgeDetail {
   readonly closed = output<void>();
 
   protected readonly size = SIZE;
+  /** Profondeurs des couches de la tranche (px), entre les deux faces. */
+  protected readonly edges = [-4.5, -3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5];
   protected readonly angle = signal(0);
   protected readonly dragging = signal(false);
   private startX = 0;
@@ -252,6 +269,11 @@ export class BadgeDetail {
   /** Animation rare liée au défi, s'il y en a une. */
   protected readonly fx = computed(() => CHALLENGE_FX[this.badge().id] ?? null);
   protected readonly shape = computed(() => MEDAL_SHAPES[this.art().shape]);
+  /** Le dos est du même métal que la face. */
+  protected readonly backStops = computed(() =>
+    this.art().metal === 'gold' ? ['#fff3c9', '#c99b3c', '#f4dc93', '#9c6d17'] : ['#f4f4f7', '#a9a9b1', '#e4e4e8', '#8b8b93'],
+  );
+  protected readonly edgeColor = computed(() => (!this.badge().earned ? '#1c1c1e' : this.art().metal === 'gold' ? '#8a6216' : '#74747c'));
   protected readonly family = computed(() => CATEGORY_LABEL[this.badge().category]);
   protected readonly pct = computed(() => Math.round(progressOf(this.badge()) * 100));
   protected readonly earnedOn = computed(() => (this.badge().earnedOn ? formatDayFull(this.badge().earnedOn!) : ''));
