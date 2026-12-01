@@ -8,6 +8,9 @@ import { ViewContext } from './view-context';
 
 const SEEN_KEY = 'ct.badges.';
 
+/** Trophée à célébrer ; replay = rejoué depuis sa fiche. */
+export type Celebrated = Achievement & { replay?: boolean };
+
 /**
  * Trophées et records du suivi affiché. Sur son propre suivi, repère les trophées gagnés
  * depuis la dernière visite et les met en file pour la célébration.
@@ -21,7 +24,7 @@ export class AchievementsStore {
 
   readonly data = signal<Achievements | null>(null);
   /** Trophées à célébrer, un par un. */
-  readonly celebrations = signal<Achievement[]>([]);
+  readonly celebrations = signal<Celebrated[]>([]);
 
   load(): void {
     const ownerId = this.view.viewed()?.ownerId ?? null;
@@ -34,6 +37,11 @@ export class AchievementsStore {
       },
       error: () => undefined,
     });
+  }
+
+  /** Rejoue la célébration d'un trophée gagné : animation rare des défis, mise en scène de sa famille sinon. */
+  replay(badge: Achievement): void {
+    if (!this.rings.celebrate(badge, true)) this.celebrations.update(q => [...q, { ...badge, replay: true }]);
   }
 
   dismissCelebration(): void {

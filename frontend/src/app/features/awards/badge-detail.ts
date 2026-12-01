@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { Achievement } from '../../core/api/models';
-import { RingsStore } from '../../core/rings-store';
+import { AchievementsStore } from '../../core/achievements-store';
 import { formatDayFull, fromIso } from '../../core/util/dates';
 import { CATEGORY_LABEL, badgeArt, progressOf, progressText, remainingText } from '../../shared/badge-art';
 import { MEDAL_SHAPES, Medal } from '../../shared/medal';
@@ -93,16 +93,16 @@ function wrap(text: string, max = 16): string[] {
           <div class="muted">{{ remainingText(badge()) }}</div>
         }
 
-        @if (fx(); as f) {
-          <div class="fx" [class.locked]="!badge().earned">
+        <div class="fx" [class.locked]="!badge().earned">
+          @if (fx(); as f) {
             <span class="fx-chip" [class.dark]="f.dark" [style.background]="f.chip">{{ f.rarity }} · {{ f.name }}</span>
-            @if (badge().earned) {
-              <button type="button" class="btn secondary" (click)="playFx()">✦ Voir l'animation</button>
-            } @else {
-              <span class="muted small">Animation rare débloquée avec ce défi</span>
-            }
-          </div>
-        }
+          }
+          @if (badge().earned) {
+            <button type="button" class="btn secondary" (click)="playFx()">✦ Voir l'animation</button>
+          } @else if (fx()) {
+            <span class="muted small">Animation rare débloquée avec ce défi</span>
+          }
+        </div>
       </div>
     </app-sheet>
   `,
@@ -264,7 +264,7 @@ export class BadgeDetail {
   private startX = 0;
   private startAngle = 0;
 
-  private readonly rings = inject(RingsStore);
+  private readonly achievements = inject(AchievementsStore);
   protected readonly art = computed(() => badgeArt(this.badge()));
   /** Animation rare liée au défi, s'il y en a une. */
   protected readonly fx = computed(() => CHALLENGE_FX[this.badge().id] ?? null);
@@ -312,7 +312,7 @@ export class BadgeDetail {
   }
 
   protected playFx(): void {
-    this.rings.celebrate(this.badge(), true);
+    this.achievements.replay(this.badge());
   }
 
   protected turn(delta: number): void {
