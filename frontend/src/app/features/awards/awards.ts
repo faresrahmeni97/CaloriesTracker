@@ -7,7 +7,7 @@ import { Flame } from '../../shared/flame';
 import { Medal } from '../../shared/medal';
 import { BadgeDetail } from './badge-detail';
 
-const ORDER: AchievementCategory[] = ['activity', 'steps', 'consistency', 'nutrition', 'weight'];
+const ORDER: AchievementCategory[] = ['challenge', 'activity', 'steps', 'consistency', 'nutrition', 'weight'];
 
 /** Apparence d'un record : couleur et pictogramme. */
 const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' | 'rings' | 'scale' | 'down' | 'steps' }> = {

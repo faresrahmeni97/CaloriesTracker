@@ -10,6 +10,9 @@ namespace CaloriesTracker.Application.Services;
 /// Trophées et records, recalculés sur tout l'historique à chaque appel : une ligne par jour,
 /// quelques centaines de lignes au plus, rien à stocker ni à synchroniser.
 /// « Journée parfaite » = les trois anneaux fermés : calories sous le plafond, protéines et fibres au minimum.
+/// « Journée complète » = les cinq objectifs du jour : la journée parfaite, plus les calories actives et les pas.
+/// Les défis de semaine portent sur 7 jours d'affilée (pas besoin d'attendre le lundi) et se regagnent
+/// à chaque nouvelle tranche de 7 jours de la même série.
 /// </summary>
 public sealed class AchievementService(
     IDailyEntryRepository entries,
@@ -24,6 +27,7 @@ public sealed class AchievementService(
 
     private const string Activity = "activity";
     private const string Steps = "steps";
+    private const string Challenge = "challenge";
     private const string Consistency = "consistency";
     private const string Nutrition = "nutrition";
     private const string Weight = "weight";
@@ -60,6 +64,15 @@ public sealed class AchievementService(
         var bestSteps = days.Count == 0 ? 0 : days.Max(e => e.Steps ?? 0);
         var goalText = stepsGoal.ToString("N0", French);
 
+        bool UnderMax(DailyEntry e) => goals is not null && e.CaloriesEaten > 0 && e.CaloriesEaten <= goals.DailyCaloriesMax;
+        bool ProteinMet(DailyEntry e) => goals is not null && goals.ProteinMinG > 0 && e.ProteinG >= goals.ProteinMinG;
+        bool FiberMet(DailyEntry e) => goals is not null && goals.FiberMinG > 0 && e.FiberG >= goals.FiberMinG;
+        bool BurnMet(DailyEntry e) => activeGoal > 0 && e.CaloriesBurned >= activeGoal;
+        Func<DailyEntry, bool>[] dailyGoals = [UnderMax, ProteinMet, FiberMet, BurnMet, StepsMet];
+        int GoalsMet(DailyEntry e) => dailyGoals.Count(goal => goal(e));
+        bool FullDay(DailyEntry e) => GoalsMet(e) == dailyGoals.Length;
+        var fullDays = days.Where(FullDay).Select(e => e.Date).ToList();
+
         var badges = new List<AchievementDto>
         {
             // Activité : le feu
@@ -75,7 +88,6 @@ public sealed class AchievementService(
 
             // Pas
             Milestone("steps-first", Steps, "Objectif de pas", $"Faire {goalText} pas en une journée.", stepsMet, 1, "jour"),
-            Milestone("steps-streak-7", Steps, "Semaine en marche", $"Atteindre {goalText} pas 7 jours d'affilée.", stepsRuns, 7, "jours"),
             Milestone("steps-streak-30", Steps, "Mois en marche", $"Atteindre {goalText} pas 30 jours d'affilée.", stepsRuns, 30, "jours"),
             Milestone("steps-goal-30", Steps, "30 objectifs de pas", "Atteindre 30 fois l'objectif de pas.", stepsMet, 30, "jours"),
             Milestone("steps-goal-100", Steps, "100 objectifs de pas", "Atteindre 100 fois l'objectif de pas.", stepsMet, 100, "jours"),
@@ -84,6 +96,18 @@ public sealed class AchievementService(
             StepsInADay("steps-30k", "Ultra-marcheur", 30_000, days, bestSteps),
             Milestone("steps-total-100k", Steps, "100 000 pas", "Cumuler 100 000 pas.", stepsTotal, 100_000, "pas"),
             Milestone("steps-total-1m", Steps, "Un million de pas", "Cumuler 1 000 000 de pas.", stepsTotal, 1_000_000, "pas"),
+
+            // Défis : les objectifs du jour tenus ensemble, ou toute une semaine
+            Repeatable("full-day", Challenge, "Journée complète",
+                "Atteindre les cinq objectifs du jour : calories, protéines, fibres, calories actives et pas.",
+                fullDays, days.Count == 0 ? 0 : days.Max(GoalsMet), dailyGoals.Length, "objectifs"),
+            Week("week-under-max", "Semaine sous le plafond", $"Rester sous {goals?.DailyCaloriesMax ?? 0:N0} kcal 7 jours d'affilée.", days, UnderMax),
+            Week("week-protein", "Semaine protéinée", $"Atteindre {goals?.ProteinMinG ?? 0} g de protéines 7 jours d'affilée.", days, ProteinMet),
+            Week("week-fiber", "Semaine riche en fibres", $"Atteindre {goals?.FiberMinG ?? 0} g de fibres 7 jours d'affilée.", days, FiberMet),
+            Week("week-burn", "Semaine active", $"Brûler {activeGoal:N0} kcal actives 7 jours d'affilée.", days, BurnMet),
+            Week("week-steps", "Semaine en marche", $"Faire {goalText} pas 7 jours d'affilée.", days, StepsMet),
+            Week("perfect-week", "Semaine parfaite", "Fermer les trois anneaux 7 jours d'affilée.", days, Perfect),
+            Week("full-week", "Semaine complète", "Atteindre les cinq objectifs du jour 7 jours d'affilée.", days, FullDay),
 
             // Régularité
             Milestone("first-day", Consistency, "Premier pas", "Saisir une première journée.", logged, 1, "jour"),
@@ -96,7 +120,6 @@ public sealed class AchievementService(
             // Nutrition : les anneaux
             Repeatable("perfect-day", Nutrition, "Journée parfaite", "Fermer les trois anneaux : calories, protéines et fibres.",
                 perfectDays.Select(e => e.Date).ToList(), perfectDays.Count > 0 ? 1 : 0, 1, "jour"),
-            PerfectWeek(perfectDays.Select(e => e.Date).ToHashSet(), days, todayDate),
             Milestone("perfect-10", Nutrition, "10 journées parfaites", "Fermer les trois anneaux 10 fois.", perfectCount, 10, "jours"),
             Milestone("perfect-100", Nutrition, "Anneaux fermés 100 fois", "Fermer les trois anneaux 100 fois.", perfectCount, 100, "jours"),
             Milestone("protein-30", Nutrition, "Protéines au rendez-vous", "Atteindre 30 fois l'objectif de protéines.",
@@ -161,35 +184,29 @@ public sealed class AchievementService(
         new(id, category, title, description, occurrences.Count > 0, occurrences.Count > 0 ? occurrences[0] : null,
             occurrences.Count, Math.Round(Math.Clamp(best, 0, target), 1), target, unit);
 
+    private static readonly string[] Flames = ["", "", "Double flamme", "Triple flamme", "Quadruple flamme"];
+
     private static AchievementDto Multiplier(IReadOnlyList<DailyEntry> days, int factor, int activeGoal)
     {
         var target = Math.Max(1, activeGoal * factor);
         var hits = activeGoal > 0 ? days.Where(e => e.CaloriesBurned >= target).Select(e => e.Date).ToList() : [];
         var best = days.Count == 0 ? 0 : days.Max(e => e.CaloriesBurned);
-        return Repeatable($"burn-{factor * 100}", Activity, $"Objectif actif {factor * 100}\u00A0%",
-            $"Brûler {factor} fois l'objectif de calories actives en une journée.", hits, best, target, "kcal");
+        return Repeatable($"burn-{factor * 100}", Activity, Flames[factor],
+            $"Brûler {factor} fois l'objectif de calories actives en une journée ({factor * 100}\u00A0%).", hits, best, target, "kcal");
     }
 
     private static AchievementDto StepsInADay(string id, string title, int target, IReadOnlyList<DailyEntry> days, int best) =>
         Repeatable(id, Steps, title, $"Faire {target.ToString("N0", French)} pas en une journée.",
             days.Where(e => e.Steps >= target).Select(e => e.Date).ToList(), best, target, "pas");
 
-    /// <summary>Semaine du lundi au dimanche dont les sept jours sont parfaits.</summary>
-    private static AchievementDto PerfectWeek(HashSet<DateOnly> perfect, IReadOnlyList<DailyEntry> days, DateOnly today)
+    /// <summary>Défi de semaine : gagné le 7e jour d'affilée, puis le 14e, le 21e… de la même série.</summary>
+    private static AchievementDto Week(string id, string title, string description,
+        IReadOnlyList<DailyEntry> days, Func<DailyEntry, bool> predicate)
     {
-        var weeks = new List<DateOnly>();
-        var best = 0;
-        if (days.Count > 0)
-        {
-            for (var monday = StartOfWeek(days[0].Date); monday <= today; monday = monday.AddDays(7))
-            {
-                var count = Enumerable.Range(0, 7).Count(i => perfect.Contains(monday.AddDays(i)));
-                best = Math.Max(best, count);
-                if (count == 7 && monday.AddDays(6) <= today) weeks.Add(monday.AddDays(6));
-            }
-        }
-        return Repeatable("perfect-week", Nutrition, "Semaine parfaite",
-            "Fermer les trois anneaux sept jours de suite, du lundi au dimanche.", weeks, best, 7, "jours");
+        var runs = Runs(days, predicate);
+        var hits = runs.Where(p => p.Value % 7 == 0).Select(p => p.Date).ToList();
+        var best = runs.Count == 0 ? 0 : runs.Max(p => p.Value);
+        return Repeatable(id, Challenge, title, description, hits, best, 7, "jours");
     }
 
     // ── Records ────────────────────────────────────────────────────────────

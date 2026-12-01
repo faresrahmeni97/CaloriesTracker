@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { DailyEntry, Stats } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { AchievementsStore } from '../../core/achievements-store';
+import { RingsStore } from '../../core/rings-store';
+import { closedGoals } from '../../shared/ring-variants';
 import { TrackingStore } from '../../core/tracking-store';
 import { ViewContext } from '../../core/view-context';
 import {
@@ -101,6 +103,18 @@ interface MacroBar {
                   </li>
                 }
               </ul>
+            }
+            @if (closedCount() > 0) {
+              <div class="replay-row">
+                <button
+                  type="button"
+                  class="replay"
+                  (click)="replay($event)"
+                  aria-label="Revoir l’animation des objectifs atteints"
+                >
+                  <span aria-hidden="true">✦</span> Revoir l’animation
+                </button>
+              </div>
             }
           </section>
 
@@ -401,10 +415,30 @@ interface MacroBar {
     }
     .rings-card {
       display: flex;
+      flex-wrap: wrap;
+      row-gap: 14px;
       align-items: center;
       gap: 20px;
     }
+    .replay-row {
+      flex-basis: 100%;
+      display: flex;
+      margin-bottom: -4px;
+    }
+    .replay {
+      border: 0;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-2);
+      cursor: pointer;
+    }
     .legend {
+      /* Base nulle : la légende partage la ligne avec les anneaux malgré le retour à la ligne de la carte. */
+      flex: 1 1 0;
       list-style: none;
       margin: 0;
       padding: 0;
@@ -517,6 +551,8 @@ export class Summary {
     () => this.weekEntries().find(e => e.date === this.store.selectedDate()) ?? null,
   );
   protected readonly rings = computed(() => dayRings(this.entry(), this.goals()));
+  private readonly ringsStore = inject(RingsStore);
+  protected readonly closedCount = computed(() => closedGoals(this.entry(), this.goals()).length);
 
   protected readonly weekDays = computed(() => {
     const byDate = new Map(this.weekEntries().map(e => [e.date, e]));
@@ -664,6 +700,13 @@ export class Summary {
       onCleanup(() => sub.unsubscribe());
     });
 
+    // Anneaux fermés depuis la dernière visite : place à l'animation.
+    effect(() => {
+      const entries = this.weekEntries();
+      const goals = this.goals();
+      if (!this.loading()) untracked(() => this.ringsStore.check(entries, goals));
+    });
+
     // Garde la bande de semaine alignée sur le jour sélectionné.
     effect(() => {
       const ws = startOfWeek(this.store.selectedDate());
@@ -674,6 +717,13 @@ export class Summary {
   protected shiftWeek(days: number): void {
     const next = addDays(this.store.selectedDate(), days);
     this.store.selectedDate.set(next > this.today ? this.today : next);
+  }
+
+  protected replay(event: Event): void {
+    event.stopPropagation();
+    const e = this.entry();
+    const g = this.goals();
+    if (e && g) this.ringsStore.replay(e, g);
   }
 
   protected edit(): void {

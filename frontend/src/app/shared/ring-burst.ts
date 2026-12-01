@@ -1,0 +1,188 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { RingsStore } from '../core/rings-store';
+import { RingFx, flashAt } from './ring-fx';
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/**
+ * Plein écran « anneaux fermés ». Objectifs du jour : animation classique, chaque anneau dans sa couleur.
+ * Défis : animation rare, les anneaux se dissolvent en filaments d'énergie puis se reforment dans un flash.
+ * Passe avant la célébration des trophées. « Revoir » rejoue tout.
+ */
+@Component({
+  selector: 'app-ring-burst',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'close()' },
+  template: `
+    @for (s of current(); track s.id) {
+      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="rb-title" aria-describedby="rb-desc">
+        <div class="stage">
+          <canvas #fx aria-hidden="true"></canvas>
+        </div>
+        @for (r of [round()]; track r) {
+          <div class="content" [style.--lead]="lead()" [style.--at]="textAt()">
+            @if (s.eyebrow) {
+              <div class="eyebrow">{{ s.eyebrow }}</div>
+            }
+            @if (s.chip; as c) {
+              <div class="chip" [class.shimmer]="s.tier >= 2" [class.dark]="c.dark" [style.background]="c.background">{{ c.label }}</div>
+            }
+            <h2 id="rb-title">{{ s.title }}</h2>
+            <p id="rb-desc" class="muted">{{ s.subtitle }}</p>
+            <div class="actions">
+              <button type="button" class="btn secondary" (click)="again()">Revoir</button>
+              <button #ok type="button" class="btn" (click)="close()">Continuer</button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  `,
+  styles: `
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+      /* Fond opaque, sans backdrop-filter : rien à recomposer derrière le canvas à chaque image. */
+      background: radial-gradient(circle at 50% 40%, #101014, #000 72%);
+      animation: fade-in 0.4s var(--ease-out) both;
+      overflow: hidden;
+    }
+    .stage {
+      position: relative;
+      line-height: 0;
+      margin-top: -24px;
+    }
+    canvas {
+      display: block;
+    }
+    .content {
+      position: relative;
+      max-width: 360px;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: -28px;
+    }
+    .chip {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 12px;
+      border-radius: 999px;
+      color: #fff;
+      background-size: 200% 100% !important;
+      animation: rise 0.6s var(--spring) 3.75s both;
+    }
+    .eyebrow + .chip {
+      margin-top: 8px;
+    }
+    .chip.dark {
+      color: #1a1205;
+    }
+    .chip.shimmer {
+      animation:
+        rise 0.6s var(--spring) calc(var(--lead) + var(--at) + 0.0s) both,
+        shimmer 2.4s linear calc(var(--lead) + var(--at) + 0.6s) infinite;
+    }
+    .eyebrow {
+      animation: rise 0.6s var(--spring) calc(var(--lead) + var(--at) + 0.0s) both;
+    }
+    h2 {
+      font-size: 30px;
+      font-weight: 800;
+      margin: 12px 0 4px;
+      animation: rise 0.6s var(--spring) calc(var(--lead) + var(--at) + 0.1s) both;
+    }
+    p {
+      font-size: 17px;
+      margin: 4px 0 22px;
+      animation: rise 0.6s var(--spring) calc(var(--lead) + var(--at) + 0.2s) both;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      animation: rise 0.6s var(--spring) calc(var(--lead) + var(--at) + 0.3s) both;
+    }
+    @keyframes fade-in {
+      from {
+        opacity: 0;
+      }
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.96);
+      }
+    }
+    @keyframes shimmer {
+      to {
+        background-position: -200% 0;
+      }
+    }
+  `,
+})
+export class RingBurst {
+  private readonly store = inject(RingsStore);
+  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('fx');
+  private readonly ok = viewChild<ElementRef<HTMLButtonElement>>('ok');
+  private fx: RingFx | null = null;
+
+  /** Tableau d'un élément : le @for recrée le canvas à chaque animation de la file. */
+  protected readonly current = computed(() => this.store.queue().slice(0, 1));
+  /** Incrémenté par « Revoir » pour rejouer aussi l'apparition des textes. */
+  protected readonly round = signal(0);
+  /** Attente avant l'animation (voir plus bas), répercutée sur l'apparition des textes. */
+  protected readonly lead = computed(() => (this.round() === 0 && !this.current()[0]?.replay ? '0.55s' : '0s'));
+  /** Les textes arrivent juste avant le flash. */
+  protected readonly textAt = computed(() => `${flashAt((this.current()[0]?.tier ?? 0) > 0) - 0.25}s`);
+
+  constructor() {
+    effect(onCleanup => {
+      const canvas = this.canvas()?.nativeElement;
+      const show = this.current()[0];
+      if (!canvas || !show) return;
+      untracked(() => this.round.set(0));
+      const fx = new RingFx(
+        canvas,
+        { ...show.fx, rare: show.tier > 0 },
+        {
+          size: Math.min(window.innerWidth, 440),
+          stillAt: reducedMotion() ? 2 : undefined,
+          // Retour haptique là où le navigateur le permet (Android), après un geste de l'utilisateur.
+          onFlash: () => navigator.userActivation?.hasBeenActive && navigator.vibrate?.([30, 50, 60]),
+        },
+      );
+      this.fx = fx;
+      // À l'ouverture de l'app, la page se charge encore derrière : on laisse le fond apparaître
+      // et la page se poser avant de lancer l'animation, pour qu'aucune image ne saute.
+      const timer = setTimeout(() => fx.play(), show.replay ? 0 : 550);
+      onCleanup(() => {
+        clearTimeout(timer);
+        fx.destroy();
+      });
+    });
+
+    effect(() => this.ok()?.nativeElement.focus());
+    inject(DestroyRef).onDestroy(() => this.fx?.destroy());
+  }
+
+  protected again(): void {
+    this.fx?.play();
+    this.round.update(r => r + 1);
+  }
+
+  protected close(): void {
+    this.store.dismiss();
+  }
+}

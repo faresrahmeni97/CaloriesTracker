@@ -1,0 +1,149 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { Achievement, DailyEntry, Goals } from './api/models';
+import { AuthService } from './auth/auth.service';
+import { addDays, todayIso } from './util/dates';
+import { ViewContext } from './view-context';
+import { FxSpec } from '../shared/ring-fx';
+import { CHALLENGE_FX, CLASSIC, GOAL_LABEL, GOAL_ORDER, GoalKey, challengeRings, closedGoals } from '../shared/ring-variants';
+
+const SEEN_KEY = 'ct.rings.';
+
+/** Une animation à jouer : objectifs du jour (classique) ou défi relevé (rare). */
+export interface RingShow {
+  id: number;
+  eyebrow: string | null;
+  title: string;
+  subtitle: string;
+  chip: { label: string; background: string; dark: boolean } | null;
+  fx: FxSpec;
+  /** 0 = objectifs du jour, 1 à 4 = rareté du défi. Les plus simples passent en premier. */
+  tier: number;
+  replay: boolean;
+}
+
+const TITLE: Record<GoalKey, string> = {
+  kcal: 'Plafond respecté',
+  prot: 'Protéines atteintes',
+  fib: 'Fibres atteintes',
+  burn: 'Objectif actif atteint',
+  steps: 'Objectif de pas atteint',
+};
+
+const SUBTITLE: Record<GoalKey, string> = {
+  kcal: 'Vous restez sous votre plafond de calories.',
+  prot: 'Votre minimum de protéines est atteint.',
+  fib: 'Votre minimum de fibres est atteint.',
+  burn: 'Vos calories actives du jour sont brûlées.',
+  steps: 'Votre objectif de pas est atteint.',
+};
+
+/**
+ * Animations des anneaux. Les objectifs du jour atteints depuis la dernière visite (aujourd'hui ou hier,
+ * pour une journée saisie le lendemain matin) ont l'animation classique, chacun dans sa couleur.
+ * Les défis difficiles (trophées de semaine, journée complète, flammes) ont chacun leur animation rare ;
+ * ils arrivent par AchievementsStore, qui les repère comme n'importe quel trophée gagné.
+ */
+@Injectable({ providedIn: 'root' })
+export class RingsStore {
+  private readonly auth = inject(AuthService);
+  private readonly view = inject(ViewContext);
+  private nextId = 1;
+
+  readonly queue = signal<RingShow[]>([]);
+
+  /** Après un chargement : met en file les objectifs du jour atteints depuis la dernière visite. */
+  check(entries: DailyEntry[], goals: Goals | null): void {
+    const userId = this.auth.user()?.id;
+    if (!userId || !goals || this.view.isOther()) return;
+
+    const today = todayIso();
+    const yesterday = addDays(today, -1);
+    const key = SEEN_KEY + userId;
+    const seen = this.readSeen(key);
+    let changed = false;
+
+    for (const e of entries) {
+      if (e.date < yesterday || e.date > today) continue;
+      const closed = closedGoals(e, goals);
+      const before = new Set(seen[e.date] ?? []);
+      const fresh = closed.filter(k => !before.has(k));
+      if (!fresh.length) continue;
+
+      seen[e.date] = [...new Set([...before, ...closed])];
+      changed = true;
+      // Les cinq d'un coup : c'est le défi « Journée complète », fêté en or par les trophées.
+      if (closed.length === GOAL_ORDER.length) continue;
+      this.push(this.classic(fresh, false));
+    }
+
+    if (!changed) return;
+    // On ne garde qu'une semaine d'historique dans le navigateur.
+    const limit = addDays(today, -7);
+    for (const d of Object.keys(seen)) if (d < limit) delete seen[d];
+    localStorage.setItem(key, JSON.stringify(seen));
+  }
+
+  /** Rejoue l'animation des objectifs atteints de la journée affichée. */
+  replay(entry: DailyEntry, goals: Goals): void {
+    const closed = closedGoals(entry, goals);
+    if (closed.length) this.push(this.classic(closed, true));
+  }
+
+  /** Un trophée vient d'être gagné : s'il s'agit d'un défi, il a son animation rare. Renvoie false sinon. */
+  celebrate(badge: Achievement, replay = false): boolean {
+    const fx = CHALLENGE_FX[badge.id];
+    if (!fx) return false;
+    this.push({
+      id: 0,
+      eyebrow: replay ? 'Revoir' : badge.count > 1 ? `Défi relevé · ×${badge.count}` : 'Défi relevé',
+      title: badge.title,
+      subtitle: badge.description,
+      chip: { label: `${fx.rarity} · ${fx.name}`, background: fx.chip, dark: !!fx.dark },
+      fx: { rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire },
+      tier: fx.tier,
+      replay,
+    });
+    return true;
+  }
+
+  dismiss(): void {
+    this.queue.update(q => q.slice(1));
+  }
+
+  reset(): void {
+    this.queue.set([]);
+  }
+
+  private classic(keys: GoalKey[], replay: boolean): RingShow {
+    const labels = keys.map(k => GOAL_LABEL[k].toLowerCase());
+    const list = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} et ${labels[labels.length - 1]}` : labels[0];
+    return {
+      id: 0,
+      eyebrow: replay ? 'Revoir' : null,
+      title: keys.length === 1 ? TITLE[keys[0]] : `${keys.length} objectifs atteints`,
+      subtitle: keys.length === 1 ? SUBTITLE[keys[0]] : `${list.charAt(0).toUpperCase()}${list.slice(1)}.`,
+      chip: null,
+      fx: { rings: keys.map(k => CLASSIC[k]) },
+      tier: 0,
+      replay,
+    };
+  }
+
+  /** La file garde l'animation en cours en tête ; derrière, les objectifs du jour passent avant les défis. */
+  private push(show: RingShow): void {
+    const item = { ...show, id: this.nextId++ };
+    this.queue.update(q => {
+      if (!q.length) return [item];
+      const rest = [...q.slice(1), item].sort((a, b) => a.tier - b.tier);
+      return [q[0], ...rest];
+    });
+  }
+
+  private readSeen(key: string): Record<string, GoalKey[]> {
+    try {
+      return (JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, GoalKey[]>) ?? {};
+    } catch {
+      return {};
+    }
+  }
+}

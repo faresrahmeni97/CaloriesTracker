@@ -7,6 +7,7 @@ import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
 import { ViewContext } from '../../core/view-context';
 import { Celebration } from '../../shared/celebration';
+import { RingBurst } from '../../shared/ring-burst';
 import { EntryEditor } from '../entry/entry-editor';
 
 type TabIcon = 'summary' | 'trends' | 'journal' | 'awards' | 'profile';
@@ -30,7 +31,7 @@ const COMPACT_AFTER = 120;
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, EntryEditor, Celebration],
+  imports: [RouterOutlet, RouterLink, EntryEditor, Celebration, RingBurst],
   host: { '(window:scroll)': 'onScroll()' },
   template: `
     <div class="edge top" aria-hidden="true"></div>
@@ -112,6 +113,7 @@ const COMPACT_AFTER = 120;
       <app-entry-editor [date]="date" />
     }
 
+    <app-ring-burst />
     <app-celebration />
   `,
   styles: `

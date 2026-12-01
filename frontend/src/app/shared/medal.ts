@@ -1,11 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { BadgeArt, MedalShape } from './badge-art';
 
+/** Sceau en étoile : pointes alternées entre deux rayons, pour les défis. */
+function sunburst(points: number, outer: number, inner: number): string {
+  const d = Array.from({ length: points * 2 }, (_, i) => {
+    const r = i % 2 ? inner : outer;
+    const a = (Math.PI * i) / points - Math.PI / 2;
+    return `${i ? 'L' : 'M'}${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`;
+  });
+  return `${d.join(' ')} Z`;
+}
+
 export const MEDAL_SHAPES: Record<MedalShape, string> = {
   circle: 'M50 3 A47 47 0 1 1 49.99 3 Z',
   hexagon: 'M50 3 L90.7 26.5 L90.7 73.5 L50 97 L9.3 73.5 L9.3 26.5 Z',
   shield: 'M50 3 L88 13 Q94 15 94 21 L94 56 Q94 80 50 97 Q6 80 6 56 L6 21 Q6 15 12 13 Z',
   octagon: 'M32 6.6 L68 6.6 L93.4 32 L93.4 68 L68 93.4 L32 93.4 L6.6 68 L6.6 32 Z',
+  burst: sunburst(16, 47, 40.5),
 };
 
 /** Face intérieure : la même forme réduite autour du centre. */

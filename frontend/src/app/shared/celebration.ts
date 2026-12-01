@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
 import { AchievementsStore } from '../core/achievements-store';
+import { RingsStore } from '../core/rings-store';
 import { Achievement } from '../core/api/models';
 import { badgeArt } from './badge-art';
 import { Medal } from './medal';
@@ -179,8 +180,13 @@ export class Celebration {
   private readonly store = inject(AchievementsStore);
   private readonly ok = viewChild<ElementRef<HTMLButtonElement>>('ok');
 
-  /** Tableau d'un élément : le @for recrée la médaille (et rejoue l'animation) à chaque trophée. */
-  protected readonly current = computed(() => this.store.celebrations().slice(0, 1));
+  private readonly rings = inject(RingsStore);
+
+  /**
+   * Tableau d'un élément : le @for recrée la médaille (et rejoue l'animation) à chaque trophée.
+   * Les anneaux passent d'abord : les trophées attendent la fin de leur animation.
+   */
+  protected readonly current = computed(() => (this.rings.queue().length ? [] : this.store.celebrations().slice(0, 1)));
   protected readonly remaining = computed(() => Math.max(0, this.store.celebrations().length - 1));
 
   protected readonly confetti = Array.from({ length: 42 }, (_, i) => ({

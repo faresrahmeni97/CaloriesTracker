@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { Achievement } from '../../core/api/models';
+import { RingsStore } from '../../core/rings-store';
 import { formatDayFull, fromIso } from '../../core/util/dates';
 import { CATEGORY_LABEL, badgeArt, progressOf, progressText, remainingText } from '../../shared/badge-art';
 import { MEDAL_SHAPES, Medal } from '../../shared/medal';
+import { CHALLENGE_FX } from '../../shared/ring-variants';
 import { Sheet } from '../../shared/sheet';
 
 const SIZE = 210;
@@ -85,10 +87,51 @@ function wrap(text: string, max = 16): string[] {
           </div>
           <div class="muted">{{ remainingText(badge()) }}</div>
         }
+
+        @if (fx(); as f) {
+          <div class="fx" [class.locked]="!badge().earned">
+            <span class="fx-chip" [class.dark]="f.dark" [style.background]="f.chip">{{ f.rarity }} · {{ f.name }}</span>
+            @if (badge().earned) {
+              <button type="button" class="btn secondary" (click)="playFx()">✦ Voir l'animation</button>
+            } @else {
+              <span class="muted small">Animation rare débloquée avec ce défi</span>
+            }
+          </div>
+        }
       </div>
     </app-sheet>
   `,
   styles: `
+    .fx {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      margin-top: 22px;
+    }
+    .fx .btn {
+      max-width: 280px;
+    }
+    .fx-chip {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      border-radius: 999px;
+      color: #fff;
+    }
+    .fx-chip.dark {
+      color: #1a1205;
+    }
+    .fx.locked .fx-chip {
+      filter: grayscale(1);
+      opacity: 0.5;
+    }
+    .small {
+      font-size: 13px;
+    }
     .detail {
       display: flex;
       flex-direction: column;
@@ -204,7 +247,10 @@ export class BadgeDetail {
   private startX = 0;
   private startAngle = 0;
 
+  private readonly rings = inject(RingsStore);
   protected readonly art = computed(() => badgeArt(this.badge()));
+  /** Animation rare liée au défi, s'il y en a une. */
+  protected readonly fx = computed(() => CHALLENGE_FX[this.badge().id] ?? null);
   protected readonly shape = computed(() => MEDAL_SHAPES[this.art().shape]);
   protected readonly family = computed(() => CATEGORY_LABEL[this.badge().category]);
   protected readonly pct = computed(() => Math.round(progressOf(this.badge()) * 100));
@@ -241,6 +287,10 @@ export class BadgeDetail {
     if (!this.dragging()) return;
     this.dragging.set(false);
     this.angle.set(Math.round(this.angle() / 180) * 180);
+  }
+
+  protected playFx(): void {
+    this.rings.celebrate(this.badge(), true);
   }
 
   protected turn(delta: number): void {

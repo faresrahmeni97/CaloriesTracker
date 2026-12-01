@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Achievement, Achievements } from './api/models';
 import { TrackingApi } from './api/tracking-api';
 import { AuthService } from './auth/auth.service';
+import { RingsStore } from './rings-store';
 import { todayIso } from './util/dates';
 import { ViewContext } from './view-context';
 
@@ -16,6 +17,7 @@ export class AchievementsStore {
   private readonly api = inject(TrackingApi);
   private readonly view = inject(ViewContext);
   private readonly auth = inject(AuthService);
+  private readonly rings = inject(RingsStore);
 
   readonly data = signal<Achievements | null>(null);
   /** Trophées à célébrer, un par un. */
@@ -62,7 +64,8 @@ export class AchievementsStore {
     } catch {
       return;
     }
-    const fresh = earned.filter(b => !seen.has(signature(b)));
+    // Les défis ont leur animation d'anneaux rare ; les autres trophées, la médaille.
+    const fresh = earned.filter(b => !seen.has(signature(b)) && !this.rings.celebrate(b));
     if (fresh.length) this.celebrations.update(q => [...q, ...fresh.filter(f => !q.some(x => x.id === f.id))]);
   }
 }

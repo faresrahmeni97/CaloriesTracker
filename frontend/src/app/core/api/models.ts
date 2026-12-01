@@ -179,7 +179,7 @@ export interface SharesOverview {
   outgoing: Share[];
 }
 
-export type AchievementCategory = 'activity' | 'steps' | 'consistency' | 'nutrition' | 'weight';
+export type AchievementCategory = 'challenge' | 'activity' | 'steps' | 'consistency' | 'nutrition' | 'weight';
 
 /** Trophée gagné (earnedOn) ou en cours (current / target). count > 1 : gagné plusieurs fois. */
 export interface Achievement {
