@@ -16,13 +16,13 @@ import {
   fromIso,
   n0,
   n1,
-  signed1,
   todayIso,
 } from '../../core/util/dates';
 import { BarChart, BarPoint } from '../../shared/bar-chart';
 import { Kpi, KpiCard } from './kpi-card';
-import { CountUp } from '../../shared/count-up';
-import { LineChart, LinePoint } from '../../shared/line-chart';
+import { MacroCard } from './macro-card';
+import { WeightCard } from './weight-card';
+import { LinePoint } from '../../shared/line-chart';
 import { SegmentOption, SegmentedControl } from '../../shared/segmented-control';
 
 type MetricKey = 'eaten' | 'burned' | 'steps' | 'protein' | 'carbs' | 'fat' | 'fiber';
@@ -80,7 +80,7 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
 @Component({
   selector: 'app-trends',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SegmentedControl, BarChart, LineChart, CountUp, KpiCard],
+  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, WeightCard],
   template: `
     <main class="page">
       <h1 class="large-title">Tendances</h1>
@@ -134,60 +134,14 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
           </div>
         }
 
-        @if (macroSplit(); as split) {
+        @if (s.summary.daysLogged) {
           <h2 class="section-title">Répartition des calories</h2>
-          <section class="card">
-            <div class="split" role="img" [attr.aria-label]="splitLabel()">
-              @for (m of split; track m.key) {
-                <span [style.flex-grow]="m.pct" [style.background]="m.color"></span>
-              }
-            </div>
-            <ul class="split-legend">
-              @for (m of split; track m.key) {
-                <li>
-                  <i class="swatch" [style.background]="m.color"></i>{{ m.label }}
-                  <b>{{ m.pct }} %</b>
-                  <span class="muted">{{ fmt1(m.grams) }} g/j</span>
-                </li>
-              }
-            </ul>
-          </section>
+          <app-macro-card [summary]="s.summary" [goals]="goals()" />
         }
 
         @if (s.weight; as w) {
           <h2 class="section-title">Poids</h2>
-          <section class="card">
-            <div class="weight-head">
-              <div>
-                <div class="eyebrow">Actuel</div>
-                <div class="value-xl"><app-count-up [value]="w.currentKg" [decimals]="1" /><span class="unit">kg</span></div>
-              </div>
-              <div>
-                <div class="eyebrow">Depuis le début</div>
-                <div class="value-lg">{{ signed(w.changeSinceStartKg) }}<span class="unit">kg</span></div>
-              </div>
-              <div>
-                <div class="eyebrow">Sur la période</div>
-                <div class="value-lg">{{ signed(w.periodChangeKg) }}<span class="unit">kg</span></div>
-              </div>
-            </div>
-            @if (w.progressToTargetPct != null) {
-              <div class="target-row muted small">
-                <span>{{ fmt1(w.initialKg) }} kg</span>
-                <span>{{ fmt0(w.progressToTargetPct) }} % vers l'objectif</span>
-                <span>{{ fmt1(w.targetKg) }} kg</span>
-              </div>
-              <div class="meter big"><span [style.width.%]="w.progressToTargetPct" style="background: var(--ok)"></span></div>
-            }
-            @if (hasWeightPoints()) {
-              <app-line-chart [points]="weightPoints()" [target]="w.targetKg" />
-              @if (w.targetKg) {
-                <div class="legend muted"><span class="dash"></span>Objectif : {{ fmt1(w.targetKg) }} kg</div>
-              }
-            } @else {
-              <p class="muted small">Aucune pesée sur cette période. Ajoutez votre poids depuis l'écran de saisie d'une journée.</p>
-            }
-          </section>
+          <app-weight-card [weight]="w" [goals]="goals()" [points]="weightPoints()" />
         }
       } @else {
         <section class="card skeleton"></section>
@@ -245,78 +199,6 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
     .small {
       font-size: 13px;
       margin-top: 4px;
-    }
-    .meter {
-      height: 6px;
-      border-radius: 3px;
-      background: var(--surface-2);
-      overflow: hidden;
-      margin-top: 8px;
-    }
-    .meter.big {
-      height: 8px;
-      margin-bottom: 14px;
-    }
-    .meter span {
-      display: block;
-      height: 100%;
-      border-radius: 3px;
-      transition: width 1s var(--spring);
-    }
-    .split {
-      display: flex;
-      gap: 2px;
-      height: 14px;
-      border-radius: 7px;
-      overflow: hidden;
-    }
-    .split span {
-      flex-basis: 0;
-      transition: flex-grow 0.8s var(--spring);
-    }
-    .split-legend {
-      list-style: none;
-      padding: 0;
-      margin: 14px 0 0;
-      display: grid;
-      gap: 8px;
-      font-size: 15px;
-    }
-    .split-legend li {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .split-legend b {
-      margin-left: auto;
-    }
-    .split-legend .muted {
-      width: 84px;
-      text-align: right;
-      font-size: 13px;
-    }
-    .weight-head {
-      display: grid;
-      grid-template-columns: 1.3fr 1fr 1fr;
-      gap: 8px;
-      align-items: end;
-      margin-bottom: 14px;
-    }
-    .target-row {
-      display: flex;
-      justify-content: space-between;
-    }
-    .legend {
-      font-size: 13px;
-      margin-top: 8px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .dash {
-      width: 16px;
-      border-top: 1.5px dashed var(--text);
-      opacity: 0.6;
     }
     .skeleton {
       height: 320px;
@@ -411,8 +293,6 @@ export class Trends {
     }));
   });
 
-  protected readonly hasWeightPoints = computed(() => this.weightPoints().some(p => p.value != null));
-
   protected readonly kpis = computed<Kpi[]>(() => {
     const s = this.stats();
     const g = this.goals();
@@ -467,26 +347,6 @@ export class Trends {
     return items;
   });
 
-  protected readonly macroSplit = computed(() => {
-    const s = this.stats()?.summary;
-    if (!s || !s.daysLogged) return null;
-    const kcal = [
-      { key: 'p', label: 'Protéines', color: 'var(--c-protein)', grams: s.avgProteinG, k: s.avgProteinG * 4 },
-      { key: 'c', label: 'Glucides', color: 'var(--c-carbs)', grams: s.avgCarbsG, k: s.avgCarbsG * 4 },
-      { key: 'l', label: 'Lipides', color: 'var(--c-fat)', grams: s.avgFatG, k: s.avgFatG * 9 },
-    ];
-    const total = kcal.reduce((a, m) => a + m.k, 0);
-    if (!total) return null;
-    return kcal.map(m => ({ ...m, pct: Math.round((m.k / total) * 100) }));
-  });
-
-  protected readonly splitLabel = computed(
-    () => (this.macroSplit() ?? []).map(m => `${m.label} ${m.pct} %`).join(', '),
-  );
-
-  protected fmt0 = n0;
-  protected fmt1 = n1;
-  protected signed = signed1;
 
   constructor() {
     this.store.loadGoals();

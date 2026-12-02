@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { n0 } from '../../core/util/dates';
 import { CountUp } from '../../shared/count-up';
 import { Flame } from '../../shared/flame';
+import { inViewOnce } from '../../shared/in-view';
 
 export type KpiIcon = 'cap' | 'protein' | 'fiber' | 'flame' | 'steps' | 'fork' | 'balance' | 'down' | 'streak';
 
@@ -402,24 +403,7 @@ export class KpiCard {
   readonly kpi = input.required<Kpi>();
 
   protected readonly ring = RING;
-  protected readonly inView = signal(false);
-
-  constructor() {
-    const host = inject(ElementRef).nativeElement as HTMLElement;
-    let observer: IntersectionObserver | null = null;
-    afterNextRender(() => {
-      observer = new IntersectionObserver(
-        entries => {
-          if (!entries.some(e => e.isIntersecting)) return;
-          this.inView.set(true);
-          observer?.disconnect();
-        },
-        { threshold: 0.3 },
-      );
-      observer.observe(host);
-    });
-    inject(DestroyRef).onDestroy(() => observer?.disconnect());
-  }
+  protected readonly inView = inViewOnce();
   protected readonly sparkles: [number, number, number][] = [
     [38, 12, 0],
     [62, 54, 0.8],
