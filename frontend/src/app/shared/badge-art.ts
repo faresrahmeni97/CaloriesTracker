@@ -96,6 +96,8 @@ const DESIGN: Record<string, Partial<Design>> = {
   'steps-streak-30': { text: '30' },
   'steps-goal-30': { text: '×30' },
   'steps-goal-100': { text: '×100' },
+  // Moyenne de la semaine : émail turquoise et bandeau d'or gravé, comme un défi mensuel Apple.
+  'steps-avg-8k': { style: 'split', text: '8k', band: 'MOYENNE', enamel: 'mint' },
   'steps-15k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 1 },
   'steps-20k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 2 },
   'steps-30k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 3 },

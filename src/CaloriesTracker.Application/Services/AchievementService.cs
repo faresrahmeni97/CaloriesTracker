@@ -91,6 +91,7 @@ public sealed class AchievementService(
             Milestone("steps-streak-30", Steps, "Mois en marche", $"Atteindre {goalText} pas 30 jours d'affilée.", stepsRuns, 30, "jours"),
             Milestone("steps-goal-30", Steps, "30 objectifs de pas", "Atteindre 30 fois l'objectif de pas.", stepsMet, 30, "jours"),
             Milestone("steps-goal-100", Steps, "100 objectifs de pas", "Atteindre 100 fois l'objectif de pas.", stepsMet, 100, "jours"),
+            StepsAverageWeek(days),
             StepsInADay("steps-15k", "Grand marcheur", 15_000, days, bestSteps),
             StepsInADay("steps-20k", "Randonneur", 20_000, days, bestSteps),
             StepsInADay("steps-30k", "Ultra-marcheur", 30_000, days, bestSteps),
@@ -193,6 +194,33 @@ public sealed class AchievementService(
         var best = days.Count == 0 ? 0 : days.Max(e => e.CaloriesBurned);
         return Repeatable($"burn-{factor * 100}", Activity, Flames[factor],
             $"Brûler {factor} fois l'objectif de calories actives en une journée ({factor * 100}\u00A0%).", hits, best, target, "kcal");
+    }
+
+    private const int StepsAverageTarget = 8_000;
+
+    /// <summary>
+    /// Semaine (lundi–dimanche) à 8 000 pas par jour en moyenne, soit 56 000 pas cumulés : un jour sans pas
+    /// saisis compte pour zéro. Gagné le jour où le cumul franchit le seuil, regagné chaque semaine.
+    /// </summary>
+    private static AchievementDto StepsAverageWeek(IReadOnlyList<DailyEntry> days)
+    {
+        var hits = new List<DateOnly>();
+        var best = 0d;
+        foreach (var week in days.GroupBy(e => StartOfWeek(e.Date)))
+        {
+            var total = 0;
+            DateOnly? hit = null;
+            foreach (var e in week.OrderBy(e => e.Date))
+            {
+                total += e.Steps ?? 0;
+                if (hit is null && total >= StepsAverageTarget * 7) hit = e.Date;
+            }
+            if (hit is { } date) hits.Add(date);
+            best = Math.Max(best, total / 7d);
+        }
+        return Repeatable("steps-avg-8k", Steps, "Semaine à 8 000 pas de moyenne",
+            "Faire en moyenne 8 000 pas par jour sur une semaine, du lundi au dimanche (un jour sans pas compte pour zéro).",
+            hits, Math.Round(best), StepsAverageTarget, "pas/j");
     }
 
     private static AchievementDto StepsInADay(string id, string title, int target, IReadOnlyList<DailyEntry> days, int best) =>

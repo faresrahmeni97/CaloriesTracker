@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { Goals, Stats, StatsBucket, StatsPeriod } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
@@ -18,6 +20,7 @@ import {
   todayIso,
 } from '../../core/util/dates';
 import { BarChart, BarPoint } from '../../shared/bar-chart';
+import { Kpi, KpiCard } from './kpi-card';
 import { CountUp } from '../../shared/count-up';
 import { LineChart, LinePoint } from '../../shared/line-chart';
 import { SegmentOption, SegmentedControl } from '../../shared/segmented-control';
@@ -53,10 +56,31 @@ const PERIODS: SegmentOption<StatsPeriod>[] = [
   { value: 'year', label: 'A' },
 ];
 
+const PREVIOUS: Record<StatsPeriod, string> = {
+  week: 'vs sem. préc.',
+  month: 'vs mois préc.',
+  sixMonths: 'vs 6 mois préc.',
+  year: 'vs an préc.',
+};
+
+/** Même date, une période plus tôt ou plus tard. */
+function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
+  switch (period) {
+    case 'week':
+      return addDays(anchor, 7 * dir);
+    case 'month':
+      return addMonths(anchor, dir);
+    case 'sixMonths':
+      return addMonths(anchor, 6 * dir);
+    case 'year':
+      return addMonths(anchor, 12 * dir);
+  }
+}
+
 @Component({
   selector: 'app-trends',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SegmentedControl, BarChart, LineChart, CountUp],
+  imports: [SegmentedControl, BarChart, LineChart, CountUp, KpiCard],
   template: `
     <main class="page">
       <h1 class="large-title">Tendances</h1>
@@ -101,21 +125,14 @@ const PERIODS: SegmentOption<StatsPeriod>[] = [
         </section>
 
         <h2 class="section-title">Points clés <small>{{ s.summary.daysLogged }} / {{ s.summary.daysInPeriod }} jours saisis</small></h2>
-        <div class="grid-2 grid-3-md stagger">
-          @for (k of kpis(); track k.label) {
-            <section class="card kpi">
-              <div class="eyebrow">{{ k.label }}</div>
-              <div class="value-lg">
-                <app-count-up [value]="k.value" [decimals]="k.decimals ?? 0" [signed]="k.signed ?? false" />
-                <span class="unit">{{ k.unit }}</span>
-              </div>
-              @if (k.ratio != null) {
-                <div class="meter"><span [style.width.%]="k.ratio * 100" [style.background]="k.color"></span></div>
-              }
-              <div class="muted small">{{ k.hint }}</div>
-            </section>
-          }
-        </div>
+        <!-- Recréées à chaque période : les animations d'entrée se rejouent quand on change de semaine ou de mois. -->
+        @for (round of [s.from + s.period]; track round) {
+          <div class="grid-2 grid-3-md">
+            @for (k of kpis(); track k.key; let i = $index) {
+              <app-kpi-card [kpi]="k" [style.--i]="i" />
+            }
+          </div>
+        }
 
         @if (macroSplit(); as split) {
           <h2 class="section-title">Répartition des calories</h2>
@@ -318,6 +335,8 @@ export class Trends {
   protected readonly anchor = signal(this.today);
   protected readonly metricKey = signal<MetricKey>('eaten');
   protected readonly stats = signal<Stats | null>(null);
+  /** Période précédente, pour l'évolution des moyennes. */
+  protected readonly previous = signal<Stats | null>(null);
   protected readonly loading = signal(false);
 
   protected readonly goals = this.store.goals;
@@ -394,36 +413,57 @@ export class Trends {
 
   protected readonly hasWeightPoints = computed(() => this.weightPoints().some(p => p.value != null));
 
-  protected readonly kpis = computed(() => {
+  protected readonly kpis = computed<Kpi[]>(() => {
     const s = this.stats();
     const g = this.goals();
     if (!s) return [];
     const sum = s.summary;
+    const prev = this.previous()?.summary;
     const logged = sum.daysLogged;
     const ratio = (v: number) => (logged ? v / logged : 0);
-    const items: {
-      label: string;
-      value: number | null;
-      unit: string;
-      hint: string;
-      decimals?: number;
-      signed?: boolean;
-      ratio?: number | null;
-      color?: string;
-    }[] = [
-      { label: 'Sous le plafond', value: sum.daysUnderCalorieMax, unit: `/ ${logged} j`, hint: `≤ ${n0(g?.dailyCaloriesMax)} kcal`, ratio: ratio(sum.daysUnderCalorieMax), color: 'var(--c-calories)' },
-      { label: 'Protéines atteintes', value: sum.daysProteinGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.proteinMinG)} g`, ratio: ratio(sum.daysProteinGoalMet), color: 'var(--c-protein)' },
-      { label: 'Fibres atteintes', value: sum.daysFiberGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.fiberMinG)} g`, ratio: ratio(sum.daysFiberGoalMet), color: 'var(--c-fiber)' },
-      { label: 'Objectif actif', value: sum.daysBurnGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.activeCaloriesGoal)} kcal`, ratio: ratio(sum.daysBurnGoalMet), color: 'var(--c-burned)' },
-      { label: 'Objectif de pas', value: sum.daysStepsGoalMet, unit: `/ ${sum.daysWithSteps} j`, hint: `≥ ${n0(g?.stepsGoal)} pas`, ratio: sum.daysWithSteps ? sum.daysStepsGoalMet / sum.daysWithSteps : 0, color: 'var(--c-steps)' },
-      { label: 'Total brûlé', value: sum.totalCaloriesBurned, unit: 'kcal', hint: `${n0(sum.avgCaloriesBurned)} kcal/jour en moyenne` },
-      { label: 'Total pas', value: sum.totalSteps, unit: 'pas', hint: `${n0(sum.avgSteps)} pas/jour en moyenne` },
-      { label: 'Bilan net moyen', value: sum.avgNetCalories, unit: 'kcal', hint: 'Mangées − actives, par jour' },
+    const series = (f: (b: StatsBucket) => number) => s.buckets.map(b => (b.daysLogged ? f(b) : null));
+    const vs = PREVIOUS[s.period];
+
+    /** Évolution par rapport à la période précédente, verte si elle va dans le bon sens. */
+    const delta = (cur: number, before: number | undefined, better: 'low' | 'high'): Kpi['delta'] => {
+      if (!prev?.daysLogged || !before) return null;
+      const pct = ((cur - before) / Math.abs(before)) * 100;
+      if (Math.abs(pct) < 0.5) return { pct: 0, good: true, label: vs };
+      return { pct, good: better === 'high' ? pct > 0 : pct < 0, label: vs };
+    };
+
+    const items: Kpi[] = [
+      { key: 'cap', icon: 'cap', label: 'Sous le plafond', value: sum.daysUnderCalorieMax, unit: `/ ${logged} j`, hint: `≤ ${n0(g?.dailyCaloriesMax)} kcal`, ratio: ratio(sum.daysUnderCalorieMax), color: 'var(--c-calories)' },
+      { key: 'protein', icon: 'protein', label: 'Protéines atteintes', value: sum.daysProteinGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.proteinMinG)} g`, ratio: ratio(sum.daysProteinGoalMet), color: 'var(--c-protein)' },
+      { key: 'fiber', icon: 'fiber', label: 'Fibres atteintes', value: sum.daysFiberGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.fiberMinG)} g`, ratio: ratio(sum.daysFiberGoalMet), color: 'var(--c-fiber)' },
+      { key: 'burn-goal', icon: 'flame', label: 'Objectif actif', value: sum.daysBurnGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.activeCaloriesGoal)} kcal`, ratio: ratio(sum.daysBurnGoalMet), color: 'var(--c-burned)' },
+      { key: 'steps-goal', icon: 'steps', label: 'Objectif de pas', value: sum.daysStepsGoalMet, unit: `/ ${sum.daysWithSteps} j`, hint: `≥ ${n0(g?.stepsGoal)} pas`, ratio: sum.daysWithSteps ? sum.daysStepsGoalMet / sum.daysWithSteps : 0, color: 'var(--c-steps)' },
+      // Moyennes par jour saisi (pas : par jour où ils ont été saisis) ; le total de la période passe en légende.
+      {
+        key: 'avg-eaten', icon: 'fork', label: 'Moyenne mangée', value: sum.avgCaloriesEaten, unit: 'kcal/j', hint: `${n0(sum.totalCaloriesEaten)} kcal au total`, color: 'var(--c-calories)',
+        spark: { values: series(b => b.caloriesEaten), goal: g?.dailyCaloriesMax ?? null, better: 'low' },
+        delta: delta(sum.avgCaloriesEaten, prev?.avgCaloriesEaten, 'low'),
+      },
+      {
+        key: 'avg-burned', icon: 'flame', label: 'Moyenne brûlée', value: sum.avgCaloriesBurned, unit: 'kcal/j', hint: `${n0(sum.totalCaloriesBurned)} kcal au total`, color: 'var(--c-burned)',
+        spark: { values: series(b => b.caloriesBurned), goal: g?.activeCaloriesGoal ?? null, better: 'high' },
+        delta: delta(sum.avgCaloriesBurned, prev?.avgCaloriesBurned, 'high'),
+      },
+      {
+        key: 'avg-steps', icon: 'steps', label: 'Moyenne de pas', value: sum.avgSteps, unit: 'pas/j', hint: `${n0(sum.totalSteps)} pas au total`, color: 'var(--c-steps)',
+        spark: { values: s.buckets.map(b => b.steps || null), goal: g?.stepsGoal ?? null, better: 'high' },
+        delta: delta(sum.avgSteps, prev?.avgSteps, 'high'),
+      },
+      {
+        key: 'net', icon: 'balance', label: 'Bilan net moyen', value: sum.avgNetCalories, unit: 'kcal', hint: 'Mangées − actives, par jour', color: 'var(--c-carbs)',
+        spark: { values: series(b => Math.max(0, b.netCalories)), goal: null, better: 'low' },
+        delta: delta(sum.avgNetCalories, prev?.avgNetCalories, 'low'),
+      },
     ];
     if (sum.estimatedDeficitKcal != null) {
-      items.push({ label: 'Déficit estimé', value: sum.estimatedDeficitKcal, unit: 'kcal', signed: true, hint: `≈ ${n1(sum.estimatedFatLossKg)} kg de graisse` });
+      items.push({ key: 'deficit', icon: 'down', label: 'Déficit estimé', value: sum.estimatedDeficitKcal, unit: 'kcal', signed: true, hint: `≈ ${n1(sum.estimatedFatLossKg)} kg de graisse`, color: 'var(--ok)' });
     }
-    items.push({ label: 'Série en cours', value: s.currentStreakDays, unit: 'jours', hint: "Jours saisis d'affilée" });
+    items.push({ key: 'streak', icon: 'streak', label: 'Série en cours', value: s.currentStreakDays, unit: 'jours', hint: "Jours saisis d'affilée", color: '#ff9f0a' });
     return items;
   });
 
@@ -455,9 +495,13 @@ export class Trends {
       const anchor = this.anchor();
       this.store.revision();
       this.loading.set(true);
-      const sub = this.api.getStats(period, anchor, this.today).subscribe({
-        next: s => {
-          this.stats.set(s);
+      const sub = forkJoin({
+        current: this.api.getStats(period, anchor, this.today),
+        previous: this.api.getStats(period, shift(anchor, period, -1), this.today).pipe(catchError(() => of(null))),
+      }).subscribe({
+        next: ({ current, previous }) => {
+          this.previous.set(previous);
+          this.stats.set(current);
           this.loading.set(false);
         },
         error: () => this.loading.set(false),
@@ -467,19 +511,7 @@ export class Trends {
   }
 
   protected move(dir: -1 | 1): void {
-    const a = this.anchor();
-    const next = (() => {
-      switch (this.period()) {
-        case 'week':
-          return addDays(a, 7 * dir);
-        case 'month':
-          return addMonths(a, dir);
-        case 'sixMonths':
-          return addMonths(a, 6 * dir);
-        case 'year':
-          return addMonths(a, 12 * dir);
-      }
-    })();
+    const next = shift(this.anchor(), this.period(), dir);
     this.anchor.set(next > this.today ? this.today : next);
   }
 }
