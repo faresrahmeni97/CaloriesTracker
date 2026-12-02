@@ -163,6 +163,14 @@ interface MacroBar {
                   <div class="value-lg dim">–</div>
                   <div class="muted small">{{ canWrite() ? 'Touchez pour saisir vos pas' : 'Pas non saisis' }}</div>
                 }
+                <!-- Moyenne des jours de la semaine affichée où les pas ont été saisis. -->
+                @if (stats()?.summary; as w) {
+                  @if (w.daysWithSteps > 0) {
+                    <div class="week-avg muted" [attr.title]="'Sur ' + w.daysWithSteps + ' jour(s) où les pas ont été saisis'">
+                      Moyenne semaine : <b [class.ok]="w.avgSteps >= stepsGoal()">{{ fmt0(w.avgSteps) }} pas/j</b>
+                    </div>
+                  }
+                }
               </section>
               <section class="card">
                 <div class="eyebrow">Bilan net</div>
@@ -274,6 +282,18 @@ interface MacroBar {
       grid-column: 1 / -1;
       position: relative;
       padding-right: 84px;
+    }
+    .week-avg {
+      font-size: 12px;
+      margin-top: 6px;
+      white-space: nowrap;
+    }
+    .week-avg b {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .week-avg b.ok {
+      color: var(--c-steps);
     }
     .steps-icon {
       position: absolute;
