@@ -16,6 +16,34 @@ workflows:
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
+  # IPA non signé : à installer avec Sideloadly et un Apple ID gratuit (l'app expire au bout de 7 jours).
+  ios-unsigned:
+    name: iOS (IPA non signé)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: mobile
+    environment:
+      flutter: stable
+      xcode: latest
+    scripts:
+      - name: Dépendances
+        script: flutter pub get
+      - name: Pods
+        script: |
+          cd ios
+          pod install
+      - name: Build sans signature
+        script: flutter build ios --release --no-codesign
+      - name: Paquet .ipa
+        script: |
+          mkdir -p build/ios/unsigned/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/unsigned/Payload/
+          cd build/ios/unsigned
+          zip -qr Calories-unsigned.ipa Payload
+    artifacts:
+      - build/ios/unsigned/*.ipa
+
+  # Nécessite un compte Apple Developer payant relié à Codemagic.
   ios:
     name: iOS (TestFlight)
     instance_type: mac_mini_m2
