@@ -4,12 +4,13 @@ import { provideRouter, withComponentInputBinding, withInMemoryScrolling, withVi
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
+import { foodApiInterceptor } from './core/food-api/food-api.interceptor';
 import { sharedViewInterceptor } from './core/shared-view.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withInterceptors([authInterceptor, sharedViewInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, sharedViewInterceptor, foodApiInterceptor])),
     provideRouter(
       routes,
       withComponentInputBinding(),

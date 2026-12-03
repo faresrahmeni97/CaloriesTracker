@@ -1,0 +1,362 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../shared/ring_fx.dart';
+import '../shared/ring_variants.dart';
+import 'api/api_client.dart';
+import 'api/models.dart';
+import 'api/tracking_api.dart';
+import 'auth/auth_service.dart';
+import 'util/dates.dart';
+
+/// Suivi affiché par l'application : le sien (null) ou celui d'un autre utilisateur
+/// qui a accepté le partage. TrackingApi y ajoute ownerId ; le serveur revérifie l'accès.
+class ViewedProfile {
+  const ViewedProfile({required this.ownerId, required this.displayName, required this.permission});
+  final String ownerId, displayName;
+  final SharePermission permission;
+}
+
+/// Une animation à jouer : objectifs du jour (classique) ou défi relevé (rare).
+class RingShow {
+  RingShow({
+    this.id = 0,
+    this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    this.chipLabel,
+    this.chipColors,
+    this.chipDark = false,
+    required this.fx,
+    required this.tier,
+    required this.replay,
+  });
+
+  final int id;
+  final String? eyebrow;
+  final String title, subtitle;
+  final String? chipLabel;
+  final List<Color>? chipColors;
+  final bool chipDark;
+  final FxSpec fx;
+
+  /// 0 = objectifs du jour, 1 à 4 = rareté du défi. Les plus simples passent en premier.
+  final int tier;
+  final bool replay;
+
+  RingShow withId(int id) => RingShow(
+        id: id,
+        eyebrow: eyebrow,
+        title: title,
+        subtitle: subtitle,
+        chipLabel: chipLabel,
+        chipColors: chipColors,
+        chipDark: chipDark,
+        fx: fx,
+        tier: tier,
+        replay: replay,
+      );
+}
+
+/// Trophée à célébrer ; replay = rejoué depuis sa fiche.
+class Celebrated {
+  Celebrated(this.badge, {this.replay = false});
+  final Achievement badge;
+  final bool replay;
+}
+
+const _title = {
+  GoalKey.kcal: 'Plafond respecté',
+  GoalKey.prot: 'Protéines atteintes',
+  GoalKey.fib: 'Fibres atteintes',
+  GoalKey.burn: 'Objectif actif atteint',
+  GoalKey.steps: 'Objectif de pas atteint',
+};
+
+const _subtitle = {
+  GoalKey.kcal: 'Vous restez sous votre plafond de calories.',
+  GoalKey.prot: 'Votre minimum de protéines est atteint.',
+  GoalKey.fib: 'Votre minimum de fibres est atteint.',
+  GoalKey.burn: 'Vos calories actives du jour sont brûlées.',
+  GoalKey.steps: 'Votre objectif de pas est atteint.',
+};
+
+/// État partagé entre les écrans : suivi consulté, objectifs, éditeur de journée,
+/// et un compteur de révision que les pages écoutent pour se recharger.
+class TrackingStore extends ChangeNotifier {
+  TrackingStore(this._client, this._auth) {
+    api = TrackingApi(_client, () => _viewed?.ownerId);
+    rings = RingsStore(this, _auth);
+    achievements = AchievementsStore(this, _auth, rings);
+  }
+
+  final ApiClient _client;
+  final AuthService _auth;
+  late final TrackingApi api;
+  late final RingsStore rings;
+  late final AchievementsStore achievements;
+
+  ViewedProfile? _viewed;
+  Goals? goals;
+  String selectedDate = todayIso();
+  int revision = 0;
+
+  /// Demandes d'accès à mon suivi en attente de réponse (badge de l'onglet Profil).
+  int pendingShareRequests = 0;
+
+  /// Un écran demande à changer d'onglet (0 Résumé … 4 Profil) ; la coquille l'exécute.
+  final tabRequest = ValueNotifier<int?>(null);
+
+  void goToTab(int i) => tabRequest.value = i;
+
+  ViewedProfile? get viewed => _viewed;
+  bool get isOther => _viewed != null;
+  bool get canWrite => _viewed == null || _viewed!.permission == SharePermission.readWrite;
+  bool get hasGoals => goals != null;
+
+  Future<Goals?> loadGoals({bool force = false}) async {
+    if (goals != null && !force) return goals;
+    final owner = _viewed?.ownerId;
+    final g = await api.getGoals();
+    // Ignore une réponse arrivée après un changement de suivi.
+    if (_viewed?.ownerId == owner) {
+      goals = g;
+      notifyListeners();
+    }
+    return g;
+  }
+
+  Future<Goals> saveGoals(Map<String, dynamic> body) async {
+    final g = await api.saveGoals(body);
+    if (!isOther) goals = g;
+    bump();
+    return g;
+  }
+
+  /// Bascule sur le suivi d'un autre utilisateur, ou revient au sien (null).
+  void viewProfile(ViewedProfile? profile) {
+    _viewed = profile;
+    goals = null;
+    selectedDate = todayIso();
+    loadGoals(force: true).catchError((_) => null);
+    bump();
+  }
+
+  void selectDate(String date) {
+    selectedDate = date;
+    notifyListeners();
+  }
+
+  void bump() {
+    revision++;
+    notifyListeners();
+  }
+
+  void reset() {
+    _viewed = null;
+    goals = null;
+    selectedDate = todayIso();
+    pendingShareRequests = 0;
+    achievements.reset();
+    rings.reset();
+    notifyListeners();
+  }
+
+  void setPending(int n) {
+    if (pendingShareRequests == n) return;
+    pendingShareRequests = n;
+    notifyListeners();
+  }
+}
+
+/// Animations des anneaux. Les objectifs du jour atteints depuis la dernière visite (aujourd'hui ou hier,
+/// pour une journée saisie le lendemain matin) ont l'animation classique, chacun dans sa couleur.
+/// Les défis difficiles ont chacun leur animation rare ; ils arrivent par AchievementsStore.
+class RingsStore extends ChangeNotifier {
+  RingsStore(this._tracking, this._auth);
+
+  final TrackingStore _tracking;
+  final AuthService _auth;
+  int _nextId = 1;
+
+  List<RingShow> queue = [];
+
+  /// Après un chargement : met en file les objectifs du jour atteints depuis la dernière visite.
+  Future<void> check(List<DailyEntry> entries, Goals? goals) async {
+    final userId = _auth.user?.id;
+    if (userId == null || goals == null || _tracking.isOther) return;
+
+    final today = todayIso();
+    final yesterday = addDays(today, -1);
+    final key = 'ct.rings.$userId';
+    final prefs = await SharedPreferences.getInstance();
+    final seen = _readSeen(prefs.getString(key));
+    var changed = false;
+
+    for (final e in entries) {
+      if (e.date.compareTo(yesterday) < 0 || e.date.compareTo(today) > 0) continue;
+      final closed = closedGoals(e, goals);
+      final before = {...(seen[e.date] ?? <String>[])};
+      final fresh = closed.where((k) => !before.contains(k.name)).toList();
+      if (fresh.isEmpty) continue;
+
+      seen[e.date] = {...before, ...closed.map((k) => k.name)}.toList();
+      changed = true;
+      // Les cinq d'un coup : c'est le défi « Journée complète », fêté en or par les trophées.
+      if (closed.length == goalOrder.length) continue;
+      _push(_classic(fresh, false));
+    }
+
+    if (!changed) return;
+    // On ne garde qu'une semaine d'historique.
+    final limit = addDays(today, -7);
+    seen.removeWhere((d, _) => d.compareTo(limit) < 0);
+    await prefs.setString(key, jsonEncode(seen));
+  }
+
+  /// Rejoue l'animation des objectifs atteints de la journée affichée.
+  void replay(DailyEntry entry, Goals goals) {
+    final closed = closedGoals(entry, goals);
+    if (closed.isNotEmpty) _push(_classic(closed, true));
+  }
+
+  /// Un trophée vient d'être gagné : s'il s'agit d'un défi, il a son animation rare. Renvoie false sinon.
+  bool celebrate(Achievement badge, {bool replay = false}) {
+    final fx = challengeFx[badge.id];
+    if (fx == null) return false;
+    _push(RingShow(
+      eyebrow: replay ? 'Revoir' : (badge.count > 1 ? 'Défi relevé · ×${badge.count}' : 'Défi relevé'),
+      title: badge.title,
+      subtitle: badge.description,
+      chipLabel: '${fx.rarity} · ${fx.name}',
+      chipColors: fx.chip,
+      chipDark: fx.dark,
+      fx: FxSpec(rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, rare: true),
+      tier: fx.tier,
+      replay: replay,
+    ));
+    return true;
+  }
+
+  void dismiss() {
+    if (queue.isEmpty) return;
+    queue = queue.sublist(1);
+    notifyListeners();
+  }
+
+  void reset() {
+    queue = [];
+    notifyListeners();
+  }
+
+  RingShow _classic(List<GoalKey> keys, bool replay) {
+    final labels = keys.map((k) => goalLabel[k]!.toLowerCase()).toList();
+    final list = labels.length > 1 ? '${labels.sublist(0, labels.length - 1).join(', ')} et ${labels.last}' : labels.first;
+    return RingShow(
+      eyebrow: replay ? 'Revoir' : null,
+      title: keys.length == 1 ? _title[keys.first]! : '${keys.length} objectifs atteints',
+      subtitle: keys.length == 1 ? _subtitle[keys.first]! : '${list[0].toUpperCase()}${list.substring(1)}.',
+      fx: FxSpec(rings: keys.map((k) => classic[k]!).toList()),
+      tier: 0,
+      replay: replay,
+    );
+  }
+
+  /// La file garde l'animation en cours en tête ; derrière, les objectifs du jour passent avant les défis.
+  void _push(RingShow show) {
+    final item = show.withId(_nextId++);
+    if (queue.isEmpty) {
+      queue = [item];
+    } else {
+      final rest = [...queue.sublist(1), item]..sort((a, b) => a.tier.compareTo(b.tier));
+      queue = [queue.first, ...rest];
+    }
+    notifyListeners();
+  }
+
+  Map<String, List<String>> _readSeen(String? raw) {
+    try {
+      final j = jsonDecode(raw ?? '{}') as Map<String, dynamic>;
+      return j.map((k, v) => MapEntry(k, (v as List).cast<String>()));
+    } catch (_) {
+      return {};
+    }
+  }
+}
+
+/// Trophées et records du suivi affiché. Sur son propre suivi, repère les trophées gagnés
+/// depuis la dernière visite et les met en file pour la célébration.
+class AchievementsStore extends ChangeNotifier {
+  AchievementsStore(this._tracking, this._auth, this._rings);
+
+  final TrackingStore _tracking;
+  final AuthService _auth;
+  final RingsStore _rings;
+
+  Achievements? data;
+
+  /// Trophées à célébrer, un par un.
+  List<Celebrated> celebrations = [];
+
+  Future<void> load() async {
+    final owner = _tracking.viewed?.ownerId;
+    try {
+      final a = await _tracking.api.getAchievements(todayIso());
+      // Réponse arrivée après un changement de suivi : on l'ignore.
+      if (_tracking.viewed?.ownerId != owner) return;
+      data = a;
+      notifyListeners();
+      if (owner == null) await _queueNewlyEarned(a);
+    } on ApiException {
+      // Silencieux : les trophées ne bloquent jamais l'écran.
+    }
+  }
+
+  /// Rejoue la célébration d'un trophée gagné : animation rare des défis, mise en scène de sa famille sinon.
+  void replay(Achievement badge) {
+    if (!_rings.celebrate(badge, replay: true)) {
+      celebrations = [...celebrations, Celebrated(badge, replay: true)];
+      notifyListeners();
+    }
+  }
+
+  void dismissCelebration() {
+    if (celebrations.isEmpty) return;
+    celebrations = celebrations.sublist(1);
+    notifyListeners();
+  }
+
+  void reset() {
+    data = null;
+    celebrations = [];
+    notifyListeners();
+  }
+
+  /// Compare aux trophées déjà vus. Un trophée regagné (count qui augmente) est célébré aussi.
+  Future<void> _queueNewlyEarned(Achievements a) async {
+    final userId = _auth.user?.id;
+    if (userId == null) return;
+
+    final key = 'ct.badges.$userId';
+    final prefs = await SharedPreferences.getInstance();
+    final earned = a.badges.where((b) => b.earned).toList();
+    String sig(Achievement b) => '${b.id}:${b.count}';
+    final stored = prefs.getStringList(key);
+    await prefs.setStringList(key, earned.map(sig).toList());
+
+    // Première visite : on mémorise l'existant sans tout célébrer d'un coup.
+    if (stored == null) return;
+    final seen = stored.toSet();
+    // Les défis ont leur animation d'anneaux rare ; les autres trophées, la médaille.
+    final fresh = earned.where((b) => !seen.contains(sig(b)) && !_rings.celebrate(b)).toList();
+    if (fresh.isEmpty) return;
+    celebrations = [
+      ...celebrations,
+      ...fresh.where((f) => !celebrations.any((x) => x.badge.id == f.id)).map(Celebrated.new),
+    ];
+    notifyListeners();
+  }
+}

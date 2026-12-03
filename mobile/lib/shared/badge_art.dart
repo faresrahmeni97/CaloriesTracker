@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../core/api/models.dart';
+import '../core/theme.dart';
+import 'ring_variants.dart';
+
+enum MedalShape { circle, hexagon, shield, octagon, burst }
+
+enum MedalIcon { flame, rings, spark, target, steps }
+
+/// Les quatre factures des récompenses Apple Fitness :
+/// enamel  émail blanc et cercles d'émail colorés cloisonnés d'or, grand chiffre en fil d'or (Move Goals) ;
+/// split   émail coloré en haut, bandeau de métal gravé en diagonale en bas (Perfect Month, défis mensuels) ;
+/// dark    laque noire cerclée d'or, pictogramme en or massif (records d'entraînement) ;
+/// half    moitié haute en or gravé, moitié basse noire striée de chevrons d'or (plus longue séance).
+enum MedalStyle { enamel, split, dark, half }
+
+enum MedalMetal { gold, silver }
+
+/// Apparence d'une médaille. from / to : teintes de l'émail (claire, profonde), reprises par les jauges.
+class BadgeArt {
+  const BadgeArt({
+    required this.style,
+    required this.shape,
+    required this.metal,
+    required this.from,
+    required this.to,
+    this.prism = false,
+    this.text,
+    this.icon,
+    this.band,
+    this.chevrons = 0,
+    this.sparkle = false,
+    required this.seed,
+  });
+
+  final MedalStyle style;
+  final MedalShape shape;
+  final MedalMetal metal;
+  final Color from, to;
+  final bool prism;
+  final String? text;
+  final MedalIcon? icon;
+  final String? band;
+  final int chevrons;
+  final bool sparkle;
+  final int seed;
+}
+
+const categoryLabel = {
+  AchievementCategory.challenge: 'Défis',
+  AchievementCategory.activity: 'Activité',
+  AchievementCategory.steps: 'Pas',
+  AchievementCategory.consistency: 'Régularité',
+  AchievementCategory.nutrition: 'Nutrition',
+  AchievementCategory.weight: 'Poids',
+};
+
+/// Émaux vifs, dans l'esprit des récompenses Apple.
+const _enamel = <String, List<String>>{
+  'red': ['#ff8a7a', '#ff3b4f'],
+  'orange': ['#ffc15e', '#ff8a00'],
+  'yellow': ['#fff27a', '#ffcc00'],
+  'green': ['#b8f56e', '#34c759'],
+  'mint': ['#7dffe6', '#00c7be'],
+  'cyan': ['#7ff0ff', '#1fc8f2'],
+  'blue': ['#7ec4ff', '#2f7bff'],
+  'indigo': ['#a8a4ff', '#5e5ce6'],
+  'purple': ['#d59cff', '#9b4dff'],
+  'pink': ['#ff9fd0', '#ff3fa0'],
+};
+
+class _Design {
+  const _Design({
+    this.style,
+    this.shape,
+    this.metal,
+    this.icon,
+    this.text,
+    this.band,
+    this.chevrons,
+    this.sparkle,
+    this.enamel,
+  });
+
+  final MedalStyle? style;
+  final MedalShape? shape;
+  final MedalMetal? metal;
+  final MedalIcon? icon;
+  final String? text, band, enamel;
+  final int? chevrons;
+  final bool? sparkle;
+}
+
+/// Une famille = un style et une forme ; chaque trophée y ajoute son chiffre ou son pictogramme.
+const _family = <AchievementCategory, _Design>{
+  AchievementCategory.challenge: _Design(style: MedalStyle.split, shape: MedalShape.hexagon, metal: MedalMetal.gold, sparkle: true),
+  AchievementCategory.activity: _Design(style: MedalStyle.dark, shape: MedalShape.circle, metal: MedalMetal.gold, enamel: 'orange'),
+  AchievementCategory.steps: _Design(style: MedalStyle.dark, shape: MedalShape.hexagon, metal: MedalMetal.gold, enamel: 'mint'),
+  AchievementCategory.consistency: _Design(style: MedalStyle.enamel, shape: MedalShape.circle, metal: MedalMetal.gold, enamel: 'indigo'),
+  AchievementCategory.nutrition: _Design(style: MedalStyle.split, shape: MedalShape.hexagon, metal: MedalMetal.silver, enamel: 'green'),
+  AchievementCategory.weight: _Design(style: MedalStyle.enamel, shape: MedalShape.circle, metal: MedalMetal.gold, enamel: 'pink'),
+};
+
+const _design = <String, _Design>{
+  // Défis : hexagone d'émail aux couleurs de leur animation, bandeau d'or gravé
+  'full-day': _Design(text: '5', band: 'JOURNÉE'),
+  'week-under-max': _Design(text: '7', band: 'PLAFOND'),
+  'week-protein': _Design(text: '7', band: 'PROTÉINES'),
+  'week-fiber': _Design(text: '7', band: 'FIBRES'),
+  'week-burn': _Design(text: '7', band: 'ACTIF'),
+  'week-steps': _Design(text: '7', band: 'PAS'),
+  'perfect-week': _Design(text: '7', band: 'PARFAITE'),
+  'full-week': _Design(text: '7', band: 'COMPLÈTE'),
+
+  // Activité : laque noire et or, comme les records d'entraînement
+  'burn-first': _Design(icon: MedalIcon.flame),
+  'burn-200': _Design(style: MedalStyle.half, icon: MedalIcon.flame, chevrons: 2),
+  'burn-300': _Design(style: MedalStyle.half, icon: MedalIcon.flame, chevrons: 3),
+  'burn-400': _Design(style: MedalStyle.half, icon: MedalIcon.flame, chevrons: 4),
+  'burn-1000': _Design(text: '1000'),
+  'burn-goal-100': _Design(text: '100'),
+  'burn-total-10k': _Design(text: '10k'),
+  'burn-total-100k': _Design(text: '100k'),
+
+  // Pas : hexagone noir, et la montagne de chevrons pour les longues journées
+  'steps-first': _Design(icon: MedalIcon.steps),
+  'steps-streak-30': _Design(text: '30'),
+  'steps-goal-30': _Design(text: '×30'),
+  'steps-goal-100': _Design(text: '×100'),
+  'steps-avg-8k': _Design(style: MedalStyle.split, text: '8k', band: 'MOYENNE', enamel: 'mint'),
+  'steps-15k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 1),
+  'steps-20k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 2),
+  'steps-30k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 3),
+  'steps-total-100k': _Design(text: '100k'),
+  'steps-total-1m': _Design(text: '1M'),
+
+  // Régularité : émail cloisonné et grands chiffres en fil d'or
+  'first-day': _Design(icon: MedalIcon.spark, enamel: 'yellow'),
+  'streak-7': _Design(text: '7', enamel: 'cyan'),
+  'streak-30': _Design(text: '30', enamel: 'blue'),
+  'streak-100': _Design(text: '100', enamel: 'indigo'),
+  'days-50': _Design(text: '50', enamel: 'purple'),
+  'days-365': _Design(text: '365', enamel: 'red'),
+
+  // Nutrition : hexagones à bandeau d'argent, comme les défis mensuels
+  'perfect-day': _Design(style: MedalStyle.enamel, shape: MedalShape.circle, metal: MedalMetal.gold, icon: MedalIcon.rings, enamel: 'red'),
+  'perfect-10': _Design(text: '10', band: 'PARFAITES', enamel: 'red'),
+  'perfect-100': _Design(text: '100', band: 'PARFAITES', enamel: 'orange'),
+  'protein-30': _Design(text: '30', band: 'PROTÉINES', enamel: 'green'),
+  'fiber-30': _Design(text: '30', band: 'FIBRES', enamel: 'cyan'),
+
+  // Poids
+  'weight-1': _Design(text: '−1', enamel: 'pink'),
+  'weight-5': _Design(text: '−5', enamel: 'purple'),
+  'weight-10': _Design(text: '−10', enamel: 'indigo'),
+  'weight-target': _Design(icon: MedalIcon.target, enamel: 'pink'),
+};
+
+const _goldFace = ['#ffe9a3', '#c9971c'];
+
+BadgeArt badgeArt(String id, AchievementCategory category) {
+  final fam = _family[category]!;
+  final spec = _design[id] ?? const _Design(icon: MedalIcon.spark);
+
+  final style = spec.style ?? fam.style!;
+  final shape = spec.shape ?? fam.shape!;
+  final metal = spec.metal ?? fam.metal!;
+  final enamelKey = spec.enamel ?? fam.enamel;
+  var colors = enamelKey != null ? _enamel[enamelKey]! : _goldFace;
+  if (style == MedalStyle.dark || style == MedalStyle.half) colors = _goldFace;
+  var from = hex(colors[0]);
+  var to = hex(colors[1]);
+
+  // Un défi prend les couleurs de son animation rare : on reconnaît l'Améthyste, l'Émeraude…
+  final fx = category == AchievementCategory.challenge ? challengeFx[id] : null;
+  if (fx != null) {
+    from = fx.stops.first.color;
+    to = fx.nova ? hex('#b48cff') : fx.stops.last.glow;
+  }
+
+  return BadgeArt(
+    style: style,
+    shape: shape,
+    metal: metal,
+    from: from,
+    to: to,
+    prism: fx?.prism ?? false,
+    text: spec.text ?? fam.text,
+    icon: spec.icon ?? fam.icon,
+    band: spec.band ?? fam.band,
+    chevrons: spec.chevrons ?? fam.chevrons ?? 0,
+    sparkle: spec.sparkle ?? fam.sparkle ?? false,
+    seed: _hash(id),
+  );
+}
+
+BadgeArt artOf(Achievement a) => badgeArt(a.id, a.category);
+
+int _hash(String text) {
+  var h = 0;
+  for (final c in text.codeUnits) {
+    h = (h * 31 + c) & 0xFFFFFFFF;
+  }
+  return h;
+}
+
+/// Avancement de 0 à 1 d'un trophée non gagné.
+double progressOf(Achievement a) => a.earned ? 1 : (a.target > 0 ? (a.current / a.target).clamp(0.0, 1.0) : 0.0);
+
+final _nf = NumberFormat('#,##0.#', 'fr_FR');
+
+String progressText(Achievement a) => '${_nf.format(a.current)}/${_nf.format(a.target)} ${a.unit}';
+
+/// « Plus que 3 jours », « Plus que 240 kcal »…
+String remainingText(Achievement a) => 'Plus que ${_nf.format((a.target - a.current).clamp(0, double.infinity))} ${a.unit}';
