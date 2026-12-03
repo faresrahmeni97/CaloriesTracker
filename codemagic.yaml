@@ -1,0 +1,51 @@
+workflows:
+  android:
+    name: Android (APK)
+    instance_type: linux_x2
+    max_build_duration: 30
+    working_directory: mobile
+    environment:
+      flutter: stable
+    scripts:
+      - name: Dépendances
+        script: flutter pub get
+      - name: Tests
+        script: flutter test
+      - name: APK release
+        script: flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+
+  ios:
+    name: iOS (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: mobile
+    integrations:
+      app_store_connect: Calories-Tracker # nom de la clé API ajoutée dans Codemagic > Teams > Integrations
+    environment:
+      flutter: stable
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.fares.caloriesTracker
+    scripts:
+      - name: Dépendances
+        script: flutter pub get
+      - name: Pods
+        script: |
+          cd ios
+          pod install
+      - name: Signature
+        script: xcode-project use-profiles
+      - name: Numéro de build
+        script: |
+          BUILD=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" || echo 0)
+          flutter build ipa --release --build-number=$((BUILD + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
