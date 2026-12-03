@@ -28,10 +28,6 @@ workflows:
     scripts:
       - name: Dépendances
         script: flutter pub get
-      - name: Pods
-        script: |
-          cd ios
-          pod install
       - name: Build sans signature
         script: flutter build ios --release --no-codesign
       - name: Paquet .ipa
@@ -60,10 +56,6 @@ workflows:
     scripts:
       - name: Dépendances
         script: flutter pub get
-      - name: Pods
-        script: |
-          cd ios
-          pod install
       - name: Signature
         script: xcode-project use-profiles
       - name: Numéro de build
