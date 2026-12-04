@@ -693,6 +693,7 @@ class InView extends StatefulWidget {
 
 class _InViewState extends State<InView> {
   bool _visible = false;
+  bool _scheduled = false;
   ScrollPosition? _pos;
 
   @override
@@ -726,7 +727,13 @@ class _InViewState extends State<InView> {
 
   @override
   Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    if (!_scheduled) {
+      _scheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scheduled = false;
+        _check();
+      });
+    }
     return widget.builder(context, _visible);
   }
 }

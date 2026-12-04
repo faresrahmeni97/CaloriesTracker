@@ -116,13 +116,19 @@ const STARS: [number, number, number][] = [
     '(pointercancel)': 'leave()',
   },
   template: `
-    <svg
-      viewBox="0 0 100 100"
-      [attr.width]="size()"
-      [attr.height]="size()"
+    <div
+      class="coin"
+      [style.width.px]="size()"
+      [style.height.px]="size()"
       [style.transform]="transform()"
       [style.--period.s]="period()"
       [style.--delay.s]="delay()"
+    >
+    <svg
+      class="body"
+      viewBox="0 0 100 100"
+      [attr.width]="size()"
+      [attr.height]="size()"
       [attr.role]="label() ? 'img' : null"
       [attr.aria-label]="label() || null"
       [attr.aria-hidden]="label() ? null : 'true'"
@@ -156,11 +162,6 @@ const STARS: [number, number, number][] = [
           <stop offset="0" stop-color="#fff" stop-opacity="0.5" />
           <stop offset="0.55" stop-color="#fff" stop-opacity="0" />
         </radialGradient>
-        <linearGradient [attr.id]="uid + 'sweep'" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#fff" stop-opacity="0" />
-          <stop offset="0.5" stop-color="#fff" stop-opacity="0.6" />
-          <stop offset="1" stop-color="#fff" stop-opacity="0" />
-        </linearGradient>
         <clipPath [attr.id]="uid + 'clip'">
           <path [attr.d]="path()" [attr.transform]="inner" />
         </clipPath>
@@ -297,7 +298,22 @@ const STARS: [number, number, number][] = [
       @if (earned()) {
         <!-- Vernis : un reflet doux qui suit l'inclinaison, et un éclat qui balaie la médaille -->
         <path [attr.d]="path()" [attr.transform]="inner" [attr.fill]="url('gloss')" />
-        <g [attr.clip-path]="url('clip')">
+      }
+    </svg>
+    @if (earned()) {
+      <!-- Couche animée à part : le corps (filtres, dégradés) n'est jamais re-rastérisé pendant le reflet. -->
+      <svg class="fx" viewBox="0 0 100 100" [attr.width]="size()" [attr.height]="size()" aria-hidden="true">
+        <defs>
+          <linearGradient [attr.id]="uid + 'sweep'" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff" stop-opacity="0" />
+            <stop offset="0.5" stop-color="#fff" stop-opacity="0.6" />
+            <stop offset="1" stop-color="#fff" stop-opacity="0" />
+          </linearGradient>
+          <clipPath [attr.id]="uid + 'fxclip'">
+            <path [attr.d]="path()" [attr.transform]="inner" />
+          </clipPath>
+        </defs>
+        <g [attr.clip-path]="'url(#' + uid + 'fxclip)'">
           <rect class="sweep" x="-60" y="-10" width="38" height="120" [attr.fill]="url('sweep')" />
         </g>
         @if (art().sparkle || shine()) {
@@ -305,8 +321,9 @@ const STARS: [number, number, number][] = [
             <path class="twinkle" [attr.d]="twinkle" [style.--x.px]="s[0]" [style.--y.px]="s[1]" [style.--s]="s[2]" [style.animation-delay.s]="$index * 0.9 + delay() / 3" fill="#fff" />
           }
         }
-      }
-    </svg>
+      </svg>
+    }
+    </div>
   `,
   styles: `
     :host {
@@ -314,15 +331,24 @@ const STARS: [number, number, number][] = [
       line-height: 0;
       perspective: 600px;
     }
-    svg {
-      overflow: visible;
+    .coin {
+      position: relative;
       transition: transform 0.5s var(--spring);
     }
-    :host(.earned) svg {
-      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
-    }
-    :host(.tilting) svg {
+    :host(.tilting) .coin {
       transition: transform 0.08s linear;
+    }
+    svg {
+      display: block;
+      overflow: visible;
+    }
+    .fx {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    :host(.earned) .body {
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
     }
     .num {
       font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', Roboto, sans-serif;
@@ -348,6 +374,7 @@ const STARS: [number, number, number][] = [
       letter-spacing: 0.8px;
     }
     .sweep {
+      will-change: transform;
       transform: skewX(-18deg) translateX(0);
       animation: sweep var(--period, 9s) ease-in-out var(--delay, 0s) infinite paused;
     }

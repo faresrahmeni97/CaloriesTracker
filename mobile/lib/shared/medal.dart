@@ -674,7 +674,9 @@ class _MedalState extends State<Medal> with SingleTickerProviderStateMixin {
     final size = widget.size;
     final stars = earned && (art.sparkle || widget.shine);
 
-    Widget body = TweenAnimationBuilder<Offset>(
+    // Deux couches : le corps (ombres, émail, gravure) ne se redessine que si la médaille change ou
+    // s'incline, et reste en cache ; seul le reflet est animé, dans sa propre couche.
+    final body = TweenAnimationBuilder<Offset>(
       tween: Tween(end: _angle),
       duration: Duration(milliseconds: _tilting ? 80 : 500),
       curve: _tilting ? Curves.linear : Ease.spring,
@@ -686,27 +688,27 @@ class _MedalState extends State<Medal> with SingleTickerProviderStateMixin {
         return Transform(
           alignment: Alignment.center,
           transform: m,
-          child: CustomPaint(
-            size: Size(size, size),
-            painter: MedalBodyPainter(art, earned, Offset(0.32 - a.dx * 0.35, 0.22 - a.dy * 0.35)),
-            foregroundPainter: earned
-                ? MedalFxPainter(
-                    art: art,
-                    time: _running ? _c.value * 3600 : -1,
-                    period: _period,
-                    delay: _delay,
-                    stars: stars,
-                  )
-                : null,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              RepaintBoundary(
+                child: CustomPaint(
+                  size: Size(size, size),
+                  painter: MedalBodyPainter(art, earned, Offset(0.32 - a.dx * 0.35, 0.22 - a.dy * 0.35)),
+                ),
+              ),
+              if (earned)
+                RepaintBoundary(
+                  child: CustomPaint(
+                    size: Size(size, size),
+                    painter: _FxLayer(_c, () => _running, art, _period, _delay, stars),
+                  ),
+                ),
+            ],
           ),
         );
       },
     );
-
-    if (earned) {
-      final inner = body;
-      body = AnimatedBuilder(animation: _c, builder: (_, __) => inner);
-    }
 
     return Semantics(
       label: widget.label,
@@ -724,10 +726,30 @@ class _MedalState extends State<Medal> with SingleTickerProviderStateMixin {
             onPointerDown: _move,
             onPointerUp: (_) => _leave(),
             onPointerCancel: (_) => _leave(),
-            child: SizedBox(width: size, height: size, child: RepaintBoundary(child: body)),
+            child: SizedBox(width: size, height: size, child: body),
           );
         },
       ),
     );
   }
+}
+
+/// Couche animée : se redessine à chaque image du contrôleur sans toucher au corps de la médaille.
+class _FxLayer extends CustomPainter {
+  _FxLayer(this.clock, this.running, this.art, this.period, this.delay, this.stars) : super(repaint: clock);
+
+  final AnimationController clock;
+  final bool Function() running;
+  final BadgeArt art;
+  final double period, delay;
+  final bool stars;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!running()) return;
+    MedalFxPainter(art: art, time: clock.value * 3600, period: period, delay: delay, stars: stars).paint(canvas, size);
+  }
+
+  @override
+  bool shouldRepaint(_FxLayer old) => old.art != art || old.stars != stars;
 }
