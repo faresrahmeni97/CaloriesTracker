@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AchievementsStore } from '../../core/achievements-store';
 import { Achievement, AchievementCategory, PersonalRecord } from '../../core/api/models';
 import { formatShortDay, n0, n1 } from '../../core/util/dates';
-import { CATEGORY_LABEL, badgeArt, progressOf, progressText, remainingText } from '../../shared/badge-art';
+import { BadgeArt, CATEGORY_LABEL, badgeArt, progressOf, progressText, remainingText } from '../../shared/badge-art';
 import { Flame } from '../../shared/flame';
 import { Medal } from '../../shared/medal';
 import { BadgeDetail } from './badge-detail';
+
+type ArtBadge = Achievement & { art: BadgeArt };
 
 const ORDER: AchievementCategory[] = ['challenge', 'activity', 'steps', 'consistency', 'nutrition', 'weight'];
 
@@ -36,7 +38,7 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
         <section class="card hero rise">
           <div class="showcase" aria-hidden="true">
             @for (b of recent(); track b.id; let i = $index) {
-              <app-medal class="stacked" [style.--i]="i" [art]="art(b)" [size]="i === 0 ? 92 : 70" [shine]="i === 0" [tilt]="true" />
+              <app-medal class="stacked" [style.--i]="i" [art]="b.art" [size]="i === 0 ? 92 : 70" [shine]="i === 0" [tilt]="true" />
             } @empty {
               <app-medal [art]="placeholder" [earned]="false" [size]="80" />
             }
@@ -57,10 +59,10 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
           <div class="list">
             @for (b of next(); track b.id) {
               <button type="button" class="list-row next" (click)="selected.set(b)">
-                <app-medal [art]="art(b)" [earned]="false" [size]="46" />
+                <app-medal [art]="b.art" [earned]="false" [size]="46" />
                 <div class="next-text">
                   <div class="next-title">{{ b.title }}</div>
-                  <div class="meter thin" aria-hidden="true"><span [style.width.%]="pct(b)" [style.background]="art(b).to"></span></div>
+                  <div class="meter thin" aria-hidden="true"><span [style.width.%]="pct(b)" [style.background]="b.art.to"></span></div>
                   <div class="muted small">{{ remaining(b) }} · {{ pct(b) }} %</div>
                 </div>
                 <span class="chev" aria-hidden="true">›</span>
@@ -115,11 +117,12 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
             {{ g.label }}
             <small>{{ g.earned }} sur {{ g.badges.length }}</small>
           </h2>
+          @defer (on viewport) {
           <div class="grid stagger">
             @for (b of g.badges; track b.id) {
               <button type="button" class="badge pressable" (click)="selected.set(b)" [attr.aria-label]="badgeLabel(b)">
                 <span class="medal-wrap">
-                  <app-medal [art]="art(b)" [earned]="b.earned" [size]="96" [tilt]="true" />
+                  <app-medal [art]="b.art" [earned]="b.earned" [size]="96" [tilt]="true" />
                   @if (b.count > 1) {
                     <span class="count" aria-hidden="true">{{ b.count }}</span>
                   }
@@ -127,11 +130,14 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
                 <span class="title" aria-hidden="true">{{ b.title }}</span>
                 <span class="sub" aria-hidden="true">{{ b.earned ? shortDate(b.earnedOn) : progressText(b) }}</span>
                 @if (!b.earned && pct(b) > 0) {
-                  <span class="meter thin" aria-hidden="true"><span [style.width.%]="pct(b)" [style.background]="art(b).to"></span></span>
+                  <span class="meter thin" aria-hidden="true"><span [style.width.%]="pct(b)" [style.background]="b.art.to"></span></span>
                 }
               </button>
             }
           </div>
+          } @placeholder {
+            <div class="grid-placeholder" [style.height.px]="placeholderHeight(g.badges.length)"></div>
+          }
         }
       } @else {
         <div class="card skeleton"></div>
@@ -274,6 +280,9 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 22px 10px;
     }
+    .grid-placeholder {
+      width: 100%;
+    }
     .badge {
       appearance: none;
       background: none;
@@ -363,8 +372,11 @@ export class Awards {
   protected readonly selected = signal<Achievement | null>(null);
   protected readonly placeholder = badgeArt({ id: 'first-day', category: 'consistency' });
 
+  /** Trophées avec leur apparence, calculée une seule fois par chargement des données. */
+  private readonly badges = computed<ArtBadge[]>(() => (this.data()?.badges ?? []).map(b => ({ ...b, art: badgeArt(b) })));
+
   protected readonly recent = computed(() =>
-    (this.data()?.badges ?? [])
+    this.badges()
       .filter(b => b.earned && b.earnedOn)
       .sort((x, y) => (y.earnedOn! > x.earnedOn! ? 1 : y.earnedOn! < x.earnedOn! ? -1 : 0))
       .slice(0, 3),
@@ -372,21 +384,25 @@ export class Awards {
 
   /** Les trois trophées non gagnés les plus avancés. */
   protected readonly next = computed(() =>
-    (this.data()?.badges ?? [])
+    this.badges()
       .filter(b => !b.earned && progressOf(b) > 0)
       .sort((x, y) => progressOf(y) - progressOf(x))
       .slice(0, 3),
   );
 
   protected readonly groups = computed(() => {
-    const badges = this.data()?.badges ?? [];
+    const badges = this.badges();
     return ORDER.map(key => {
       const list = badges.filter(b => b.category === key);
       return { key, label: CATEGORY_LABEL[key], badges: list, earned: list.filter(b => b.earned).length };
     }).filter(g => g.badges.length);
   });
 
-  protected art = (b: Achievement) => badgeArt(b);
+  /** Hauteur réservée à une grille pas encore construite (rangées de 3 médailles). */
+  protected placeholderHeight = (n: number) => {
+    const rows = Math.ceil(n / 3);
+    return rows * 176 + (rows - 1) * 22;
+  };
   protected pct = (b: Achievement) => Math.round(progressOf(b) * 100);
   protected progressText = progressText;
   protected remaining = remainingText;
