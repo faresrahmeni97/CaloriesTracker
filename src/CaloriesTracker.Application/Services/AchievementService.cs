@@ -91,7 +91,11 @@ public sealed class AchievementService(
             Milestone("steps-streak-30", Steps, "Mois en marche", $"Atteindre {goalText} pas 30 jours d'affilée.", stepsRuns, 30, "jours"),
             Milestone("steps-goal-30", Steps, "30 objectifs de pas", "Atteindre 30 fois l'objectif de pas.", stepsMet, 30, "jours"),
             Milestone("steps-goal-100", Steps, "100 objectifs de pas", "Atteindre 100 fois l'objectif de pas.", stepsMet, 100, "jours"),
-            StepsAverageWeek(days),
+            StepsAverageWeek(days, 8_000, "Semaine à 8 000 pas de moyenne"),
+            StepsAverageWeek(days, 10_000, "Semaine à 10 000 pas de moyenne"),
+            StepsAverageWeek(days, 12_000, "Semaine à 12 000 pas de moyenne"),
+            StepsAverageWeek(days, 15_000, "Semaine à 15 000 pas de moyenne"),
+            StepsAverageWeek(days, 20_000, "Semaine à 20 000 pas de moyenne"),
             StepsInADay("steps-15k", "Grand marcheur", 15_000, days, bestSteps),
             StepsInADay("steps-20k", "Randonneur", 20_000, days, bestSteps),
             StepsInADay("steps-30k", "Ultra-marcheur", 30_000, days, bestSteps),
@@ -196,13 +200,12 @@ public sealed class AchievementService(
             $"Brûler {factor} fois l'objectif de calories actives en une journée ({factor * 100}\u00A0%).", hits, best, target, "kcal");
     }
 
-    private const int StepsAverageTarget = 8_000;
-
     /// <summary>
-    /// Semaine (lundi–dimanche) à 8 000 pas par jour en moyenne, soit 56 000 pas cumulés : un jour sans pas
-    /// saisis compte pour zéro. Gagné le jour où le cumul franchit le seuil, regagné chaque semaine.
+    /// Semaine (lundi–dimanche) à <paramref name="target"/> pas par jour en moyenne, soit 7 × target pas cumulés :
+    /// un jour sans pas saisis compte pour zéro. Gagné le jour où le cumul franchit le seuil, regagné chaque semaine.
+    /// Identifiant : steps-avg-8k, steps-avg-10k…
     /// </summary>
-    private static AchievementDto StepsAverageWeek(IReadOnlyList<DailyEntry> days)
+    private static AchievementDto StepsAverageWeek(IReadOnlyList<DailyEntry> days, int target, string title)
     {
         var hits = new List<DateOnly>();
         var best = 0d;
@@ -213,14 +216,15 @@ public sealed class AchievementService(
             foreach (var e in week.OrderBy(e => e.Date))
             {
                 total += e.Steps ?? 0;
-                if (hit is null && total >= StepsAverageTarget * 7) hit = e.Date;
+                if (hit is null && total >= target * 7) hit = e.Date;
             }
             if (hit is { } date) hits.Add(date);
             best = Math.Max(best, total / 7d);
         }
-        return Repeatable("steps-avg-8k", Steps, "Semaine à 8 000 pas de moyenne",
-            "Faire en moyenne 8 000 pas par jour sur une semaine, du lundi au dimanche (un jour sans pas compte pour zéro).",
-            hits, Math.Round(best), StepsAverageTarget, "pas/j");
+        var text = target.ToString("N0", French);
+        return Repeatable($"steps-avg-{target / 1000}k", Steps, title,
+            $"Faire en moyenne {text} pas par jour sur une semaine, du lundi au dimanche (un jour sans pas compte pour zéro).",
+            hits, Math.Round(best), target, "pas/j");
     }
 
     private static AchievementDto StepsInADay(string id, string title, int target, IReadOnlyList<DailyEntry> days, int best) =>

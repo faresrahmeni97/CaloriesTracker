@@ -234,7 +234,7 @@ class RingsStore extends ChangeNotifier {
       chipLabel: '${fx.rarity} · ${fx.name}',
       chipColors: fx.chip,
       chipDark: fx.dark,
-      fx: FxSpec(rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, rare: true),
+      fx: FxSpec(rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, rare: true, glitter: fx.glitter, aurora: fx.aurora, waves: fx.waves, comets: fx.comets),
       tier: fx.tier,
       replay: replay,
     ));

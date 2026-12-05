@@ -18,7 +18,17 @@ import 'ring_variants.dart';
 /// se pince et s'élargit le long du cercle, comme de la soie qui vrille. En fusion additive, les
 /// filaments qui se croisent tirent vers le blanc : c'est l'aspect incandescent.
 class FxSpec {
-  const FxSpec({required this.rings, this.prism = false, this.nova = false, this.fire = false, this.rare = false});
+  const FxSpec({
+    required this.rings,
+    this.prism = false,
+    this.nova = false,
+    this.fire = false,
+    this.rare = false,
+    this.glitter = 0,
+    this.aurora = false,
+    this.waves,
+    this.comets = 0,
+  });
 
   final List<FxColors> rings;
   final bool prism, nova;
@@ -28,6 +38,18 @@ class FxSpec {
 
   /// Animation complète des défis ; sinon le rythme court des objectifs du jour.
   final bool rare;
+
+  /// Pluie de paillettes après le flash : 1 à 4.
+  final int glitter;
+
+  /// Couleurs qui ondulent comme une aurore boréale.
+  final bool aurora;
+
+  /// Ondes de choc au flash.
+  final int? waves;
+
+  /// Comètes par anneau.
+  final int comets;
 }
 
 class _Timeline {
@@ -127,10 +149,13 @@ class _Ring {
 }
 
 class _Particle {
-  _Particle(this.x, this.y, this.vx, this.vy, this.life, this.size, this.color) : max = life, tw = _rand(0, _tau);
+  _Particle(this.x, this.y, this.vx, this.vy, this.life, this.size, this.color, {this.star = false}) : max = life, tw = _rand(0, _tau);
   double x, y, vx, vy, life;
   final double max, size, tw;
   final Color color;
+
+  /// Paillette en étoile à quatre branches.
+  final bool star;
 }
 
 double _hueOf(Color c) {
@@ -223,6 +248,9 @@ class RingFxEngine {
   final List<List<double>> _stars = [];
   List<_Particle> _particles = [];
   bool _flashed = false;
+
+  /// Comètes déjà éclatées.
+  final _burst = <String>{};
   final _pts = Float32List((_seg + 1) * 2);
   final _spineAt = Float32List(_seg + 1);
   final _pinchAt = Float32List(_seg + 1);
@@ -230,6 +258,7 @@ class RingFxEngine {
   void reset() {
     _particles = [];
     _flashed = false;
+    _burst.clear();
     for (final r in _rings) {
       r.popped = false;
     }
@@ -257,6 +286,7 @@ class RingFxEngine {
       _drawSolid(canvas, ring, i, t, still ? 1 : solid, still);
     }
     if (!still) {
+      _drawComets(canvas, t, dt);
       _drawFlash(canvas, t);
       _stepParticles(canvas, t, dt);
     }
@@ -285,9 +315,15 @@ class RingFxEngine {
     return 1;
   }
 
-  Color _color(_Ring ring, int i, double t, [double hueOff = 0, double light = 62]) => spec.prism
-      ? HSLColor.fromAHSL(1, (ring.hue + i * 40 + hueOff + t * 90) % 360, 1, light / 100).toColor()
-      : ring.fx.color;
+  Color _color(_Ring ring, int i, double t, [double hueOff = 0, double light = 62]) {
+    if (spec.prism) return HSLColor.fromAHSL(1, (ring.hue + i * 40 + hueOff + t * 90) % 360, 1, light / 100).toColor();
+    // Aurore : la teinte ondule autour de celle de l'anneau, sans quitter sa famille de couleurs.
+    if (spec.aurora) {
+      final h = (ring.hue + 32 * math.sin(t * 1.4 + i * 0.7) + hueOff * 0.3 + 360) % 360;
+      return HSLColor.fromAHSL(1, h, 1, (light + 4) / 100).toColor();
+    }
+    return ring.fx.color;
+  }
 
   Paint _p(Color c, double alpha, {double? width, bool additive = true, bool fill = false}) {
     final p = Paint()
@@ -441,6 +477,7 @@ class RingFxEngine {
     if (t >= flash && !_flashed) {
       _flashed = true;
       onFlash?.call();
+      _glitterBurst();
       final count = nova ? 110 : (rare ? 55 : 22);
       for (final ring in _rings) {
         for (var k = 0; k < count; k++) {
@@ -471,7 +508,10 @@ class RingFxEngine {
       );
     }
 
-    final waves = nova ? const [0.0, 0.14, 0.3] : (rare ? const [0.0] : const <double>[]);
+    final waves = spec.waves != null
+        ? const [0.0, 0.15, 0.3, 0.45].take(spec.waves!).toList()
+        : (nova ? const [0.0, 0.14, 0.3] : (rare ? const [0.0] : const <double>[]));
+    _glitterRain(t);
     for (var k = 0; k < waves.length; k++) {
       final x = (t - flash - waves[k]) / 0.75;
       if (x <= 0 || x >= 1) continue;
@@ -480,9 +520,84 @@ class RingFxEngine {
     }
   }
 
-  void _spawn(double x, double y, double vx, double vy, double life, Color color) {
-    if (_particles.length > 900) return;
-    _particles.add(_Particle(x, y, vx, vy, life, _rand(0.6, 2.1), color));
+  /// Comètes : des têtes incandescentes foncent autour de chaque anneau en accélérant, avec une traînée
+  /// qui s'effile, lâchent des étincelles dans leur sillage, puis éclatent au flash.
+  void _drawComets(Canvas canvas, double t, double dt) {
+    final n = spec.comets;
+    final flash = _tl.flash;
+    if (n == 0 || t < 0.35 || t > flash + 0.05) return;
+    final fade = math.min(1.0, (t - 0.35) / 0.3) * (t > flash - 0.15 ? math.max(0.0, (flash + 0.05 - t) / 0.2) : 1.0);
+    const tail = 22;
+    for (var i = 0; i < _rings.length; i++) {
+      final ring = _rings[i];
+      // L'angle accélère : un tour et quart par seconde au départ, beaucoup plus vite avant le flash.
+      final base = ring.dir * _tau * (1.25 * t + 0.35 * t * t) + i * 0.6 - math.pi / 2;
+      for (var c = 0; c < n; c++) {
+        final head = base + (c * _tau) / n;
+        for (var k = tail; k >= 0; k--) {
+          final a = head - ring.dir * k * 0.055;
+          final f = 1 - k / tail;
+          canvas.drawCircle(
+            Offset(ring.r * math.cos(a), ring.r * math.sin(a)),
+            math.max(0.6, ring.w * 0.55 * f),
+            _p(k < 3 ? ring.fx.hot : ring.fx.color, fade * f * f * 0.85, fill: true),
+          );
+        }
+        final hx = ring.r * math.cos(head), hy = ring.r * math.sin(head);
+        final rr = ring.w * 2.2;
+        canvas.drawCircle(
+          Offset(hx, hy),
+          rr,
+          Paint()
+            ..shader = RadialGradient(colors: [ring.fx.hot.withValues(alpha: 0.95 * fade), ring.fx.hot.withValues(alpha: 0)])
+                .createShader(Rect.fromCircle(center: Offset(hx, hy), radius: rr))
+            ..blendMode = BlendMode.plus,
+        );
+        if (dt > 0 && _rng.nextDouble() < dt * 40) {
+          final tx = -math.sin(head) * ring.dir, ty = math.cos(head) * ring.dir;
+          final v = _rand(20, 90);
+          _spawn(hx, hy, -tx * v + _rand(-20, 20), -ty * v + _rand(-20, 20), _rand(0.4, 1), _rng.nextBool() ? ring.fx.hot : ring.fx.color);
+        }
+        // Au flash, chaque comète éclate en gerbe.
+        if (t >= flash - 0.02 && _burst.add('$i-$c')) {
+          for (var k = 0; k < 26; k++) {
+            final a = _rand(0, _tau);
+            final v = _rand(80, 300);
+            _spawn(hx, hy, math.cos(a) * v, math.sin(a) * v, _rand(0.5, 1.3), k.isOdd ? ring.fx.hot : ring.fx.color);
+          }
+        }
+      }
+    }
+  }
+
+  void _spawn(double x, double y, double vx, double vy, double life, Color color, {bool star = false}) {
+    if (_particles.length > 1100) return;
+    _particles.add(_Particle(x, y, vx, vy, life, star ? _rand(1.6, 3.6) : _rand(0.6, 2.1), color, star: star));
+  }
+
+  /// Au flash, une nuée de paillettes en étoile s'ouvre autour des anneaux.
+  void _glitterBurst() {
+    final g = spec.glitter;
+    if (g == 0) return;
+    final outer = _rings.first;
+    for (var k = 0; k < g * 45; k++) {
+      final a = _rand(0, _tau);
+      final d = outer.r * _rand(0.3, 1.6);
+      final v = _rand(10, 40 + g * 25.0);
+      final ring = _rings[k % _rings.length];
+      _spawn(math.cos(a) * d, math.sin(a) * d, math.cos(a) * v, math.sin(a) * v, _rand(1.2, 2.6), k % 3 != 0 ? Colors.white : ring.fx.hot, star: true);
+    }
+  }
+
+  /// Après le flash, les paillettes continuent de tomber doucement, plus denses à chaque palier.
+  void _glitterRain(double t) {
+    final g = spec.glitter;
+    final since = t - _tl.flash;
+    if (g == 0 || since < 0 || since > 2.4 || _rng.nextDouble() > g * 0.18) return;
+    final half = size / 2;
+    final ring = _rings[_rng.nextInt(_rings.length)];
+    _spawn(_rand(-half, half) * 0.9, _rand(-half, -half * 0.2), _rand(-8, 8), _rand(14, 40), _rand(1.4, 2.8),
+        _rng.nextDouble() < 0.6 ? Colors.white : ring.fx.hot, star: true);
   }
 
   void _stepParticles(Canvas canvas, double t, double dt) {
@@ -499,7 +614,16 @@ class RingFxEngine {
       alive.add(p);
       final a = math.pow(p.life / p.max, 0.7) * (0.55 + 0.45 * math.sin(p.tw + t * 14));
       final paint = _p(p.color, a.toDouble(), fill: true);
-      if (p.size < 1.4) {
+      if (p.star) {
+        // Étoile à quatre branches qui scintille et tourne doucement.
+        final s = p.size * (0.6 + 0.4 * math.sin(p.tw + t * 9));
+        final r = p.tw + t * 1.5;
+        final c = math.cos(r) * s * 2.2, d = math.sin(r) * s * 2.2;
+        final line = _p(p.color, a.toDouble(), width: 0.7);
+        canvas.drawLine(Offset(p.x + c, p.y + d), Offset(p.x - c, p.y - d), line);
+        canvas.drawLine(Offset(p.x - d, p.y + c), Offset(p.x + d, p.y - c), line);
+        canvas.drawCircle(Offset(p.x, p.y), s * 0.45, paint);
+      } else if (p.size < 1.4) {
         canvas.drawRect(Rect.fromCenter(center: Offset(p.x, p.y), width: p.size, height: p.size), paint);
       } else {
         canvas.drawCircle(Offset(p.x, p.y), p.size / 2, paint);

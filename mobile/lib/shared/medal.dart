@@ -95,7 +95,10 @@ const _layouts = <List<List<double>>>[
   [[40, 45, 19], [62, 59, 24]],
 ];
 
-const _stars = [[12.0, 22.0, 1.1], [90.0, 30.0, 0.8], [82.0, 90.0, 1.0], [16.0, 80.0, 0.7]];
+const _stars = [
+  [12.0, 22.0, 1.1], [90.0, 30.0, 0.8], [82.0, 90.0, 1.0], [16.0, 80.0, 0.7],
+  [50.0, 4.0, 0.9], [97.0, 62.0, 0.75], [4.0, 52.0, 0.85], [60.0, 98.0, 0.7],
+];
 
 const _guilloche = [8.0, 13.0, 18.0, 23.0, 28.0, 33.0, 38.0];
 
@@ -572,7 +575,7 @@ class MedalFxPainter extends CustomPainter {
     }
 
     if (stars) {
-      for (var i = 0; i < _stars.length; i++) {
+      for (var i = 0; i < math.min(art.stars, _stars.length); i++) {
         final s = _stars[i];
         final st = time - (i * 0.9 + delay / 3);
         if (st < 0) continue;

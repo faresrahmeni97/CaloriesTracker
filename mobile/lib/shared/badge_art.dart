@@ -32,6 +32,7 @@ class BadgeArt {
     this.band,
     this.chevrons = 0,
     this.sparkle = false,
+    this.stars = 4,
     required this.seed,
   });
 
@@ -45,6 +46,9 @@ class BadgeArt {
   final String? band;
   final int chevrons;
   final bool sparkle;
+
+  /// Nombre d'étincelles (4 par défaut, jusqu'à 8 pour les plus rares).
+  final int stars;
   final int seed;
 }
 
@@ -82,6 +86,7 @@ class _Design {
     this.chevrons,
     this.sparkle,
     this.enamel,
+    this.stars,
   });
 
   final MedalStyle? style;
@@ -91,6 +96,7 @@ class _Design {
   final String? text, band, enamel;
   final int? chevrons;
   final bool? sparkle;
+  final int? stars;
 }
 
 /// Une famille = un style et une forme ; chaque trophée y ajoute son chiffre ou son pictogramme.
@@ -130,6 +136,11 @@ const _design = <String, _Design>{
   'steps-goal-30': _Design(text: '×30'),
   'steps-goal-100': _Design(text: '×100'),
   'steps-avg-8k': _Design(style: MedalStyle.split, text: '8k', band: 'MOYENNE', enamel: 'mint'),
+  // Paliers suivants : les couleurs de leur animation rare, et de plus en plus d'étincelles.
+  'steps-avg-10k': _Design(style: MedalStyle.split, text: '10k', band: 'MOYENNE', sparkle: true, stars: 4),
+  'steps-avg-12k': _Design(style: MedalStyle.split, text: '12k', band: 'MOYENNE', sparkle: true, stars: 5),
+  'steps-avg-15k': _Design(style: MedalStyle.split, text: '15k', band: 'MOYENNE', sparkle: true, stars: 6),
+  'steps-avg-20k': _Design(style: MedalStyle.split, text: '20k', band: 'MOYENNE', sparkle: true, stars: 8),
   'steps-15k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 1),
   'steps-20k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 2),
   'steps-30k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 3),
@@ -174,7 +185,7 @@ BadgeArt badgeArt(String id, AchievementCategory category) {
   var to = hex(colors[1]);
 
   // Un défi prend les couleurs de son animation rare : on reconnaît l'Améthyste, l'Émeraude…
-  final fx = category == AchievementCategory.challenge ? challengeFx[id] : null;
+  final fx = category == AchievementCategory.challenge || id.startsWith('steps-avg-') ? challengeFx[id] : null;
   if (fx != null) {
     from = fx.stops.first.color;
     to = fx.nova ? hex('#b48cff') : fx.stops.last.glow;
@@ -192,6 +203,7 @@ BadgeArt badgeArt(String id, AchievementCategory category) {
     band: spec.band ?? fam.band,
     chevrons: spec.chevrons ?? fam.chevrons ?? 0,
     sparkle: spec.sparkle ?? fam.sparkle ?? false,
+    stars: spec.stars ?? 4,
     seed: _hash(id),
   );
 }

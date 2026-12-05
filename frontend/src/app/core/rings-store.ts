@@ -99,7 +99,7 @@ export class RingsStore {
       title: badge.title,
       subtitle: badge.description,
       chip: { label: `${fx.rarity} · ${fx.name}`, background: fx.chip, dark: !!fx.dark },
-      fx: { rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire },
+      fx: { rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, glitter: fx.glitter, aurora: fx.aurora, waves: fx.waves, comets: fx.comets },
       tier: fx.tier,
       replay,
     });

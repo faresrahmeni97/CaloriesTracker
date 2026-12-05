@@ -31,6 +31,8 @@ export interface BadgeArt {
   chevrons?: number;
   /** Étincelles autour de la médaille : réservé aux défis. */
   sparkle?: boolean;
+  /** Nombre d'étincelles (4 par défaut, jusqu'à 8 pour les plus rares). */
+  stars?: number;
   /** Varie la disposition des cercles d'émail d'une médaille à l'autre. */
   seed: number;
 }
@@ -98,6 +100,11 @@ const DESIGN: Record<string, Partial<Design>> = {
   'steps-goal-100': { text: '×100' },
   // Moyenne de la semaine : émail turquoise et bandeau d'or gravé, comme un défi mensuel Apple.
   'steps-avg-8k': { style: 'split', text: '8k', band: 'MOYENNE', enamel: 'mint' },
+  // Paliers suivants : les couleurs de leur animation rare, et de plus en plus d'étincelles.
+  'steps-avg-10k': { style: 'split', text: '10k', band: 'MOYENNE', sparkle: true, stars: 4 },
+  'steps-avg-12k': { style: 'split', text: '12k', band: 'MOYENNE', sparkle: true, stars: 5 },
+  'steps-avg-15k': { style: 'split', text: '15k', band: 'MOYENNE', sparkle: true, stars: 6 },
+  'steps-avg-20k': { style: 'split', text: '20k', band: 'MOYENNE', sparkle: true, stars: 8 },
   'steps-15k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 1 },
   'steps-20k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 2 },
   'steps-30k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 3 },
@@ -134,7 +141,7 @@ export function badgeArt(a: Pick<Achievement, 'id' | 'category'>): BadgeArt {
   if (d.style === 'dark' || d.style === 'half') [from, to] = GOLD_FACE;
 
   // Un défi prend les couleurs de son animation rare : on reconnaît l'Améthyste, l'Émeraude…
-  const fx = a.category === 'challenge' ? CHALLENGE_FX[a.id] : undefined;
+  const fx = a.category === 'challenge' || a.id.startsWith('steps-avg-') ? CHALLENGE_FX[a.id] : undefined;
   if (fx) {
     from = fx.stops[0].color;
     to = fx.nova ? '#b48cff' : fx.stops[fx.stops.length - 1].glow;

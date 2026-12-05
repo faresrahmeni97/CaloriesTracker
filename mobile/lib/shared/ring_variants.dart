@@ -60,6 +60,10 @@ class ChallengeFx {
     this.prism = false,
     this.nova = false,
     this.fire = false,
+    this.glitter = 0,
+    this.aurora = false,
+    this.waves,
+    this.comets = 0,
   });
 
   final String name, rarity;
@@ -73,6 +77,18 @@ class ChallengeFx {
   final List<FxColors> stops;
   final int count;
   final bool prism, nova, fire;
+
+  /// Pluie de paillettes après le flash : 1 (fine) à 4 (déluge d'étoiles).
+  final int glitter;
+
+  /// Les couleurs ondulent comme une aurore boréale.
+  final bool aurora;
+
+  /// Nombre d'ondes de choc au flash (1 par défaut, 3 pour une supernova).
+  final int? waves;
+
+  /// Comètes qui foncent autour de chaque anneau avant le flash (records de pas en un jour).
+  final int comets;
 }
 
 final _fire = [_fx('#ffd23f', '#ff9f0a', '#fff6d6'), _fx('#ff7a1a', '#ff4d00', '#ffe0bf'), _fx('#ff3b30', '#d70015', '#ffd1cc')];
@@ -114,6 +130,41 @@ final challengeFx = <String, ChallengeFx>{
     name: 'Supernova', rarity: 'Mythique', tier: 4, chip: [hex('#ffffff'), hex('#ffc2e6'), hex('#a8d8ff'), hex('#ffffff')],
     dark: true, count: 7, nova: true,
     stops: [_fx('#fff1e0', '#ff7ac8', '#ffffff'), _fx('#ffe6f6', '#b48cff', '#ffffff'), _fx('#e3f3ff', '#4dc3ff', '#ffffff')],
+  ),
+  // Records de pas en une journée : des comètes foncent autour des anneaux, de plus en plus nombreuses.
+  'steps-15k': ChallengeFx(
+    name: 'Foulée', rarity: 'Rare', tier: 1, chip: [hex('#00b3a6'), hex('#ffe27a')], dark: true, count: 3, comets: 1,
+    stops: [_fx('#ffe27a', '#ffbf1f', '#fffbe8'), _fx('#1ff2df', '#00b3a6', '#ccfff9')],
+  ),
+  'steps-20k': ChallengeFx(
+    name: 'Sprint', rarity: 'Épique', tier: 2, chip: [hex('#ff9f0a'), hex('#ffe27a'), hex('#1ff2df')], dark: true, count: 4,
+    comets: 2, glitter: 1,
+    stops: [_fx('#ffd23f', '#ff9f0a', '#fff6d6'), _fx('#7dffe6', '#1fd1c0', '#e0fffa'), _fx('#2ee8ff', '#00b4e6', '#d6fbff')],
+  ),
+  'steps-30k': ChallengeFx(
+    name: 'Ultra', rarity: 'Légendaire', tier: 3, chip: [hex('#ff3b30'), hex('#ffd23f'), hex('#1ff2df'), hex('#7fe3ff')], dark: true, count: 5,
+    comets: 3, glitter: 2, waves: 2,
+    stops: [_fx('#ff7a1a', '#ff4d00', '#ffe0bf'), _fx('#ffd23f', '#ff9f0a', '#fff6d6'), _fx('#1ff2df', '#00b3a6', '#ccfff9')],
+  ),
+  // Semaines de pas en moyenne : chaque palier est plus rare, plus étincelant, plus spectaculaire.
+  'steps-avg-10k': ChallengeFx(
+    name: 'Lagon', rarity: 'Rare', tier: 1, chip: [hex('#00a094'), hex('#7dffe6')], dark: true, count: 7, glitter: 1,
+    stops: [_fx('#7dffe6', '#1fd1c0', '#e0fffa'), _fx('#2ee8ff', '#00b4e6', '#d6fbff'), _fx('#1fb4ff', '#0a84ff', '#d9efff')],
+  ),
+  'steps-avg-12k': ChallengeFx(
+    name: 'Aurore boréale', rarity: 'Épique', tier: 2, chip: [hex('#00c46a'), hex('#2ee8ff'), hex('#b48cff')], dark: true, count: 7,
+    glitter: 2, aurora: true,
+    stops: [_fx('#6bffb8', '#00c46a', '#e0fff0'), _fx('#2ee8ff', '#00b4e6', '#d6fbff'), _fx('#b48cff', '#7a3dff', '#efe6ff')],
+  ),
+  'steps-avg-15k': ChallengeFx(
+    name: 'Comète', rarity: 'Légendaire', tier: 3, chip: [hex('#3d8bff'), hex('#7fe3ff'), hex('#ffe27a')], dark: true, count: 7,
+    glitter: 3, aurora: true, waves: 2,
+    stops: [_fx('#ffffff', '#7fe3ff', '#ffffff'), _fx('#7fe3ff', '#3d8bff', '#e0f0ff'), _fx('#ffd23f', '#ff9f0a', '#fff6d6')],
+  ),
+  'steps-avg-20k': ChallengeFx(
+    name: 'Constellation', rarity: 'Mythique', tier: 4, chip: [hex('#1ff2df'), hex('#8a4dff'), hex('#ffe27a'), hex('#1ff2df')], dark: true,
+    count: 7, nova: true, glitter: 4, aurora: true, waves: 3,
+    stops: [_fx('#ffffff', '#1ff2df', '#ffffff'), _fx('#e6dcff', '#8a4dff', '#ffffff'), _fx('#ffe9a3', '#ffbf1f', '#ffffff')],
   ),
 };
 

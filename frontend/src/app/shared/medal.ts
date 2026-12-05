@@ -96,6 +96,10 @@ const STARS: [number, number, number][] = [
   [90, 30, 0.8],
   [82, 90, 1],
   [16, 80, 0.7],
+  [50, 4, 0.9],
+  [97, 62, 0.75],
+  [4, 52, 0.85],
+  [60, 98, 0.7],
 ];
 
 /**
@@ -317,7 +321,7 @@ const STARS: [number, number, number][] = [
           <rect class="sweep" x="-60" y="-10" width="38" height="120" [attr.fill]="url('sweep')" />
         </g>
         @if (art().sparkle || shine()) {
-          @for (s of stars; track $index) {
+          @for (s of stars(); track $index) {
             <path class="twinkle" [attr.d]="twinkle" [style.--x.px]="s[0]" [style.--y.px]="s[1]" [style.--s]="s[2]" [style.animation-delay.s]="$index * 0.9 + delay() / 3" fill="#fff" />
           }
         }
@@ -425,7 +429,7 @@ export class Medal {
   protected readonly flame = FLAME;
   protected readonly spark = SPARK;
   protected readonly twinkle = TWINKLE;
-  protected readonly stars = STARS;
+  protected readonly stars = computed(() => STARS.slice(0, this.art().stars ?? 4));
   protected readonly guilloche = [8, 13, 18, 23, 28, 33, 38];
 
   protected readonly path = computed(() => MEDAL_SHAPES[this.art().shape]);

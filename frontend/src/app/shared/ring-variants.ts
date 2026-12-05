@@ -58,6 +58,14 @@ export interface ChallengeFx {
   prism?: boolean;
   nova?: boolean;
   fire?: boolean;
+  /** Pluie de paillettes après le flash : 1 (fine) à 4 (déluge d'étoiles). */
+  glitter?: number;
+  /** Les couleurs ondulent comme une aurore boréale. */
+  aurora?: boolean;
+  /** Nombre d'ondes de choc au flash (1 par défaut, 3 pour une supernova). */
+  waves?: number;
+  /** Comètes qui foncent autour de chaque anneau avant le flash (records de pas en un jour). */
+  comets?: number;
 }
 
 const FIRE: FxColors[] = [
@@ -133,6 +141,68 @@ export const CHALLENGE_FX: Record<string, ChallengeFx> = {
       { color: '#fff1e0', glow: '#ff7ac8', hot: '#ffffff' },
       { color: '#ffe6f6', glow: '#b48cff', hot: '#ffffff' },
       { color: '#e3f3ff', glow: '#4dc3ff', hot: '#ffffff' },
+    ],
+  },
+  // Records de pas en une journée : des comètes foncent autour des anneaux, de plus en plus nombreuses.
+  'steps-15k': {
+    name: 'Foulée', rarity: 'Rare', tier: 1, chip: 'linear-gradient(90deg, #00b3a6, #ffe27a)', dark: true, count: 3, comets: 1,
+    stops: [
+      { color: '#ffe27a', glow: '#ffbf1f', hot: '#fffbe8' },
+      { color: '#1ff2df', glow: '#00b3a6', hot: '#ccfff9' },
+    ],
+  },
+  'steps-20k': {
+    name: 'Sprint', rarity: 'Épique', tier: 2, chip: 'linear-gradient(90deg, #ff9f0a, #ffe27a, #1ff2df)', dark: true, count: 4,
+    comets: 2, glitter: 1,
+    stops: [
+      { color: '#ffd23f', glow: '#ff9f0a', hot: '#fff6d6' },
+      { color: '#7dffe6', glow: '#1fd1c0', hot: '#e0fffa' },
+      { color: '#2ee8ff', glow: '#00b4e6', hot: '#d6fbff' },
+    ],
+  },
+  'steps-30k': {
+    name: 'Ultra', rarity: 'Légendaire', tier: 3, chip: 'linear-gradient(90deg, #ff3b30, #ffd23f, #1ff2df, #7fe3ff)', dark: true, count: 5,
+    comets: 3, glitter: 2, waves: 2,
+    stops: [
+      { color: '#ff7a1a', glow: '#ff4d00', hot: '#ffe0bf' },
+      { color: '#ffd23f', glow: '#ff9f0a', hot: '#fff6d6' },
+      { color: '#1ff2df', glow: '#00b3a6', hot: '#ccfff9' },
+    ],
+  },
+  // Semaines de pas en moyenne : chaque palier est plus rare, plus étincelant, plus spectaculaire.
+  'steps-avg-10k': {
+    name: 'Lagon', rarity: 'Rare', tier: 1, chip: 'linear-gradient(90deg, #00a094, #7dffe6)', dark: true, count: 7, glitter: 1,
+    stops: [
+      { color: '#7dffe6', glow: '#1fd1c0', hot: '#e0fffa' },
+      { color: '#2ee8ff', glow: '#00b4e6', hot: '#d6fbff' },
+      { color: '#1fb4ff', glow: '#0a84ff', hot: '#d9efff' },
+    ],
+  },
+  'steps-avg-12k': {
+    name: 'Aurore boréale', rarity: 'Épique', tier: 2, chip: 'linear-gradient(90deg, #00c46a, #2ee8ff, #b48cff)', dark: true, count: 7,
+    glitter: 2, aurora: true,
+    stops: [
+      { color: '#6bffb8', glow: '#00c46a', hot: '#e0fff0' },
+      { color: '#2ee8ff', glow: '#00b4e6', hot: '#d6fbff' },
+      { color: '#b48cff', glow: '#7a3dff', hot: '#efe6ff' },
+    ],
+  },
+  'steps-avg-15k': {
+    name: 'Comète', rarity: 'Légendaire', tier: 3, chip: 'linear-gradient(90deg, #3d8bff, #7fe3ff, #ffe27a)', dark: true, count: 7,
+    glitter: 3, aurora: true, waves: 2,
+    stops: [
+      { color: '#ffffff', glow: '#7fe3ff', hot: '#ffffff' },
+      { color: '#7fe3ff', glow: '#3d8bff', hot: '#e0f0ff' },
+      { color: '#ffd23f', glow: '#ff9f0a', hot: '#fff6d6' },
+    ],
+  },
+  'steps-avg-20k': {
+    name: 'Constellation', rarity: 'Mythique', tier: 4, chip: 'linear-gradient(90deg, #1ff2df, #8a4dff, #ffe27a, #1ff2df)', dark: true,
+    count: 7, nova: true, glitter: 4, aurora: true, waves: 3,
+    stops: [
+      { color: '#ffffff', glow: '#1ff2df', hot: '#ffffff' },
+      { color: '#e6dcff', glow: '#8a4dff', hot: '#ffffff' },
+      { color: '#ffe9a3', glow: '#ffbf1f', hot: '#ffffff' },
     ],
   },
 };

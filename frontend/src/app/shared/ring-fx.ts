@@ -22,6 +22,14 @@ export interface FxSpec {
   fire?: boolean;
   /** Animation complète des défis ; sinon le rythme court des objectifs du jour. */
   rare?: boolean;
+  /** Pluie de paillettes après le flash : 1 à 4. */
+  glitter?: number;
+  /** Couleurs qui ondulent comme une aurore boréale. */
+  aurora?: boolean;
+  /** Ondes de choc au flash. */
+  waves?: number;
+  /** Comètes par anneau. */
+  comets?: number;
 }
 
 /** Repères temporels (en s) d'un rythme d'animation. */
@@ -106,6 +114,8 @@ interface Particle {
   size: number;
   color: string;
   tw: number;
+  /** Paillette en étoile à quatre branches. */
+  star?: boolean;
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -203,6 +213,8 @@ export class RingFx {
   private t0 = 0;
   private prev = 0;
   private flashed = false;
+  /** Comètes déjà éclatées. */
+  private readonly burst = new Set<string>();
   private readonly tl: Timeline;
 
   constructor(
@@ -249,6 +261,7 @@ export class RingFx {
     cancelAnimationFrame(this.raf);
     this.particles = [];
     this.flashed = false;
+    this.burst.clear();
     this.rings.forEach(r => (r.popped = false));
     if (this.options.stillAt != null) {
       this.render(this.options.stillAt, 0, true);
@@ -288,13 +301,69 @@ export class RingFx {
       this.drawSolid(ring, i, t, still ? 1 : solid, still);
     });
     if (!still) {
+      this.drawComets(t, dt);
       this.drawFlash(t);
       this.stepParticles(t, dt);
     }
   }
 
+  /**
+   * Comètes : des têtes incandescentes foncent autour de chaque anneau en accélérant, avec une traînée
+   * qui s'effile, lâchent des étincelles dans leur sillage, puis éclatent au flash.
+   */
+  private drawComets(t: number, dt: number): void {
+    const n = this.spec.comets ?? 0;
+    const flash = this.tl.flash;
+    if (!n || t < 0.35 || t > flash + 0.05) return;
+    const ctx = this.ctx;
+    const fade = Math.min(1, (t - 0.35) / 0.3) * (t > flash - 0.15 ? Math.max(0, (flash + 0.05 - t) / 0.2) : 1);
+    const TAIL = 22;
+    this.rings.forEach((ring, i) => {
+      // L'angle accélère : un tour et quart par seconde au départ, beaucoup plus vite avant le flash.
+      const base = ring.dir * TAU * (1.25 * t + 0.35 * t * t) + i * 0.6 - Math.PI / 2;
+      for (let c = 0; c < n; c++) {
+        const head = base + (c * TAU) / n;
+        for (let k = TAIL; k >= 0; k--) {
+          const a = head - ring.dir * k * 0.055;
+          const f = 1 - k / TAIL;
+          ctx.globalAlpha = fade * f * f * 0.85;
+          ctx.fillStyle = k < 3 ? ring.fx.hot : ring.fx.color;
+          ctx.beginPath();
+          ctx.arc(ring.r * Math.cos(a), ring.r * Math.sin(a), Math.max(0.6, ring.w * 0.55 * f), 0, TAU);
+          ctx.fill();
+        }
+        const hx = ring.r * Math.cos(head);
+        const hy = ring.r * Math.sin(head);
+        const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, ring.w * 2.2);
+        g.addColorStop(0, rgba(ring.fx.hot, 0.95 * fade));
+        g.addColorStop(1, rgba(ring.fx.hot, 0));
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = g;
+        ctx.fillRect(hx - ring.w * 2.2, hy - ring.w * 2.2, ring.w * 4.4, ring.w * 4.4);
+        if (dt > 0 && Math.random() < dt * 40) {
+          const tx = -Math.sin(head) * ring.dir;
+          const ty = Math.cos(head) * ring.dir;
+          const v = rand(20, 90);
+          this.spawn(hx, hy, -tx * v + rand(-20, 20), -ty * v + rand(-20, 20), rand(0.4, 1), Math.random() < 0.5 ? ring.fx.hot : ring.fx.color);
+        }
+        // Au flash, chaque comète éclate en gerbe.
+        if (t >= flash - 0.02 && !this.burst.has(`${i}-${c}`)) {
+          this.burst.add(`${i}-${c}`);
+          for (let k = 0; k < 26; k++) {
+            const a = rand(0, TAU);
+            const v = rand(80, 300);
+            this.spawn(hx, hy, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 1.3), k % 2 ? ring.fx.hot : ring.fx.color);
+          }
+        }
+      }
+    });
+  }
+
   private color(ring: Ring, i: number, t: number, hueOff = 0, light = 62): string {
-    return this.spec.prism ? `hsl(${(ring.hue + i * 40 + hueOff + t * 90) % 360} 100% ${light}%)` : ring.fx.color;
+    if (this.spec.prism) return `hsl(${(ring.hue + i * 40 + hueOff + t * 90) % 360} 100% ${light}%)`;
+    // Aurore : la teinte ondule autour de celle de l'anneau, sans quitter sa famille de couleurs.
+    if (this.spec.aurora) return `hsl(${(ring.hue + 32 * Math.sin(t * 1.4 + i * 0.7) + hueOff * 0.3 + 360) % 360} 100% ${light + 4}%)`;
+    return ring.fx.color;
   }
 
   private drawStars(t: number): void {
@@ -458,6 +527,7 @@ export class RingFx {
     if (t >= flash && !this.flashed) {
       this.flashed = true;
       this.options.onFlash?.();
+      this.glitterBurst();
       const count = nova ? 110 : rare ? 55 : 22;
       for (const ring of this.rings) {
         for (let k = 0; k < count; k++) {
@@ -482,7 +552,10 @@ export class RingFx {
       ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
     }
 
-    const waves = nova ? [0, 0.14, 0.3] : rare ? [0] : [];
+    const waves = this.spec.waves
+      ? [0, 0.15, 0.3, 0.45].slice(0, this.spec.waves)
+      : nova ? [0, 0.14, 0.3] : rare ? [0] : [];
+    this.glitterRain(t);
     waves.forEach((delay, k) => {
       const x = (t - flash - delay) / 0.75;
       if (x <= 0 || x >= 1) return;
@@ -495,9 +568,33 @@ export class RingFx {
     });
   }
 
-  private spawn(x: number, y: number, vx: number, vy: number, life: number, color: string): void {
-    if (this.particles.length > 900) return;
-    this.particles.push({ x, y, vx, vy, life, max: life, size: rand(0.6, 2.1), color, tw: rand(0, TAU) });
+  private spawn(x: number, y: number, vx: number, vy: number, life: number, color: string, star = false): void {
+    if (this.particles.length > 1100) return;
+    this.particles.push({ x, y, vx, vy, life, max: life, size: star ? rand(1.6, 3.6) : rand(0.6, 2.1), color, tw: rand(0, TAU), star });
+  }
+
+  /** Au flash, une nuée de paillettes en étoile s'ouvre autour des anneaux. */
+  private glitterBurst(): void {
+    const g = this.spec.glitter ?? 0;
+    if (!g) return;
+    const outer = this.rings[0];
+    for (let k = 0; k < g * 45; k++) {
+      const a = rand(0, TAU);
+      const d = outer.r * rand(0.3, 1.6);
+      const v = rand(10, 40 + g * 25);
+      const ring = this.rings[k % this.rings.length];
+      this.spawn(Math.cos(a) * d, Math.sin(a) * d, Math.cos(a) * v, Math.sin(a) * v, rand(1.2, 2.6), k % 3 ? '#ffffff' : ring.fx.hot, true);
+    }
+  }
+
+  /** Après le flash, les paillettes continuent de tomber doucement, plus denses à chaque palier. */
+  private glitterRain(t: number): void {
+    const g = this.spec.glitter ?? 0;
+    const since = t - this.tl.flash;
+    if (!g || since < 0 || since > 2.4 || Math.random() > g * 0.18) return;
+    const half = this.size / 2;
+    const ring = this.rings[Math.floor(Math.random() * this.rings.length)];
+    this.spawn(rand(-half, half) * 0.9, rand(-half, -half * 0.2), rand(-8, 8), rand(14, 40), rand(1.4, 2.8), Math.random() < 0.6 ? '#ffffff' : ring.fx.hot, true);
   }
 
   private stepParticles(t: number, dt: number): void {
@@ -515,7 +612,24 @@ export class RingFx {
       alive.push(p);
       ctx.globalAlpha = (p.life / p.max) ** 0.7 * (0.55 + 0.45 * Math.sin(p.tw + t * 14));
       ctx.fillStyle = p.color;
-      if (p.size < 1.4) {
+      if (p.star) {
+        // Étoile à quatre branches qui scintille et tourne doucement.
+        const s = p.size * (0.6 + 0.4 * Math.sin(p.tw + t * 9));
+        const r = p.tw + t * 1.5;
+        const c = Math.cos(r) * s * 2.2;
+        const d = Math.sin(r) * s * 2.2;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(p.x + c, p.y + d);
+        ctx.lineTo(p.x - c, p.y - d);
+        ctx.moveTo(p.x - d, p.y + c);
+        ctx.lineTo(p.x + d, p.y - c);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, s * 0.45, 0, TAU);
+        ctx.fill();
+      } else if (p.size < 1.4) {
         ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
       } else {
         ctx.beginPath();
