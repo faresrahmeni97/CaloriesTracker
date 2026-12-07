@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -26,7 +26,9 @@ const LABEL: Record<SharePermission, string> = { read: 'Consultation seule', rea
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, TPipe],
   template: `
-    <h2 class="section-title">{{ 'Partage' | t }}</h2>
+    @if (showTitle()) {
+      <h2 class="section-title">{{ 'Partage' | t }}</h2>
+    }
     <section class="card">
       <p class="muted intro">
         {{ "Demandez l'accès au suivi d'un proche avec l'email de son compte. La personne choisira si vous pouvez seulement consulter, ou aussi saisir des journées et des pesées." | t }}
@@ -211,6 +213,8 @@ const LABEL: Record<SharePermission, string> = { read: 'Consultation seule', rea
   `,
 })
 export class SharingSection {
+  /** false dans une feuille qui porte déjà le titre. */
+  readonly showTitle = input(true);
   private readonly api = inject(TrackingApi);
   private readonly store = inject(TrackingStore);
   private readonly router = inject(Router);

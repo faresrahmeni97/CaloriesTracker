@@ -10,6 +10,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
+import '../../shared/activity_rings.dart';
 import '../../shared/date_field.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/ui.dart';
@@ -44,23 +45,8 @@ const _body = [
   _GoalField('maintenanceCalories', 'Dépense hors sport', 'kcal'),
 ];
 
-double? _goalValue(Goals g, String key) => switch (key) {
-      'dailyCaloriesMax' => g.dailyCaloriesMax,
-      'activeCaloriesGoal' => g.activeCaloriesGoal,
-      'stepsGoal' => g.stepsGoal,
-      'proteinMinG' => g.proteinMinG,
-      'fiberMinG' => g.fiberMinG,
-      'carbsMaxG' => g.carbsMaxG,
-      'fatMaxG' => g.fatMaxG,
-      'initialWeightKg' => g.initialWeightKg,
-      'targetWeightKg' => g.targetWeightKg,
-      'heightCm' => g.heightCm,
-      'maintenanceCalories' => g.maintenanceCalories,
-      _ => null,
-    };
-
-/// Profil façon Réglages iOS : carte d'identité, langue, objectifs en lecture (édition dans une feuille),
-/// partage, accès Claude, sécurité et déconnexion.
+/// Profil façon écran de réglages : carte d'identité, bannière Claude, puis des listes de lignes
+/// (icône, libellé, valeur, chevron) qui ouvrent chacune une feuille.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
@@ -70,9 +56,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   late final TrackingStore _store;
-  String? _goalsMsg;
-  String? _pwdMsg;
-  bool _savingLang = false;
+  String? _notice;
 
   @override
   void initState() {
@@ -92,32 +76,22 @@ class _ProfilePageState extends State<ProfilePage> {
     if (mounted) setState(() {});
   }
 
-  /// La langue change tout de suite ; l'enregistrement sur le compte suit en arrière-plan.
-  Future<void> _chooseLanguage(String value) async {
-    if (value == I18n.instance.lang || _savingLang) return;
-    HapticFeedback.selectionClick();
-    setState(() => _savingLang = true);
-    try {
-      await context.read<AuthService>().updateProfile(language: value);
-    } on ApiException {
-      // Hors ligne : la langue reste appliquée sur cet appareil.
-    } finally {
-      if (mounted) setState(() => _savingLang = false);
-    }
+  /// Fin d'une feuille : un message confirme l'action réussie.
+  void _confirm(bool? saved, [String? message]) {
+    if (saved != true || !mounted) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _notice = message);
   }
 
-  Future<void> _editName() async {
+  Future<void> _openAccount() async {
+    setState(() => _notice = null);
     final auth = context.read<AuthService>();
-    final saved = await showGlassSheet<bool>(
-      context,
-      title: tr('Modifier le nom'),
-      builder: (_) => _NameSheet(auth: auth),
-    );
-    if (saved == true) HapticFeedback.mediumImpact();
+    _confirm(await showGlassSheet<bool>(context, title: tr('Compte'), builder: (_) => _AccountSheet(auth: auth)));
   }
 
-  Future<void> _editGoals() async {
+  Future<void> _openGoals() async {
     if (_store.isOther || _store.goals == null) return;
+    setState(() => _notice = null);
     final ctl = _SheetCtl();
     final saved = await showGlassSheet<bool>(
       context,
@@ -128,23 +102,49 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       builder: (_) => _GoalsSheet(store: _store, ctl: ctl),
     );
-    if (saved == true && mounted) {
-      HapticFeedback.mediumImpact();
-      setState(() => _goalsMsg = tr('Objectifs mis à jour.'));
+    _confirm(saved, tr('Objectifs mis à jour.'));
+  }
+
+  Future<void> _openSharing() => showGlassSheet<void>(
+        context,
+        title: tr('Partage'),
+        cancelLabel: tr('Fermer'),
+        builder: (_) => const SharingSection(showTitle: false),
+      );
+
+  Future<void> _openClaude() => showGlassSheet<void>(
+        context,
+        title: tr('Accès Claude (MCP)'),
+        cancelLabel: tr('Fermer'),
+        builder: (_) => const ApiKeysSection(showTitle: false),
+      );
+
+  Future<void> _openLanguage() async {
+    final auth = context.read<AuthService>();
+    final chosen = await showGlassSheet<String>(
+      context,
+      title: tr('Langue'),
+      cancelLabel: tr('Fermer'),
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListGroup(children: [for (final l in languages) _languageRow(ctx, l)]),
+        _footnote(tr('La langue est enregistrée sur votre compte : elle vous suit sur le web et sur mobile.')),
+      ]),
+    );
+    if (chosen == null || chosen == I18n.instance.lang) return;
+    HapticFeedback.selectionClick();
+    // La langue change tout de suite ; l'enregistrement sur le compte suit en arrière-plan.
+    try {
+      await auth.updateProfile(language: chosen);
+    } on ApiException {
+      // Hors ligne : la langue reste appliquée sur cet appareil.
     }
   }
 
-  Future<void> _changePassword() async {
+  Future<void> _openPassword() async {
+    setState(() => _notice = null);
     final auth = context.read<AuthService>();
-    final saved = await showGlassSheet<bool>(
-      context,
-      title: tr('Changer le mot de passe'),
-      builder: (_) => _PasswordSheet(auth: auth),
-    );
-    if (saved == true && mounted) {
-      HapticFeedback.mediumImpact();
-      setState(() => _pwdMsg = tr('Mot de passe modifié.'));
-    }
+    final saved = await showGlassSheet<bool>(context, title: tr('Changer le mot de passe'), builder: (_) => _PasswordSheet(auth: auth));
+    _confirm(saved, tr('Mot de passe modifié.'));
   }
 
   Future<void> _confirmLogout() async {
@@ -163,18 +163,13 @@ class _ProfilePageState extends State<ProfilePage> {
     await context.read<AuthService>().logout();
   }
 
-  String _show(Goals g, _GoalField f) {
-    final v = _goalValue(g, f.key);
-    if (v == null) return '—';
-    return '${f.decimal ? n1(v) : n0(v)} ${tr(f.unit)}';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthService>();
-    final user = auth.user;
+    final user = context.watch<AuthService>().user;
     final viewed = _store.viewed;
     final goals = _store.goals;
+    final pending = _store.pendingShareRequests;
+    final language = languages.firstWhere((l) => l.value == I18n.instance.lang, orElse: () => languages.first).label;
 
     return PageScroll(
       onRefresh: () async {
@@ -183,134 +178,166 @@ class _ProfilePageState extends State<ProfilePage> {
       topExtra: _store.isOther ? 56 : 0,
       children: [
         LargeTitle(tr('Profil')),
-        Padding(padding: const EdgeInsets.only(top: 8), child: Rise(child: _identity(user))),
-
-        _groupTitle(tr('Langue')),
-        ListGroup(children: [for (final l in languages) _languageRow(l)]),
-        _footnote(tr('La langue est enregistrée sur votre compte : elle vous suit sur le web et sur mobile.')),
-
-        SectionTitle(
-          tr('Objectifs'),
-          trailing: !_store.isOther && goals != null ? AppButton(tr('Modifier'), style: BtnStyle.ghost, full: false, onPressed: _editGoals) : null,
-        ),
-        if (_goalsMsg != null) ErrorBanner(_goalsMsg!, ok: true),
         if (viewed != null)
-          AppCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Text(tr('Vous consultez le suivi de {name}. Revenez au vôtre pour modifier vos objectifs.', {'name': viewed.displayName}), style: T.muted),
-              ),
-              AppButton(tr('Revenir à mon suivi'), style: BtnStyle.secondary, onPressed: () => _store.viewProfile(null)),
-            ]),
-          )
-        else if (goals != null) ...[
-          _groupTitle(tr('Chaque jour'), top: 0),
-          ListGroup(children: [for (final f in _daily) _goalRow(goals, f)]),
-          _groupTitle(tr('Corps')),
-          ListGroup(children: [
-            for (final f in _body) _goalRow(goals, f),
-            _valueRow(tr('Début du régime'), formatDayFull(goals.startDate.substring(0, 10))),
-          ]),
-        ] else
-          const Skeleton(height: 220),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: AppCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Text(tr('Vous consultez le suivi de {name}. Revenez au vôtre pour modifier vos objectifs.', {'name': viewed.displayName}), style: T.muted),
+                ),
+                AppButton(tr('Revenir à mon suivi'), style: BtnStyle.secondary, onPressed: () => _store.viewProfile(null)),
+              ]),
+            ),
+          ),
+        if (_notice != null) Padding(padding: const EdgeInsets.only(top: 10), child: ErrorBanner(_notice!, ok: true)),
 
-        const SharingSection(),
-        const ApiKeysSection(),
+        // Carte d'identité
+        Padding(padding: const EdgeInsets.only(top: 12), child: Rise(child: _identity(user))),
+        // Bannière mise en avant
+        Padding(padding: const EdgeInsets.only(top: 12), child: Rise(delay: const Duration(milliseconds: 60), child: _banner())),
 
-        SectionTitle(tr('Sécurité')),
-        if (_pwdMsg != null) ErrorBanner(_pwdMsg!, ok: true),
+        SectionTitle(tr('Réglages généraux')),
         ListGroup(children: [
-          ListRow(
-            onTap: _changePassword,
-            child: Row(children: [
-              _tile(const Color(0xFF636366), const Svg('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>', size: 18, color: Colors.white, stroke: 1.8)),
-              const SizedBox(width: 12),
-              Expanded(child: Text(tr('Changer le mot de passe'), style: const TextStyle(fontSize: 17))),
-              const _Chevron(),
-            ]),
+          _row(
+            icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/>',
+            label: tr('Objectifs'),
+            value: goals != null && !_store.isOther ? '${n0(goals.dailyCaloriesMax)} kcal' : null,
+            onTap: _store.isOther ? null : _openGoals,
+          ),
+          _row(
+            icon: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.4c1.6.7 2.6 2.3 3 4.6"/>',
+            label: tr('Partage'),
+            badge: pending,
+            onTap: _openSharing,
+          ),
+          _row(icon: '<path d="M12 3.5 13.9 10l6.6 2-6.6 2L12 20.5 10.1 14l-6.6-2 6.6-2z"/>', label: tr('Accès Claude (MCP)'), onTap: _openClaude),
+          _row(
+            icon: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5Z"/>',
+            label: tr('Langue'),
+            value: language,
+            onTap: _openLanguage,
           ),
         ]),
-        _footnote(tr('Vos autres sessions seront déconnectées.')),
 
-        Padding(
-          padding: const EdgeInsets.only(top: 28),
-          child: ListGroup(children: [
-            ListRow(onTap: _confirmLogout, child: Center(child: Text(tr('Se déconnecter'), style: const TextStyle(fontSize: 17, color: C.bad)))),
-          ]),
-        ),
+        SectionTitle(tr('Compte et sécurité')),
+        ListGroup(children: [
+          _row(icon: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>', label: tr('Changer le mot de passe'), onTap: _openPassword),
+          _row(
+            icon: '<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7M10 12h10M16.5 8.5 20 12l-3.5 3.5"/>',
+            label: tr('Se déconnecter'),
+            color: C.bad,
+            chevron: false,
+            onTap: _confirmLogout,
+          ),
+        ]),
+        _footnote(tr('Vos objectifs et votre langue vous suivent sur le web et sur mobile.')),
       ],
     );
   }
 
-  Widget _identity(UserDto? user) {
-    final parts = (user?.displayName ?? '?').trim().split(RegExp(r'\s+'));
-    final initials = parts.take(2).map((p) => p.characters.firstOrNull?.toUpperCase() ?? '').join();
-    final created = DateTime.tryParse(user?.createdAt ?? '');
-    return AppCard(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: const RadialGradient(center: Alignment.topLeft, radius: 1.6, colors: [Color(0x38BF5AF2), C.surface]),
-        color: C.surface,
-      ),
-      child: Row(children: [
-        Container(
-          width: 68,
-          height: 68,
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF5E5CE6), Color(0xFFBF5AF2)]),
-            boxShadow: [BoxShadow(color: Color(0x598C5AF0), blurRadius: 20, offset: Offset(0, 6))],
-          ),
-          child: Text(initials, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Flexible(child: Text(user?.displayName ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-              const SizedBox(width: 6),
-              Semantics(
-                button: true,
-                label: tr('Modifier le nom'),
-                child: Pressable(
-                  onTap: _editName,
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: C.surface2, shape: BoxShape.circle),
-                    child: const Svg('<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>', size: 15, color: C.accent),
-                  ),
-                ),
+  Widget _identity(UserDto? user) => Semantics(
+        button: true,
+        label: tr('Compte'),
+        child: Pressable(
+          onTap: _openAccount,
+          child: AppCard(
+            child: Row(children: [
+              _Avatar(user: user, size: 56),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(user?.displayName ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+                  Text(user?.email ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: C.text2)),
+                ]),
               ),
+              const _Chevron(),
             ]),
-            Text(user?.email ?? '', style: T.muted, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (created != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(tr('Membre depuis {date}', {'date': dateFormat('MMMM y').format(created.toLocal())}), style: const TextStyle(fontSize: 13, color: C.text3)),
-              ),
-          ]),
+          ),
         ),
-      ]),
+      );
+
+  Widget _banner() => Semantics(
+        button: true,
+        child: Pressable(
+          onTap: _openClaude,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF3A1D8F), Color(0xFF7A2BB8), Color(0xFFC2187A)],
+              ),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('Suivi avec Claude'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr('Collez ou dictez vos repas : Claude remplit vos journées à votre place.'),
+                    style: const TextStyle(fontSize: 13, height: 1.35, color: Color(0xD1FFFFFF)),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              const ExcludeSemantics(child: ActivityRings(data: _bannerRings, size: 84)),
+            ]),
+          ),
+        ),
+      );
+
+  /// Ligne de réglage : icône au trait, libellé, valeur ou pastille, chevron.
+  Widget _row({required String icon, required String label, String? value, int badge = 0, Color? color, bool chevron = true, VoidCallback? onTap}) {
+    return Opacity(
+      opacity: onTap == null ? 0.4 : 1,
+      child: ListRow(
+        onTap: onTap,
+        child: Row(children: [
+          Svg(icon, size: 22, color: color ?? C.text, stroke: 1.7),
+          const SizedBox(width: 12),
+          Expanded(child: Text(label, style: TextStyle(fontSize: 17, color: color ?? C.text))),
+          if (value != null) Text(value, style: const TextStyle(fontSize: 15, color: C.text2)),
+          if (badge > 0)
+            Semantics(
+              label: tr('{n} demande(s) de partage', {'n': badge}),
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 22),
+                height: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: C.bad, borderRadius: BorderRadius.circular(11)),
+                child: Text('$badge', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+              ),
+            ),
+          if (chevron) const _Chevron(),
+        ]),
+      ),
     );
   }
 
-  Widget _languageRow(LanguageOption l) {
+  Widget _languageRow(BuildContext sheet, LanguageOption l) {
     final selected = l.value == I18n.instance.lang;
     final name = tr(l.name);
+    final end = l.value == 'fr' ? const Color(0xFF5E5CE6) : const Color(0xFFBF5AF2);
     return Semantics(
       selected: selected,
       button: true,
       child: ListRow(
-        onTap: () => _chooseLanguage(l.value),
+        onTap: () => Navigator.of(sheet).pop(l.value),
         child: Row(children: [
-          _tile(
-            l.value == 'fr' ? const Color(0xFF0A84FF) : const Color(0xFFFF375F),
-            Text(l.code, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: Colors.white)),
-            end: l.value == 'fr' ? const Color(0xFF5E5CE6) : const Color(0xFFBF5AF2),
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [l.value == 'fr' ? const Color(0xFF0A84FF) : const Color(0xFFFF375F), end]),
+            ),
+            child: Text(l.code, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: Colors.white)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -319,56 +346,47 @@ class _ProfilePageState extends State<ProfilePage> {
               if (name != l.label) Text(name, style: const TextStyle(fontSize: 13, color: C.text2)),
             ]),
           ),
-          AnimatedOpacity(
-            opacity: selected ? 1 : 0,
-            duration: const Duration(milliseconds: 200),
-            child: const Svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', size: 20, color: C.accent, stroke: 2.5),
-          ),
+          if (selected) const Svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', size: 20, color: C.accent, stroke: 2.5),
         ]),
       ),
     );
   }
 
-  Widget _goalRow(Goals g, _GoalField f) => ListRow(
-        onTap: _editGoals,
-        child: Row(children: [
-          if (f.color != null) Swatch(f.color!),
-          Expanded(child: Text(tr(f.label), style: const TextStyle(fontSize: 17))),
-          Text(_show(g, f), style: const TextStyle(fontSize: 17, color: C.text2)),
-          const _Chevron(),
-        ]),
-      );
-
-  Widget _valueRow(String label, String value) => ListRow(
-        onTap: _editGoals,
-        child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 17))),
-          Text(value, style: const TextStyle(fontSize: 17, color: C.text2)),
-          const _Chevron(),
-        ]),
-      );
-
-  Widget _tile(Color color, Widget child, {Color? end}) => Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          color: color,
-          gradient: end == null ? null : LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, end]),
-        ),
-        child: child,
-      );
-
-  Widget _groupTitle(String text, {double top = 22}) => Padding(
-        padding: EdgeInsets.fromLTRB(16, top, 16, 7),
-        child: Text(text.toUpperCase(), style: const TextStyle(fontSize: 13, color: C.text2, letterSpacing: 0.3)),
-      );
-
   Widget _footnote(String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 7, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
         child: Text(text, style: const TextStyle(fontSize: 13, color: C.text2, height: 1.35)),
       );
+}
+
+const _bannerRings = [
+  RingData(key: 'k', label: 'Calories', value: 0.86, goal: 1, color: C.calories, colorEnd: C.caloriesEnd),
+  RingData(key: 'p', label: 'Protéines', value: 0.7, goal: 1, color: C.protein, colorEnd: C.proteinEnd),
+  RingData(key: 'f', label: 'Fibres', value: 0.52, goal: 1, color: C.fiber, colorEnd: C.fiberEnd),
+];
+
+/// Initiales (deux au plus) sur le dégradé violet.
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.user, required this.size});
+
+  final UserDto? user;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = (user?.displayName ?? '?').trim().split(RegExp(r'\s+'));
+    final initials = parts.take(2).map((p) => p.characters.firstOrNull?.toUpperCase() ?? '').join();
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF5E5CE6), Color(0xFFBF5AF2)]),
+        boxShadow: [BoxShadow(color: Color(0x4D8C5AF0), blurRadius: 18, offset: Offset(0, 6))],
+      ),
+      child: Text(initials, style: TextStyle(fontSize: size * 0.39, fontWeight: FontWeight.w700)),
+    );
+  }
 }
 
 class _Chevron extends StatelessWidget {
@@ -478,17 +496,17 @@ class _GoalsSheetState extends State<_GoalsSheet> {
   }
 }
 
-/// Feuille du nom affiché.
-class _NameSheet extends StatefulWidget {
-  const _NameSheet({required this.auth});
+/// Feuille du compte : avatar, ancienneté, nom affiché modifiable, email.
+class _AccountSheet extends StatefulWidget {
+  const _AccountSheet({required this.auth});
 
   final AuthService auth;
 
   @override
-  State<_NameSheet> createState() => _NameSheetState();
+  State<_AccountSheet> createState() => _AccountSheetState();
 }
 
-class _NameSheetState extends State<_NameSheet> {
+class _AccountSheetState extends State<_AccountSheet> {
   late final _name = TextEditingController(text: widget.auth.user?.displayName ?? '');
   bool _busy = false;
   String? _error;
@@ -518,7 +536,16 @@ class _NameSheetState extends State<_NameSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final user = widget.auth.user;
+    final created = DateTime.tryParse(user?.createdAt ?? '');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Center(child: _Avatar(user: user, size: 84)),
+      if (created != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(tr('Membre depuis {date}', {'date': dateFormat('MMMM y').format(created.toLocal())}), textAlign: TextAlign.center, style: T.small),
+        ),
+      const SizedBox(height: 18),
       if (_error != null) ErrorBanner(_error!),
       Field(
         label: tr('Prénom'),
@@ -527,6 +554,16 @@ class _NameSheetState extends State<_NameSheet> {
         textInputAction: TextInputAction.done,
         onChanged: (_) => setState(() {}),
         onSubmitted: (_) => _save(),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+        child: Text(tr('Email').toUpperCase(), style: const TextStyle(fontSize: 13, color: C.text2, letterSpacing: 0.3)),
+      ),
+      Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(12)),
+        child: Text(user?.email ?? '', style: const TextStyle(fontSize: 17, color: C.text2)),
       ),
       AppButton(tr('Enregistrer'), loading: _busy, onPressed: _busy || _name.text.trim().isEmpty ? null : _save),
     ]);

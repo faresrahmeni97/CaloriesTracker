@@ -20,7 +20,10 @@ const _permissions = [
 /// Partage du suivi entre comptes : on demande l'accès au suivi d'un autre par son email,
 /// l'autre accepte en choisissant le niveau (consultation seule, ou consultation et saisie).
 class SharingSection extends StatefulWidget {
-  const SharingSection({super.key});
+  const SharingSection({super.key, this.showTitle = true});
+
+  /// false dans une feuille qui porte déjà le titre.
+  final bool showTitle;
 
   @override
   State<SharingSection> createState() => _SharingSectionState();
@@ -148,7 +151,7 @@ class _SharingSectionState extends State<SharingSection> {
         ]);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionTitle(tr('Partage')),
+      if (widget.showTitle) SectionTitle(tr('Partage')),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(

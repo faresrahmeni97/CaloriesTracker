@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 import { TrackingApi } from '../../core/api/tracking-api';
@@ -24,7 +24,9 @@ const date = (iso: string) => fmt(DATE).format(new Date(iso));
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, TPipe],
   template: `
-    <h2 class="section-title">{{ 'Accès Claude (MCP)' | t }}</h2>
+    @if (showTitle()) {
+      <h2 class="section-title">{{ 'Accès Claude (MCP)' | t }}</h2>
+    }
     <section class="card">
       <p class="muted intro">
         {{ "Une clé permet à Claude de lire et d'enregistrer vos journées, vos pesées et vos objectifs à votre place, depuis un client MCP. Elle donne accès à tout votre compte : ne la partagez pas." | t }}
@@ -182,6 +184,8 @@ const date = (iso: string) => fmt(DATE).format(new Date(iso));
   `,
 })
 export class ApiKeysSection {
+  /** false dans une feuille qui porte déjà le titre. */
+  readonly showTitle = input(true);
   private readonly api = inject(TrackingApi);
 
   protected readonly mcpUrl = `${environment.apiUrl.replace(/\/+$/, '')}/mcp`;

@@ -1,12 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Goals } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { LANGUAGES, Lang, TPipe, lang, tr } from '../../core/i18n/i18n';
 import { TrackingStore } from '../../core/tracking-store';
-import { fmt, formatDayFull, n0, n1 } from '../../core/util/dates';
+import { fmt, n0 } from '../../core/util/dates';
 import { ViewContext } from '../../core/view-context';
+import { ActivityRings, Ring } from '../../shared/activity-rings';
 import { Sheet } from '../../shared/sheet';
 import { describeError } from '../auth/auth-page';
 import { GoalsDraft, draftFrom, toUpsert } from '../onboarding/goals-draft';
@@ -19,7 +19,6 @@ interface GoalField {
   unit: string;
   color?: string;
   step?: string;
-  decimals?: number;
 }
 
 /** Objectifs du jour (les anneaux et les barres du Résumé). */
@@ -35,384 +34,421 @@ const DAILY: GoalField[] = [
 
 /** Corps et repères de la courbe de poids. */
 const BODY: GoalField[] = [
-  { key: 'initialWeightKg', label: 'Poids de départ', unit: 'kg', step: '0.1', decimals: 1 },
-  { key: 'targetWeightKg', label: 'Poids visé', unit: 'kg', step: '0.1', decimals: 1 },
+  { key: 'initialWeightKg', label: 'Poids de départ', unit: 'kg', step: '0.1' },
+  { key: 'targetWeightKg', label: 'Poids visé', unit: 'kg', step: '0.1' },
   { key: 'heightCm', label: 'Taille', unit: 'cm' },
   { key: 'maintenanceCalories', label: 'Dépense hors sport', unit: 'kcal' },
 ];
 
-type SectionId = 'account' | 'goals' | 'sharing' | 'claude' | 'security';
-
-const SECTIONS: { id: SectionId; label: string }[] = [
-  { id: 'account', label: 'Compte' },
-  { id: 'goals', label: 'Objectifs' },
-  { id: 'sharing', label: 'Partage' },
-  { id: 'claude', label: 'Claude' },
-  { id: 'security', label: 'Sécurité' },
+const BANNER_RINGS: Ring[] = [
+  { key: 'k', label: 'Calories', value: 0.86, goal: 1, color: '#fa114f', colorEnd: '#ff4f7e' },
+  { key: 'p', label: 'Protéines', value: 0.7, goal: 1, color: '#5fb000', colorEnd: '#a6ff00' },
+  { key: 'f', label: 'Fibres', value: 0.52, goal: 1, color: '#0a9fd0', colorEnd: '#3fd0ff' },
 ];
 
+type SheetId = 'account' | 'goals' | 'sharing' | 'claude' | 'language' | 'password' | 'logout';
+
 /**
- * Profil façon Réglages iOS : carte d'identité, préférences (langue), objectifs en lecture
- * avec édition dans une feuille, partage, accès Claude, sécurité repliée et déconnexion.
+ * Profil façon écran de réglages : carte d'identité, bannière Claude, puis des listes de lignes
+ * (icône, libellé, valeur, chevron) qui ouvrent chacune une feuille.
  */
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, ApiKeysSection, SharingSection, Sheet, TPipe],
+  imports: [FormsModule, ApiKeysSection, SharingSection, Sheet, ActivityRings, TPipe],
   template: `
     <main class="page">
       <h1 class="large-title">{{ 'Profil' | t }}</h1>
 
-      <nav class="jump" [attr.aria-label]="'Sections du profil' | t">
-        @for (s of sections; track s.id) {
-          <button type="button" class="jump-chip" (click)="scrollTo(s.id)">{{ s.label | t }}</button>
-        }
-      </nav>
-
-      <!-- Carte d'identité -->
-      <section id="account" class="card me rise">
-        <div class="avatar" aria-hidden="true">{{ initials() }}</div>
-        <div class="who">
-          @if (editingName()) {
-            <form class="name-form" (ngSubmit)="saveName()">
-              <input
-                class="input"
-                name="displayName"
-                [(ngModel)]="nameDraft"
-                maxlength="100"
-                required
-                autocomplete="given-name"
-                [attr.aria-label]="'Prénom' | t"
-              />
-              <div class="name-actions">
-                <button type="button" class="btn ghost" (click)="editingName.set(false)">{{ 'Annuler' | t }}</button>
-                <button type="submit" class="btn ghost strong" [disabled]="!nameDraft.trim() || savingName()">{{ 'OK' | t }}</button>
-              </div>
-            </form>
-          } @else {
-            <div class="name-row">
-              <span class="name">{{ auth.user()?.displayName }}</span>
-              <button type="button" class="edit" (click)="startEditName()" [attr.aria-label]="'Modifier le nom' | t">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>
-              </button>
-            </div>
-          }
-          <div class="muted email">{{ auth.user()?.email }}</div>
-          @if (memberSince(); as since) {
-            <div class="since">{{ 'Membre depuis {date}' | t: { date: since } }}</div>
-          }
-        </div>
-      </section>
-      @if (nameError()) {
-        <div class="error-banner gap" role="alert">{{ nameError() }}</div>
-      }
-
-      <!-- Préférences -->
-      <h2 class="group-title">{{ 'Langue' | t }}</h2>
-      <div class="list" role="radiogroup" [attr.aria-label]="'Langue de l’application' | t">
-        @for (l of languages; track l.value) {
-          <button
-            type="button"
-            class="list-row lang"
-            role="radio"
-            [attr.aria-checked]="l.value === lang()"
-            [disabled]="savingLang()"
-            (click)="chooseLanguage(l.value)"
-          >
-            <span class="code" [class]="'code ' + l.value" aria-hidden="true">{{ l.code }}</span>
-            <span class="grow">
-              {{ l.label }}
-              @if ((l.name | t) !== l.label) {
-                <small class="muted">{{ l.name | t }}</small>
-              }
-            </span>
-            @if (l.value === lang()) {
-              <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-            }
-          </button>
-        }
-      </div>
-      <p class="footnote">{{ 'La langue est enregistrée sur votre compte : elle vous suit sur le web et sur mobile.' | t }}</p>
-
-      <!-- Objectifs -->
-      <h2 id="goals" class="section-title">
-        {{ 'Objectifs' | t }}
-        @if (!view.isOther() && store.goals()) {
-          <button type="button" class="btn ghost" (click)="openGoals()">{{ 'Modifier' | t }}</button>
-        }
-      </h2>
-      @if (goalsMsg() && !editingGoals()) {
-        <div class="ok-banner" role="status">{{ goalsMsg() }}</div>
-      }
       @if (view.viewed(); as v) {
-        <section class="card">
-          <p class="muted note">{{ 'Vous consultez le suivi de {name}. Revenez au vôtre pour modifier vos objectifs.' | t: { name: v.displayName } }}</p>
+        <section class="card viewing">
+          <p class="muted">{{ 'Vous consultez le suivi de {name}. Revenez au vôtre pour modifier vos objectifs.' | t: { name: v.displayName } }}</p>
           <button type="button" class="btn secondary" (click)="store.viewProfile(null)">{{ 'Revenir à mon suivi' | t }}</button>
         </section>
-      } @else if (store.goals(); as g) {
-        <h3 class="group-title">{{ 'Chaque jour' | t }}</h3>
-        <div class="list">
-          @for (f of daily; track f.key) {
-            <button type="button" class="list-row goal" (click)="openGoals()">
-              <i class="swatch" [style.background]="f.color"></i>
-              <span class="grow">{{ f.label | t }}</span>
-              <span class="value">{{ show(g, f) }}</span>
-              <span class="chev" aria-hidden="true">›</span>
-            </button>
-          }
-        </div>
-        <h3 class="group-title">{{ 'Corps' | t }}</h3>
-        <div class="list">
-          @for (f of body; track f.key) {
-            <button type="button" class="list-row goal" (click)="openGoals()">
-              <span class="grow">{{ f.label | t }}</span>
-              <span class="value">{{ show(g, f) }}</span>
-              <span class="chev" aria-hidden="true">›</span>
-            </button>
-          }
-          <button type="button" class="list-row goal" (click)="openGoals()">
-            <span class="grow">{{ 'Début du régime' | t }}</span>
-            <span class="value">{{ startDate(g) }}</span>
-            <span class="chev" aria-hidden="true">›</span>
-          </button>
-        </div>
-      } @else {
-        <section class="card skeleton"></section>
       }
 
-      <div id="sharing"><app-sharing-section /></div>
+      @if (notice()) {
+        <div class="ok-banner" role="status">{{ notice() }}</div>
+      }
 
-      <div id="claude"><app-api-keys-section /></div>
+      <!-- Carte d'identité -->
+      <button type="button" class="card me pressable rise" (click)="open('account')" [attr.aria-label]="'Compte' | t">
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="who">
+          <span class="name">{{ auth.user()?.displayName }}</span>
+          <span class="email">{{ auth.user()?.email }}</span>
+        </span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
 
-      <!-- Sécurité -->
-      <h2 id="security" class="section-title">{{ 'Sécurité' | t }}</h2>
+      <!-- Bannière mise en avant -->
+      <button type="button" class="banner pressable rise" style="animation-delay: 60ms" (click)="open('claude')">
+        <span class="banner-text">
+          <span class="banner-title">{{ 'Suivi avec Claude' | t }}</span>
+          <span class="banner-sub">{{ 'Collez ou dictez vos repas : Claude remplit vos journées à votre place.' | t }}</span>
+        </span>
+        <app-activity-rings class="banner-rings" [data]="bannerRings" [size]="84" aria-hidden="true" />
+      </button>
+
+      <h2 class="group-title">{{ 'Réglages généraux' | t }}</h2>
       <div class="list">
-        <button type="button" class="list-row" [attr.aria-expanded]="pwdOpen()" (click)="togglePassword()">
-          <span class="icon-tile" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
-          </span>
-          <span class="grow">{{ 'Changer le mot de passe' | t }}</span>
-          <span class="chev" [class.open]="pwdOpen()" aria-hidden="true">›</span>
+        <button type="button" class="list-row" [disabled]="view.isOther()" (click)="open('goals')">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="0.8" /></svg>
+          <span class="grow">{{ 'Objectifs' | t }}</span>
+          <span class="value">{{ goalsValue() }}</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="list-row" (click)="open('sharing')">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5" /><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.4c1.6.7 2.6 2.3 3 4.6" />
+          </svg>
+          <span class="grow">{{ 'Partage' | t }}</span>
+          @if (store.pendingShareRequests() > 0) {
+            <span class="count" [attr.aria-label]="'{n} demande(s) de partage' | t: { n: store.pendingShareRequests() }">{{ store.pendingShareRequests() }}</span>
+          }
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="list-row" (click)="open('claude')">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.9 10l6.6 2-6.6 2L12 20.5 10.1 14l-6.6-2 6.6-2z" /></svg>
+          <span class="grow">{{ 'Accès Claude (MCP)' | t }}</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="list-row" (click)="open('language')">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5Z" />
+          </svg>
+          <span class="grow">{{ 'Langue' | t }}</span>
+          <span class="value">{{ currentLanguage() }}</span>
+          <span class="chev" aria-hidden="true">›</span>
         </button>
       </div>
-      @if (pwdMsg() && !pwdOpen()) {
-        <div class="ok-banner gap" role="status">{{ pwdMsg() }}</div>
-      }
-      @if (pwdOpen()) {
-        <form class="card pwd" animate.enter="unfold" (ngSubmit)="changePassword()" #pf="ngForm">
-          @if (pwdMsg()) {
-            <div [class]="pwdOk() ? 'ok-banner' : 'error-banner'" role="status">{{ pwdMsg() }}</div>
-          }
-          <label class="field">
-            <span>{{ 'Mot de passe actuel' | t }}</span>
-            <input class="input" [type]="showPwd() ? 'text' : 'password'" name="cur" [(ngModel)]="currentPwd" required autocomplete="current-password" />
-          </label>
-          <label class="field">
-            <span>{{ 'Nouveau mot de passe' | t }}</span>
-            <input class="input" [type]="showPwd() ? 'text' : 'password'" name="new" [(ngModel)]="newPwd" required minlength="8" autocomplete="new-password" />
-            <small class="hint">{{ '8 caractères minimum, avec au moins une lettre et un chiffre.' | t }}</small>
-          </label>
-          <label class="toggle-row">
-            <input type="checkbox" [checked]="showPwd()" (change)="showPwd.set(!showPwd())" />
-            <span>{{ 'Afficher les mots de passe' | t }}</span>
-          </label>
-          <button class="btn" type="submit" [disabled]="pf.invalid || savingPwd()">{{ 'Changer le mot de passe' | t }}</button>
-          <p class="muted small">{{ 'Vos autres sessions seront déconnectées.' | t }}</p>
-        </form>
-      }
 
-      <div class="list logout">
-        @if (confirmLogout()) {
-          <div class="list-row confirm">
-            <span class="grow">{{ 'Se déconnecter de cet appareil ?' | t }}</span>
-            <button type="button" class="btn ghost" (click)="confirmLogout.set(false)">{{ 'Annuler' | t }}</button>
-            <button type="button" class="btn ghost danger-text" (click)="logout()">{{ 'Se déconnecter' | t }}</button>
-          </div>
-        } @else {
-          <button type="button" class="list-row" (click)="confirmLogout.set(true)"><span class="danger">{{ 'Se déconnecter' | t }}</span></button>
-        }
+      <h2 class="group-title">{{ 'Compte et sécurité' | t }}</h2>
+      <div class="list">
+        <button type="button" class="list-row" (click)="open('password')">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
+          <span class="grow">{{ 'Changer le mot de passe' | t }}</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="list-row" (click)="open('logout')">
+          <svg class="ic bad" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7M10 12h10M16.5 8.5 20 12l-3.5 3.5" /></svg>
+          <span class="grow danger">{{ 'Se déconnecter' | t }}</span>
+        </button>
       </div>
+      <p class="footnote">{{ 'Vos objectifs et votre langue vous suivent sur le web et sur mobile.' | t }}</p>
     </main>
 
-    @if (editingGoals() && draft(); as d) {
-      <app-sheet [title]="'Objectifs' | t" (closed)="editingGoals.set(false)">
-        <button sheet-action type="button" class="btn ghost strong" [disabled]="savingGoals()" (click)="saveGoals(d)">{{ 'OK' | t }}</button>
-        <form (ngSubmit)="saveGoals(d)">
-          @if (goalsError()) {
-            <div class="error-banner" role="alert">{{ goalsError() }}</div>
-          }
-          <h3 class="group-title first">{{ 'Chaque jour' | t }}</h3>
-          <div class="grid-2">
-            @for (f of daily; track f.key) {
-              <label class="field">
-                <span><i class="swatch" [style.background]="f.color"></i>{{ f.label | t }}</span>
-                <div class="input-suffix">
-                  <input class="input" type="number" [attr.step]="f.step ?? '1'" [name]="f.key" [(ngModel)]="d[f.key]" placeholder="—" />
-                  <em>{{ f.unit | t }}</em>
-                </div>
-              </label>
+    @switch (sheet()) {
+      @case ('account') {
+        <app-sheet [title]="'Compte' | t" (closed)="close()">
+          <button sheet-action type="button" class="btn ghost strong" [disabled]="!nameDraft.trim() || busy()" (click)="saveName()">{{ 'OK' | t }}</button>
+          <div class="account-head">
+            <span class="avatar big" aria-hidden="true">{{ initials() }}</span>
+            @if (memberSince(); as since) {
+              <span class="muted small">{{ 'Membre depuis {date}' | t: { date: since } }}</span>
             }
           </div>
-          <h3 class="group-title">{{ 'Corps' | t }}</h3>
-          <div class="grid-2">
-            @for (f of body; track f.key) {
-              <label class="field">
-                <span>{{ f.label | t }}</span>
-                <div class="input-suffix">
-                  <input class="input" type="number" [attr.step]="f.step ?? '1'" [name]="f.key" [(ngModel)]="d[f.key]" placeholder="—" />
-                  <em>{{ f.unit | t }}</em>
-                </div>
-              </label>
+          @if (error()) {
+            <div class="error-banner" role="alert">{{ error() }}</div>
+          }
+          <form (ngSubmit)="saveName()">
+            <label class="field">
+              <span>{{ 'Prénom' | t }}</span>
+              <input class="input" name="displayName" [(ngModel)]="nameDraft" maxlength="100" required autocomplete="given-name" />
+            </label>
+            <label class="field">
+              <span>{{ 'Email' | t }}</span>
+              <input class="input" name="email" [value]="auth.user()?.email ?? ''" readonly />
+            </label>
+            <button class="btn" type="submit" [disabled]="!nameDraft.trim() || busy()">{{ (busy() ? 'Enregistrement…' : 'Enregistrer') | t }}</button>
+          </form>
+        </app-sheet>
+      }
+      @case ('goals') {
+        @if (draft(); as d) {
+          <app-sheet [title]="'Objectifs' | t" (closed)="close()">
+            <button sheet-action type="button" class="btn ghost strong" [disabled]="busy()" (click)="saveGoals(d)">{{ 'OK' | t }}</button>
+            <form (ngSubmit)="saveGoals(d)">
+              @if (error()) {
+                <div class="error-banner" role="alert">{{ error() }}</div>
+              }
+              <h3 class="group-title first">{{ 'Chaque jour' | t }}</h3>
+              <div class="grid-2">
+                @for (f of daily; track f.key) {
+                  <label class="field">
+                    <span><i class="swatch" [style.background]="f.color"></i>{{ f.label | t }}</span>
+                    <div class="input-suffix">
+                      <input class="input" type="number" [attr.step]="f.step ?? '1'" [name]="f.key" [(ngModel)]="d[f.key]" placeholder="—" />
+                      <em>{{ f.unit | t }}</em>
+                    </div>
+                  </label>
+                }
+              </div>
+              <h3 class="group-title">{{ 'Corps' | t }}</h3>
+              <div class="grid-2">
+                @for (f of body; track f.key) {
+                  <label class="field">
+                    <span>{{ f.label | t }}</span>
+                    <div class="input-suffix">
+                      <input class="input" type="number" [attr.step]="f.step ?? '1'" [name]="f.key" [(ngModel)]="d[f.key]" placeholder="—" />
+                      <em>{{ f.unit | t }}</em>
+                    </div>
+                  </label>
+                }
+                <label class="field">
+                  <span>{{ 'Début du régime' | t }}</span>
+                  <input class="input" type="date" name="startDate" [(ngModel)]="d.startDate" />
+                </label>
+              </div>
+              <p class="muted small">{{ 'La dépense hors sport sert à estimer votre déficit.' | t }}</p>
+              <button class="btn" type="submit" [disabled]="busy()">{{ (busy() ? 'Enregistrement…' : 'Enregistrer les objectifs') | t }}</button>
+            </form>
+          </app-sheet>
+        }
+      }
+      @case ('sharing') {
+        <app-sheet [title]="'Partage' | t" [cancelLabel]="'Fermer' | t" (closed)="close()">
+          <app-sharing-section [showTitle]="false" />
+        </app-sheet>
+      }
+      @case ('claude') {
+        <app-sheet [title]="'Accès Claude (MCP)' | t" [cancelLabel]="'Fermer' | t" (closed)="close()">
+          <app-api-keys-section [showTitle]="false" />
+        </app-sheet>
+      }
+      @case ('language') {
+        <app-sheet [title]="'Langue' | t" [cancelLabel]="'Fermer' | t" (closed)="close()">
+          <div class="list" role="radiogroup" [attr.aria-label]="'Langue de l’application' | t">
+            @for (l of languages; track l.value) {
+              <button type="button" class="list-row" role="radio" [attr.aria-checked]="l.value === lang()" (click)="chooseLanguage(l.value)">
+                <span [class]="'code ' + l.value" aria-hidden="true">{{ l.code }}</span>
+                <span class="grow">
+                  {{ l.label }}
+                  @if ((l.name | t) !== l.label) {
+                    <small class="muted sub">{{ l.name | t }}</small>
+                  }
+                </span>
+                @if (l.value === lang()) {
+                  <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                }
+              </button>
+            }
+          </div>
+          <p class="footnote">{{ 'La langue est enregistrée sur votre compte : elle vous suit sur le web et sur mobile.' | t }}</p>
+        </app-sheet>
+      }
+      @case ('password') {
+        <app-sheet [title]="'Changer le mot de passe' | t" (closed)="close()">
+          <form (ngSubmit)="changePassword()" #pf="ngForm">
+            @if (error()) {
+              <div class="error-banner" role="alert">{{ error() }}</div>
             }
             <label class="field">
-              <span>{{ 'Début du régime' | t }}</span>
-              <input class="input" type="date" name="startDate" [(ngModel)]="d.startDate" />
+              <span>{{ 'Mot de passe actuel' | t }}</span>
+              <input class="input" [type]="showPwd() ? 'text' : 'password'" name="cur" [(ngModel)]="currentPwd" required autocomplete="current-password" />
             </label>
-          </div>
-          <p class="muted small">{{ 'La dépense hors sport sert à estimer votre déficit.' | t }}</p>
-          <button class="btn" type="submit" [disabled]="savingGoals()">{{ (savingGoals() ? 'Enregistrement…' : 'Enregistrer les objectifs') | t }}</button>
-        </form>
-      </app-sheet>
+            <label class="field">
+              <span>{{ 'Nouveau mot de passe' | t }}</span>
+              <input class="input" [type]="showPwd() ? 'text' : 'password'" name="new" [(ngModel)]="newPwd" required minlength="8" autocomplete="new-password" />
+              <small class="hint">{{ '8 caractères minimum, avec au moins une lettre et un chiffre.' | t }}</small>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" [checked]="showPwd()" (change)="showPwd.set(!showPwd())" />
+              <span>{{ 'Afficher les mots de passe' | t }}</span>
+            </label>
+            <button class="btn" type="submit" [disabled]="pf.invalid || busy()">{{ 'Changer le mot de passe' | t }}</button>
+            <p class="muted small">{{ 'Vos autres sessions seront déconnectées.' | t }}</p>
+          </form>
+        </app-sheet>
+      }
+      @case ('logout') {
+        <app-sheet [title]="'Se déconnecter' | t" (closed)="close()">
+          <p class="muted center">{{ 'Se déconnecter de cet appareil ?' | t }}</p>
+          <button type="button" class="btn logout-btn" (click)="logout()">{{ 'Se déconnecter' | t }}</button>
+        </app-sheet>
+      }
     }
   `,
   styles: `
-    .jump {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      margin: 6px -16px 4px;
-      padding: 4px 16px;
+    .viewing {
+      margin: 8px 0 4px;
     }
-    .jump::-webkit-scrollbar {
-      display: none;
+    .viewing p {
+      margin: 0 0 14px;
+      font-size: 15px;
     }
-    .jump-chip {
+    .ok-banner {
+      background: rgba(48, 209, 88, 0.15);
+      color: #7ee2a0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      margin: 10px 0 0;
+    }
+    button.card {
       appearance: none;
-      flex: none;
       border: 0;
-      border-radius: 999px;
-      padding: 7px 14px;
-      background: var(--surface);
-      color: var(--text);
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition:
-        background 0.2s,
-        transform 0.25s var(--spring);
-    }
-    .jump-chip:active {
-      transform: scale(0.95);
-      background: var(--surface-2);
+      width: 100%;
+      text-align: left;
+      color: inherit;
     }
     .me {
       display: flex;
       align-items: center;
-      gap: 16px;
-      margin-top: 10px;
-      scroll-margin-top: 24px;
-      background:
-        radial-gradient(circle at 0% 0%, rgba(191, 90, 242, 0.22), transparent 55%),
-        radial-gradient(circle at 100% 100%, rgba(94, 92, 230, 0.18), transparent 60%),
-        var(--surface);
+      gap: 14px;
+      margin-top: 12px;
     }
     .avatar {
       flex: none;
-      width: 68px;
-      height: 68px;
+      width: 56px;
+      height: 56px;
       border-radius: 50%;
       display: grid;
       place-items: center;
-      font-size: 26px;
+      font-size: 22px;
       font-weight: 700;
-      letter-spacing: 0.5px;
       background: linear-gradient(135deg, #5e5ce6, #bf5af2);
-      box-shadow: 0 6px 20px rgba(140, 90, 240, 0.35);
+      box-shadow: 0 6px 18px rgba(140, 90, 240, 0.3);
+    }
+    .avatar.big {
+      width: 84px;
+      height: 84px;
+      font-size: 32px;
     }
     .who {
       flex: 1;
       min-width: 0;
-    }
-    .name-row {
       display: flex;
-      align-items: center;
-      gap: 6px;
+      flex-direction: column;
     }
     .name {
-      font-size: 22px;
-      font-weight: 700;
+      font-size: 19px;
+      font-weight: 600;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .edit {
-      appearance: none;
-      border: 0;
-      background: var(--surface-2);
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      flex: none;
-    }
-    .edit svg {
-      width: 15px;
-      height: 15px;
-      fill: none;
-      stroke: var(--accent);
-      stroke-width: 2;
-      stroke-linejoin: round;
-    }
     .email {
-      font-size: 15px;
+      font-size: 14px;
+      color: var(--text-2);
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .since {
-      font-size: 13px;
-      color: var(--text-3);
-      margin-top: 4px;
-    }
-    .name-form .input {
-      padding: 9px 12px;
-    }
-    .name-actions {
+    .banner {
+      appearance: none;
+      border: 0;
+      width: 100%;
+      margin-top: 12px;
       display: flex;
-      justify-content: flex-end;
+      align-items: center;
       gap: 12px;
+      text-align: left;
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 16px 14px 16px 18px;
+      overflow: hidden;
+      position: relative;
+      background:
+        radial-gradient(circle at 92% 50%, rgba(255, 255, 255, 0.16), transparent 45%),
+        linear-gradient(120deg, #3a1d8f 0%, #7a2bb8 55%, #c2187a 100%);
     }
-    .strong {
-      font-weight: 600;
+    .banner-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .banner-title {
+      font-family: var(--font-rounded);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+    .banner-sub {
+      font-size: 13px;
+      line-height: 1.35;
+      color: rgba(255, 255, 255, 0.82);
+    }
+    .banner-rings {
+      flex: none;
+      margin: -6px -4px -6px 0;
+      filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
     }
     .group-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 26px 4px 10px;
+    }
+    h3.group-title {
       font-size: 13px;
       font-weight: 400;
       text-transform: uppercase;
       letter-spacing: 0.3px;
       color: var(--text-2);
-      margin: 22px 16px 7px;
+      margin: 22px 4px 8px;
     }
-    .group-title.first {
+    h3.group-title.first {
       margin-top: 4px;
     }
-    .footnote {
-      font-size: 13px;
-      color: var(--text-2);
-      margin: 7px 16px 0;
+    .list-row:disabled {
+      opacity: 0.4;
+      cursor: default;
     }
-    .section-title {
-      scroll-margin-top: 24px;
+    .ic {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: var(--text);
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
-    #sharing,
-    #claude {
-      scroll-margin-top: 24px;
+    .ic.bad {
+      stroke: var(--bad);
     }
     .grow {
       flex: 1;
       min-width: 0;
+    }
+    .value {
+      color: var(--text-2);
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+    .count {
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 11px;
+      background: var(--bad);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+    .chev {
+      color: var(--text-3);
+      font-size: 22px;
+      line-height: 1;
+    }
+    .danger {
+      color: var(--bad);
+    }
+    .footnote {
+      font-size: 13px;
+      color: var(--text-2);
+      margin: 10px 16px 0;
+    }
+    .account-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0 18px;
     }
     .code {
       flex: none;
@@ -432,7 +468,7 @@ const SECTIONS: { id: SectionId; label: string }[] = [
     .code.en {
       background: linear-gradient(135deg, #ff375f, #bf5af2);
     }
-    .lang small {
+    .sub {
       display: block;
       font-size: 13px;
     }
@@ -445,36 +481,8 @@ const SECTIONS: { id: SectionId; label: string }[] = [
       stroke-linecap: round;
       stroke-linejoin: round;
     }
-    .goal .value {
-      color: var(--text-2);
-      font-variant-numeric: tabular-nums;
-    }
-    .chev {
-      color: var(--text-3);
-      font-size: 20px;
-      transition: transform 0.3s var(--spring);
-    }
-    .chev.open {
-      transform: rotate(90deg);
-    }
-    .icon-tile {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      display: grid;
-      place-items: center;
-      background: #636366;
-      flex: none;
-    }
-    .icon-tile svg {
-      width: 18px;
-      height: 18px;
-      fill: none;
-      stroke: #fff;
-      stroke-width: 1.8;
-    }
-    .pwd {
-      margin-top: 10px;
+    .strong {
+      font-weight: 600;
     }
     .hint {
       display: block;
@@ -500,53 +508,15 @@ const SECTIONS: { id: SectionId; label: string }[] = [
       font-size: 13px;
       margin: 10px 4px 0;
     }
-    .note {
-      margin: 0 0 14px;
-      font-size: 15px;
-    }
-    .gap {
-      margin-top: 10px;
-    }
-    .logout {
-      margin-top: 32px;
-    }
-    .confirm {
-      cursor: default;
-      flex-wrap: wrap;
-    }
-    .danger {
-      color: var(--bad);
-      width: 100%;
+    .center {
       text-align: center;
+      margin: 4px 0 18px;
     }
-    .danger-text {
-      color: var(--bad);
+    .input[readonly] {
+      color: var(--text-2);
     }
-    .ok-banner {
-      background: rgba(48, 209, 88, 0.15);
-      color: #7ee2a0;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 15px;
-      margin-bottom: 14px;
-    }
-    .skeleton {
-      height: 200px;
-      animation: pulse 1.2s ease-in-out infinite alternate;
-    }
-    @keyframes pulse {
-      to {
-        opacity: 0.5;
-      }
-    }
-    .unfold {
-      animation: unfold 0.4s var(--spring) both;
-    }
-    @keyframes unfold {
-      from {
-        opacity: 0;
-        transform: translateY(-8px);
-      }
+    .logout-btn {
+      background: var(--bad);
     }
   `,
 })
@@ -557,149 +527,110 @@ export class Profile {
 
   protected readonly daily = DAILY;
   protected readonly body = BODY;
-  protected readonly sections = SECTIONS;
   protected readonly languages = LANGUAGES;
+  protected readonly bannerRings = BANNER_RINGS;
   protected readonly lang = lang;
 
+  protected readonly sheet = signal<SheetId | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(null);
   protected readonly draft = signal<GoalsDraft | null>(null);
-  protected readonly editingGoals = signal(false);
-  protected readonly savingGoals = signal(false);
-  protected readonly goalsMsg = signal<string | null>(null);
-  protected readonly goalsError = signal<string | null>(null);
-
-  protected readonly editingName = signal(false);
-  protected readonly savingName = signal(false);
-  protected readonly nameError = signal<string | null>(null);
-  protected nameDraft = '';
-
-  protected readonly savingLang = signal(false);
-
-  protected readonly pwdOpen = signal(false);
   protected readonly showPwd = signal(false);
-  protected readonly savingPwd = signal(false);
-  protected readonly pwdMsg = signal<string | null>(null);
-  protected readonly pwdOk = signal(false);
+
+  protected nameDraft = '';
   protected currentPwd = '';
   protected newPwd = '';
 
-  protected readonly confirmLogout = signal(false);
-
   /** Deux initiales au plus : « Marie Curie » → « MC ». */
-  protected readonly initials = computed(() => {
-    const parts = (this.auth.user()?.displayName ?? '?').trim().split(/\s+/);
-    return parts
+  protected readonly initials = computed(() =>
+    (this.auth.user()?.displayName ?? '?')
+      .trim()
+      .split(/\s+/)
       .slice(0, 2)
       .map(p => p.charAt(0).toUpperCase())
-      .join('');
-  });
+      .join(''),
+  );
   protected readonly memberSince = computed(() => {
     const created = this.auth.user()?.createdAt;
     return created ? fmt({ month: 'long', year: 'numeric' }).format(new Date(created)) : null;
   });
+  protected readonly currentLanguage = computed(() => LANGUAGES.find(l => l.value === lang())?.label ?? '');
+  /** Aperçu dans la ligne : le plafond de calories, l'objectif qu'on regarde le plus. */
+  protected readonly goalsValue = computed(() => {
+    const g = this.store.goals();
+    return g && !this.view.isOther() ? `${n0(g.dailyCaloriesMax)} kcal` : '';
+  });
 
   constructor() {
     this.store.loadGoals(true);
-    // Brouillon = ses propres objectifs ; aucun pendant la consultation d'un autre suivi.
+    // Consultation d'un autre suivi : la feuille des objectifs n'a plus lieu d'être.
     effect(() => {
-      const g = this.store.goals();
-      if (this.view.isOther() || !g) this.editingGoals.set(false);
+      if (this.view.isOther() && this.sheet() === 'goals') this.sheet.set(null);
     });
   }
 
-  protected show(g: Goals, f: GoalField): string {
-    const v = g[f.key as keyof Goals] as number | null;
-    if (v == null) return '—';
-    return `${f.decimals ? n1(v) : n0(v)} ${tr(f.unit)}`;
+  protected open(id: SheetId): void {
+    this.error.set(null);
+    this.notice.set(null);
+    this.busy.set(false);
+    if (id === 'account') this.nameDraft = this.auth.user()?.displayName ?? '';
+    if (id === 'goals') {
+      if (this.view.isOther()) return;
+      this.draft.set(draftFrom(this.store.goals()));
+    }
+    if (id === 'password') {
+      this.currentPwd = '';
+      this.newPwd = '';
+      this.showPwd.set(false);
+    }
+    this.sheet.set(id);
   }
 
-  protected startDate = (g: Goals) => formatDayFull(g.startDate);
-
-  protected scrollTo(id: SectionId): void {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  protected close(): void {
+    this.sheet.set(null);
   }
 
-  protected startEditName(): void {
-    this.nameDraft = this.auth.user()?.displayName ?? '';
-    this.nameError.set(null);
-    this.editingName.set(true);
+  /** Fin d'une action réussie : la feuille se ferme, un message confirme. */
+  private done(message?: string): void {
+    this.busy.set(false);
+    this.sheet.set(null);
+    if (message) this.notice.set(message);
+  }
+
+  private fail(err: HttpErrorResponse): void {
+    this.busy.set(false);
+    this.error.set(describeError(err));
   }
 
   protected saveName(): void {
     const name = this.nameDraft.trim();
-    if (!name) return;
-    this.savingName.set(true);
-    this.auth.updateProfile({ displayName: name }).subscribe({
-      next: () => {
-        this.savingName.set(false);
-        this.editingName.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.savingName.set(false);
-        this.nameError.set(describeError(err));
-      },
-    });
+    if (!name || this.busy()) return;
+    this.busy.set(true);
+    this.auth.updateProfile({ displayName: name }).subscribe({ next: () => this.done(), error: e => this.fail(e) });
   }
 
   /** La langue change tout de suite ; l'enregistrement sur le compte suit en arrière-plan. */
   protected chooseLanguage(value: Lang): void {
-    if (value === lang()) return;
-    this.savingLang.set(true);
-    this.auth.updateProfile({ language: value }).subscribe({
-      next: () => this.savingLang.set(false),
-      error: () => this.savingLang.set(false),
-    });
-  }
-
-  protected openGoals(): void {
-    if (this.view.isOther()) return;
-    this.draft.set(draftFrom(this.store.goals()));
-    this.goalsError.set(null);
-    this.goalsMsg.set(null);
-    this.editingGoals.set(true);
+    if (value !== lang()) this.auth.updateProfile({ language: value }).subscribe({ error: () => undefined });
+    this.sheet.set(null);
   }
 
   protected saveGoals(d: GoalsDraft): void {
-    this.savingGoals.set(true);
-    this.goalsError.set(null);
-    this.store.saveGoals(toUpsert(d)).subscribe({
-      next: () => {
-        this.savingGoals.set(false);
-        this.editingGoals.set(false);
-        this.goalsMsg.set(tr('Objectifs mis à jour.'));
-      },
-      error: (err: HttpErrorResponse) => {
-        this.savingGoals.set(false);
-        this.goalsError.set(describeError(err));
-      },
-    });
-  }
-
-  protected togglePassword(): void {
-    this.pwdOpen.update(o => !o);
-    if (this.pwdOpen()) this.pwdMsg.set(null);
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.store.saveGoals(toUpsert(d)).subscribe({ next: () => this.done(tr('Objectifs mis à jour.')), error: e => this.fail(e) });
   }
 
   protected changePassword(): void {
-    this.pwdMsg.set(null);
-    this.savingPwd.set(true);
-    this.auth.changePassword(this.currentPwd, this.newPwd).subscribe({
-      next: () => {
-        this.savingPwd.set(false);
-        this.pwdOk.set(true);
-        this.pwdMsg.set(tr('Mot de passe modifié.'));
-        this.currentPwd = '';
-        this.newPwd = '';
-        this.pwdOpen.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.savingPwd.set(false);
-        this.pwdOk.set(false);
-        this.pwdMsg.set(describeError(err));
-      },
-    });
+    this.busy.set(true);
+    this.error.set(null);
+    this.auth.changePassword(this.currentPwd, this.newPwd).subscribe({ next: () => this.done(tr('Mot de passe modifié.')), error: e => this.fail(e) });
   }
 
   protected logout(): void {
+    this.sheet.set(null);
     this.store.reset();
     this.auth.logout();
   }

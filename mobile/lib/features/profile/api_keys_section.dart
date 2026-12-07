@@ -23,7 +23,10 @@ DateFormat get _date => dateFormat('d MMM y');
 
 /// Clés d'accès personnelles pour brancher Claude (serveur MCP) sur son compte.
 class ApiKeysSection extends StatefulWidget {
-  const ApiKeysSection({super.key});
+  const ApiKeysSection({super.key, this.showTitle = true});
+
+  /// false dans une feuille qui porte déjà le titre.
+  final bool showTitle;
 
   @override
   State<ApiKeysSection> createState() => _ApiKeysSectionState();
@@ -141,7 +144,7 @@ class _ApiKeysSectionState extends State<ApiKeysSection> {
   Widget build(BuildContext context) {
     final created = _created;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionTitle(tr('Accès Claude (MCP)')),
+      if (widget.showTitle) SectionTitle(tr('Accès Claude (MCP)')),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(

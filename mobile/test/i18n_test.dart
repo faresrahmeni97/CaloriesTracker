@@ -79,8 +79,10 @@ void main() {
 
     expect(find.text('Profil'), findsOneWidget);
     expect(find.text('Fares Rahmani'), findsOneWidget);
-    expect(find.text('FR'), findsNWidgets(2)); // initiales de Fares Rahmani et pastille de langue
-    expect(find.text('Calories max / jour'), findsOneWidget);
+    expect(find.text('FR'), findsOneWidget); // initiales de Fares Rahmani
+    expect(find.text('Réglages généraux'), findsOneWidget);
+    expect(find.text('Objectifs'), findsOneWidget);
+    expect(find.text('Français'), findsOneWidget); // valeur de la ligne Langue
     expect(find.text('2 000 kcal'), findsOneWidget);
 
     await tester.runAsync(() => I18n.instance.set('en'));
@@ -88,10 +90,15 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('Profile'), findsOneWidget);
-    expect(find.text('Max calories / day'), findsOneWidget);
+    expect(find.text('General settings'), findsOneWidget);
+    expect(find.text('Goals'), findsOneWidget);
     expect(find.text('2,000 kcal'), findsOneWidget);
-    expect(find.text('Français'), findsOneWidget);
-    expect(find.text('French'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+
+    // La ligne Objectifs ouvre la feuille d'édition, traduite elle aussi.
+    await tester.tap(find.text('Goals'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('MAX CALORIES / DAY'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
