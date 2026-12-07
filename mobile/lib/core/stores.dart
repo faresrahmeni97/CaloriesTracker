@@ -10,6 +10,7 @@ import 'api/api_client.dart';
 import 'api/models.dart';
 import 'api/tracking_api.dart';
 import 'auth/auth_service.dart';
+import 'i18n/i18n.dart';
 import 'util/dates.dart';
 
 /// Suivi affiché par l'application : le sien (null) ou celui d'un autre utilisateur
@@ -228,10 +229,10 @@ class RingsStore extends ChangeNotifier {
     final fx = challengeFx[badge.id];
     if (fx == null) return false;
     _push(RingShow(
-      eyebrow: replay ? 'Revoir' : (badge.count > 1 ? 'Défi relevé · ×${badge.count}' : 'Défi relevé'),
+      eyebrow: replay ? tr('Revoir') : (badge.count > 1 ? '${tr('Défi relevé')} · ×${badge.count}' : tr('Défi relevé')),
       title: badge.title,
       subtitle: badge.description,
-      chipLabel: '${fx.rarity} · ${fx.name}',
+      chipLabel: '${tr(fx.rarity)} · ${tr(fx.name)}',
       chipColors: fx.chip,
       chipDark: fx.dark,
       fx: FxSpec(rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, rare: true, glitter: fx.glitter, aurora: fx.aurora, waves: fx.waves, comets: fx.comets),
@@ -253,12 +254,12 @@ class RingsStore extends ChangeNotifier {
   }
 
   RingShow _classic(List<GoalKey> keys, bool replay) {
-    final labels = keys.map((k) => goalLabel[k]!.toLowerCase()).toList();
-    final list = labels.length > 1 ? '${labels.sublist(0, labels.length - 1).join(', ')} et ${labels.last}' : labels.first;
+    final labels = keys.map((k) => tr(goalLabel[k]!).toLowerCase()).toList();
+    final list = labels.length > 1 ? '${labels.sublist(0, labels.length - 1).join(', ')} ${tr('et')} ${labels.last}' : labels.first;
     return RingShow(
-      eyebrow: replay ? 'Revoir' : null,
-      title: keys.length == 1 ? _title[keys.first]! : '${keys.length} objectifs atteints',
-      subtitle: keys.length == 1 ? _subtitle[keys.first]! : '${list[0].toUpperCase()}${list.substring(1)}.',
+      eyebrow: replay ? tr('Revoir') : null,
+      title: keys.length == 1 ? tr(_title[keys.first]!) : tr('{n} objectifs atteints', {'n': keys.length}),
+      subtitle: keys.length == 1 ? tr(_subtitle[keys.first]!) : '${list[0].toUpperCase()}${list.substring(1)}.',
       fx: FxSpec(rings: keys.map((k) => classic[k]!).toList()),
       tier: 0,
       replay: replay,
@@ -290,7 +291,12 @@ class RingsStore extends ChangeNotifier {
 /// Trophées et records du suivi affiché. Sur son propre suivi, repère les trophées gagnés
 /// depuis la dernière visite et les met en file pour la célébration.
 class AchievementsStore extends ChangeNotifier {
-  AchievementsStore(this._tracking, this._auth, this._rings);
+  AchievementsStore(this._tracking, this._auth, this._rings) {
+    // Titres et descriptions viennent de l'API dans la langue demandée : on recharge au changement de langue.
+    I18n.instance.addListener(() {
+      if (data != null) load();
+    });
+  }
 
   final TrackingStore _tracking;
   final AuthService _auth;

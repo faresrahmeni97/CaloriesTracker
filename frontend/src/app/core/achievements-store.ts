@@ -1,6 +1,7 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { Achievement, Achievements } from './api/models';
 import { TrackingApi } from './api/tracking-api';
+import { lang } from './i18n/i18n';
 import { AuthService } from './auth/auth.service';
 import { RingsStore } from './rings-store';
 import { todayIso } from './util/dates';
@@ -25,6 +26,16 @@ export class AchievementsStore {
   readonly data = signal<Achievements | null>(null);
   /** Trophées à célébrer, un par un. */
   readonly celebrations = signal<Celebrated[]>([]);
+
+  constructor() {
+    // Titres et descriptions viennent de l'API dans la langue demandée : on recharge au changement de langue.
+    effect(() => {
+      lang();
+      untracked(() => {
+        if (this.data()) this.load();
+      });
+    });
+  }
 
   load(): void {
     const ownerId = this.view.viewed()?.ownerId ?? null;

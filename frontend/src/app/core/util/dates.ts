@@ -1,3 +1,5 @@
+import { locale } from '../i18n/i18n';
+
 /** Dates "métier" en yyyy-MM-dd, toujours dans le fuseau local de l'utilisateur. */
 
 export function toIso(d: Date): string {
@@ -36,7 +38,20 @@ export function startOfWeek(iso: string): string {
   return addDays(iso, -shift);
 }
 
-const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', opts);
+// Formateurs Intl dans la langue courante, créés une fois par langue et par jeu d'options.
+const formatters = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
+function cached<T extends Intl.DateTimeFormat | Intl.NumberFormat>(kind: string, opts: object, make: (loc: string) => T): T {
+  const loc = locale();
+  const key = `${kind}|${loc}|${JSON.stringify(opts)}`;
+  let f = formatters.get(key) as T | undefined;
+  if (!f) formatters.set(key, (f = make(loc)));
+  return f;
+}
+
+/** Formateur de dates dans la langue courante. */
+export const fmt = (opts: Intl.DateTimeFormatOptions) => cached('d', opts, loc => new Intl.DateTimeFormat(loc, opts));
+/** Formateur de nombres dans la langue courante. */
+export const numFmt = (opts: Intl.NumberFormatOptions) => cached('n', opts, loc => new Intl.NumberFormat(loc, opts));
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const formatLongDay = (iso: string) =>
@@ -50,9 +65,9 @@ export const formatMonth = (iso: string) => capitalize(fmt({ month: 'long', year
 export const formatMonthShort = (iso: string) => capitalize(fmt({ month: 'short' }).format(fromIso(iso)).replace('.', ''));
 export const formatMonthLetter = (iso: string) => fmt({ month: 'narrow' }).format(fromIso(iso)).toUpperCase();
 
-const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
-export const n0 = (v: number | null | undefined) => (v == null ? '–' : nf0.format(v));
-export const n1 = (v: number | null | undefined) => (v == null ? '–' : nf1.format(v));
+const nf0 = () => numFmt({ maximumFractionDigits: 0 });
+const nf1 = () => numFmt({ maximumFractionDigits: 1 });
+export const n0 = (v: number | null | undefined) => (v == null ? '–' : nf0().format(v));
+export const n1 = (v: number | null | undefined) => (v == null ? '–' : nf1().format(v));
 export const signed1 = (v: number | null | undefined) =>
-  v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf1.format(Math.abs(v))}`;
+  v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf1().format(Math.abs(v))}`;

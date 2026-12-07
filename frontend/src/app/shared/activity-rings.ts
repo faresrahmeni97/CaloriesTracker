@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, afterNextRender, computed, input, signal } from '@angular/core';
+import { tr } from '../core/i18n/i18n';
 
 export interface Ring {
   /** Identifiant stable (sert aux id de dégradés). */
@@ -135,7 +136,7 @@ export class ActivityRings {
 
   protected readonly ariaLabel = computed(() =>
     this.data()
-      .map(r => `${r.label} ${Math.round(r.value)} sur ${r.goal}`)
+      .map(r => tr('{label} {value} sur {goal}', { label: tr(r.label), value: Math.round(r.value), goal: r.goal }))
       .join(', '),
   );
 

@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/models.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
+import '../../core/util/dates.dart';
 import '../../shared/picker.dart';
 import '../../shared/ui.dart';
 
@@ -17,7 +19,7 @@ const _expirations = [
   (null as int?, 'Jamais'),
 ];
 
-final _date = DateFormat('d MMM y', 'fr_FR');
+DateFormat get _date => dateFormat('d MMM y');
 
 /// Clés d'accès personnelles pour brancher Claude (serveur MCP) sur son compte.
 class ApiKeysSection extends StatefulWidget {
@@ -55,7 +57,7 @@ class _ApiKeysSectionState extends State<ApiKeysSection> {
       });
     }).catchError((Object e) {
       if (mounted) setState(() {
-        _error = e is ApiException ? e.message : 'Une erreur est survenue.';
+        _error = e is ApiException ? e.message : tr('Une erreur est survenue.');
         _loaded = true;
       });
     });
@@ -119,10 +121,10 @@ class _ApiKeysSectionState extends State<ApiKeysSection> {
   }
 
   String _status(ApiKey k) {
-    final used = k.lastUsedAt != null ? 'utilisée le ${_date.format(DateTime.parse(k.lastUsedAt!).toLocal())}' : 'jamais utilisée';
-    if (k.revokedAt != null) return '${k.prefix}… · révoquée le ${_date.format(DateTime.parse(k.revokedAt!).toLocal())}';
-    if (k.expiresAt != null && !DateTime.parse(k.expiresAt!).isAfter(DateTime.now())) return '${k.prefix}… · expirée le ${_date.format(DateTime.parse(k.expiresAt!).toLocal())}';
-    final expiry = k.expiresAt != null ? 'expire le ${_date.format(DateTime.parse(k.expiresAt!).toLocal())}' : 'sans expiration';
+    final used = k.lastUsedAt != null ? tr('utilisée le {date}', {'date': _date.format(DateTime.parse(k.lastUsedAt!).toLocal())}) : tr('jamais utilisée');
+    if (k.revokedAt != null) return '${k.prefix}… · ${tr('révoquée le {date}', {'date': _date.format(DateTime.parse(k.revokedAt!).toLocal())})}';
+    if (k.expiresAt != null && !DateTime.parse(k.expiresAt!).isAfter(DateTime.now())) return '${k.prefix}… · ${tr('expirée le {date}', {'date': _date.format(DateTime.parse(k.expiresAt!).toLocal())})}';
+    final expiry = k.expiresAt != null ? tr('expire le {date}', {'date': _date.format(DateTime.parse(k.expiresAt!).toLocal())}) : tr('sans expiration');
     return '${k.prefix}… · $used · $expiry';
   }
 
@@ -131,7 +133,7 @@ class _ApiKeysSectionState extends State<ApiKeysSection> {
         decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(10)),
         child: Row(children: [
           Expanded(child: SelectableText(text, style: const TextStyle(fontSize: 13, fontFamily: 'monospace'))),
-          AppButton(_copied == id ? 'Copié' : 'Copier', style: BtnStyle.ghost, onPressed: () => _copy(id, text)),
+          AppButton(_copied == id ? tr('Copié') : tr('Copier'), style: BtnStyle.ghost, onPressed: () => _copy(id, text)),
         ]),
       );
 
@@ -139,13 +141,13 @@ class _ApiKeysSectionState extends State<ApiKeysSection> {
   Widget build(BuildContext context) {
     final created = _created;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SectionTitle('Accès Claude (MCP)'),
+      SectionTitle(tr('Accès Claude (MCP)')),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Padding(
-            padding: EdgeInsets.only(bottom: 14),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
             child: Text(
-              "Une clé permet à Claude de lire et d'enregistrer vos journées, vos pesées et vos objectifs à votre place, depuis un client MCP. Elle donne accès à tout votre compte : ne la partagez pas.",
+              tr("Une clé permet à Claude de lire et d'enregistrer vos journées, vos pesées et vos objectifs à votre place, depuis un client MCP. Elle donne accès à tout votre compte : ne la partagez pas."),
               style: T.muted,
             ),
           ),
@@ -159,27 +161,27 @@ class _ApiKeysSectionState extends State<ApiKeysSection> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: C.ok.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Clé « ${created.key.name} » créée', style: const TextStyle(fontWeight: FontWeight.w700)),
-                const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('Copiez-la maintenant : elle ne sera plus jamais affichée.', style: T.small)),
+                Text(tr('Clé « {name} » créée', {'name': created.key.name}), style: const TextStyle(fontWeight: FontWeight.w700)),
+                Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text(tr('Copiez-la maintenant : elle ne sera plus jamais affichée.'), style: T.small)),
                 _copyRow('secret', created.secret),
-                const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('Pour Claude Code :', style: T.small)),
+                Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text(tr('Pour Claude Code :'), style: T.small)),
                 _copyRow('command', _command),
                 const SizedBox(height: 12),
-                AppButton("J'ai copié la clé", style: BtnStyle.secondary, onPressed: () => setState(() => _created = null)),
+                AppButton(tr("J'ai copié la clé"), style: BtnStyle.secondary, onPressed: () => setState(() => _created = null)),
               ]),
             ),
           if (_adding)
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Field(label: 'Nom', controller: _name, hint: 'Claude Desktop', onChanged: (_) => setState(() {})),
-              PickerField<int?>(label: 'Expiration', value: _days, options: _expirations, onChanged: (v) => setState(() => _days = v)),
+              Field(label: tr('Nom'), controller: _name, hint: 'Claude Desktop', onChanged: (_) => setState(() {})),
+              PickerField<int?>(label: tr('Expiration'), value: _days, options: [for (final e in _expirations) (e.$1, tr(e.$2))], onChanged: (v) => setState(() => _days = v)),
               Row(children: [
-                Expanded(child: AppButton('Annuler', style: BtnStyle.secondary, onPressed: () => setState(() => _adding = false))),
+                Expanded(child: AppButton(tr('Annuler'), style: BtnStyle.secondary, onPressed: () => setState(() => _adding = false))),
                 const SizedBox(width: 10),
-                Expanded(child: AppButton('Créer la clé', loading: _creating, onPressed: _name.text.trim().isEmpty ? null : _create)),
+                Expanded(child: AppButton(tr('Créer la clé'), loading: _creating, onPressed: _name.text.trim().isEmpty ? null : _create)),
               ]),
             ])
           else if (created == null)
-            AppButton('Nouvelle clé', style: BtnStyle.secondary, onPressed: () => setState(() {
+            AppButton(tr('Nouvelle clé'), style: BtnStyle.secondary, onPressed: () => setState(() {
                   _name.clear();
                   _days = 90;
                   _error = null;
@@ -202,15 +204,15 @@ class _ApiKeysSectionState extends State<ApiKeysSection> {
                   ),
                   if (k.isActive)
                     if (_confirm == k.id)
-                      AppButton('Confirmer', style: BtnStyle.danger, full: false, onPressed: _revoking ? null : () => _revoke(k))
+                      AppButton(tr('Confirmer'), style: BtnStyle.danger, full: false, onPressed: _revoking ? null : () => _revoke(k))
                     else
-                      AppButton('Révoquer', style: BtnStyle.danger, full: false, onPressed: () => setState(() => _confirm = k.id)),
+                      AppButton(tr('Révoquer'), style: BtnStyle.danger, full: false, onPressed: () => setState(() => _confirm = k.id)),
                 ]),
               ),
           ]),
         )
       else if (_loaded)
-        const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 0), child: Text('Aucune clé pour le moment.', style: TextStyle(fontSize: 14, color: C.text2))),
+        Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 0), child: Text(tr('Aucune clé pour le moment.'), style: TextStyle(fontSize: 14, color: C.text2))),
     ]);
   }
 }

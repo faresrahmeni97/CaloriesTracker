@@ -3,6 +3,7 @@ import { Achievement, DailyEntry, Goals } from './api/models';
 import { AuthService } from './auth/auth.service';
 import { addDays, todayIso } from './util/dates';
 import { ViewContext } from './view-context';
+import { tr } from './i18n/i18n';
 import { FxSpec } from '../shared/ring-fx';
 import { CHALLENGE_FX, CLASSIC, GOAL_LABEL, GOAL_ORDER, GoalKey, challengeRings, closedGoals } from '../shared/ring-variants';
 
@@ -95,10 +96,10 @@ export class RingsStore {
     if (!fx) return false;
     this.push({
       id: 0,
-      eyebrow: replay ? 'Revoir' : badge.count > 1 ? `Défi relevé · ×${badge.count}` : 'Défi relevé',
+      eyebrow: replay ? tr('Revoir') : badge.count > 1 ? `${tr('Défi relevé')} · ×${badge.count}` : tr('Défi relevé'),
       title: badge.title,
       subtitle: badge.description,
-      chip: { label: `${fx.rarity} · ${fx.name}`, background: fx.chip, dark: !!fx.dark },
+      chip: { label: `${tr(fx.rarity)} · ${tr(fx.name)}`, background: fx.chip, dark: !!fx.dark },
       fx: { rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, glitter: fx.glitter, aurora: fx.aurora, waves: fx.waves, comets: fx.comets },
       tier: fx.tier,
       replay,
@@ -115,13 +116,13 @@ export class RingsStore {
   }
 
   private classic(keys: GoalKey[], replay: boolean): RingShow {
-    const labels = keys.map(k => GOAL_LABEL[k].toLowerCase());
-    const list = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} et ${labels[labels.length - 1]}` : labels[0];
+    const labels = keys.map(k => tr(GOAL_LABEL[k]).toLowerCase());
+    const list = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} ${tr('et')} ${labels[labels.length - 1]}` : labels[0];
     return {
       id: 0,
-      eyebrow: replay ? 'Revoir' : null,
-      title: keys.length === 1 ? TITLE[keys[0]] : `${keys.length} objectifs atteints`,
-      subtitle: keys.length === 1 ? SUBTITLE[keys[0]] : `${list.charAt(0).toUpperCase()}${list.slice(1)}.`,
+      eyebrow: replay ? tr('Revoir') : null,
+      title: keys.length === 1 ? tr(TITLE[keys[0]]) : tr('{n} objectifs atteints', { n: keys.length }),
+      subtitle: keys.length === 1 ? tr(SUBTITLE[keys[0]]) : `${list.charAt(0).toUpperCase()}${list.slice(1)}.`,
       chip: null,
       fx: { rings: keys.map(k => CLASSIC[k]) },
       tier: 0,

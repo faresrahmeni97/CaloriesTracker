@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AchievementsStore } from '../../core/achievements-store';
+import { TPipe, tr } from '../../core/i18n/i18n';
 import { Achievement, AchievementCategory, PersonalRecord } from '../../core/api/models';
 import { formatShortDay, n0, n1 } from '../../core/util/dates';
 import { BadgeArt, CATEGORY_LABEL, badgeArt, progressOf, progressText, remainingText } from '../../shared/badge-art';
@@ -28,10 +29,10 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
 @Component({
   selector: 'app-awards',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Medal, Flame, BadgeDetail],
+  imports: [Medal, Flame, BadgeDetail, TPipe],
   template: `
     <main class="page">
-      <h1 class="large-title">Trophées</h1>
+      <h1 class="large-title">{{ 'Trophées' | t }}</h1>
 
       @if (data(); as a) {
         <!-- Vitrine : les trois derniers trophées gagnés -->
@@ -45,17 +46,17 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
           </div>
           <div class="hero-text">
             <div class="value-lg">{{ a.earnedCount }}<span class="unit">/ {{ a.totalCount }}</span></div>
-            <div class="muted">trophées gagnés</div>
+            <div class="muted">{{ 'trophées gagnés' | t }}</div>
             <div class="meter" aria-hidden="true"><span class="gold" [style.width.%]="(a.earnedCount / a.totalCount) * 100"></span></div>
             <div class="chips">
-              <span class="chip"><b>{{ a.currentStreak }}</b> j de série</span>
-              <span class="chip"><b>{{ a.perfectDays }}</b> j parfaits</span>
+              <span class="chip"><b>{{ a.currentStreak }}</b> {{ 'j de série' | t }}</span>
+              <span class="chip"><b>{{ a.perfectDays }}</b> {{ 'j parfaits' | t }}</span>
             </div>
           </div>
         </section>
 
         @if (next().length) {
-          <h2 class="section-title">À portée de main</h2>
+          <h2 class="section-title">{{ 'À portée de main' | t }}</h2>
           <div class="list">
             @for (b of next(); track b.id) {
               <button type="button" class="list-row next" (click)="selected.set(b)">
@@ -63,7 +64,7 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
                 <div class="next-text">
                   <div class="next-title">{{ b.title }}</div>
                   <div class="meter thin" aria-hidden="true"><span [style.width.%]="pct(b)" [style.background]="b.art.to"></span></div>
-                  <div class="muted small">{{ remaining(b) }} · {{ pct(b) }} %</div>
+                  <div class="muted small">{{ remaining(b) }} · {{ '{n} %' | t: { n: pct(b) } }}</div>
                 </div>
                 <span class="chev" aria-hidden="true">›</span>
               </button>
@@ -71,7 +72,7 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
           </div>
         }
 
-        <h2 class="section-title">Records personnels</h2>
+        <h2 class="section-title">{{ 'Records personnels' | t }}</h2>
         <div class="records" role="list">
           @for (r of a.records; track r.id) {
             <section class="card record" role="listitem" [class.empty]="r.value == null">
@@ -102,11 +103,11 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
               </div>
               <div class="eyebrow">{{ r.title }}</div>
               @if (r.value != null) {
-                <div class="value-lg">{{ fmtRecord(r) }}<span class="unit">{{ r.unit }}</span></div>
+                <div class="value-lg">{{ fmtRecord(r) }}<span class="unit">{{ r.unit | t }}</span></div>
                 <div class="muted small">{{ r.date ? recordDate(r) : '' }}</div>
               } @else {
                 <div class="value-lg dim">–</div>
-                <div class="muted small">Pas encore de record</div>
+                <div class="muted small">{{ 'Pas encore de record' | t }}</div>
               }
             </section>
           }
@@ -114,8 +115,8 @@ const RECORD_STYLE: Record<string, { color: string; icon: 'flame' | 'calendar' |
 
         @for (g of groups(); track g.key) {
           <h2 class="section-title">
-            {{ g.label }}
-            <small>{{ g.earned }} sur {{ g.badges.length }}</small>
+            {{ g.label | t }}
+            <small>{{ '{n} sur {total}' | t: { n: g.earned, total: g.badges.length } }}</small>
           </h2>
           @defer (on viewport) {
           <div class="grid stagger">
@@ -409,10 +410,11 @@ export class Awards {
   protected shortDate = (iso: string | null) => (iso ? formatShortDay(iso) : '');
   protected recordStyle = (r: PersonalRecord) => RECORD_STYLE[r.id] ?? { color: 'var(--text-2)', icon: 'rings' as const };
   protected fmtRecord = (r: PersonalRecord) => (r.unit === 'kg' ? n1(r.value) : n0(r.value));
-  protected recordDate = (r: PersonalRecord) => (r.id.startsWith('best-week') ? `Semaine du ${formatShortDay(r.date!)}` : formatShortDay(r.date!));
+  protected recordDate = (r: PersonalRecord) => (r.id.startsWith('best-week') ? tr('Semaine du {date}', { date: formatShortDay(r.date!) }) : formatShortDay(r.date!));
 
   protected badgeLabel(b: Achievement): string {
-    if (b.earned) return `${b.title}, obtenu le ${formatShortDay(b.earnedOn!)}${b.count > 1 ? `, ${b.count} fois` : ''}`;
-    return `${b.title}, à gagner, ${progressText(b)}`;
+    if (b.earned)
+      return tr('{title}, obtenu le {date}', { title: b.title, date: formatShortDay(b.earnedOn!) }) + (b.count > 1 ? tr(', {n} fois', { n: b.count }) : '');
+    return tr('{title}, à gagner, {progress}', { title: b.title, progress: progressText(b) });
   }
 }

@@ -1,5 +1,7 @@
 import { Achievement, AchievementCategory } from '../core/api/models';
 import { CHALLENGE_FX } from './ring-variants';
+import { tr } from '../core/i18n/i18n';
+import { numFmt } from '../core/util/dates';
 
 export type MedalShape = 'circle' | 'hexagon' | 'shield' | 'octagon' | 'burst';
 export type MedalIcon = 'flame' | 'rings' | 'spark' | 'target' | 'steps';
@@ -148,7 +150,7 @@ export function badgeArt(a: Pick<Achievement, 'id' | 'category'>): BadgeArt {
   }
 
   const { enamel: _, ...rest } = d;
-  return { ...rest, from, to, prism: fx?.prism, seed: hash(a.id) };
+  return { ...rest, band: rest.band && tr(rest.band), from, to, prism: fx?.prism, seed: hash(a.id) };
 }
 
 function hash(text: string): number {
@@ -162,13 +164,13 @@ export function progressOf(a: Achievement): number {
   return a.earned ? 1 : a.target > 0 ? Math.min(1, a.current / a.target) : 0;
 }
 
-const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const nf = () => numFmt({ maximumFractionDigits: 1 });
 
 export function progressText(a: Achievement): string {
-  return `${nf.format(a.current)}/${nf.format(a.target)} ${a.unit}`;
+  return `${nf().format(a.current)}/${nf().format(a.target)} ${tr(a.unit)}`;
 }
 
 /** « Plus que 3 jours », « Plus que 240 kcal »… */
 export function remainingText(a: Achievement): string {
-  return `Plus que ${nf.format(Math.max(0, a.target - a.current))} ${a.unit}`;
+  return tr('Plus que {n} {unit}', { n: nf().format(Math.max(0, a.target - a.current)), unit: tr(a.unit) });
 }

@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Goals, WeightSummary } from '../../core/api/models';
 import { TrackingStore } from '../../core/tracking-store';
-import { addDays, fromIso, n1, todayIso } from '../../core/util/dates';
+import { addDays, fmt, fromIso, n1, todayIso } from '../../core/util/dates';
 import { ViewContext } from '../../core/view-context';
+import { TPipe, tr } from '../../core/i18n/i18n';
 import { CountUp } from '../../shared/count-up';
 import { inViewOnce } from '../../shared/in-view';
 import { LineChart, LinePoint } from '../../shared/line-chart';
 
-const LONG_DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-const SHORT_DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' } as const;
+const SHORT_DATE = { day: 'numeric', month: 'short' } as const;
 
 interface Fact {
   key: string;
@@ -26,17 +27,17 @@ interface Fact {
 @Component({
   selector: 'app-weight-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CountUp, LineChart],
+  imports: [CountUp, LineChart, TPipe],
   host: { '[class.in-view]': 'inView()', '[class.reached]': 'reached()' },
   template: `
     @let w = weight();
     <section class="card">
       <div class="head">
         <div>
-          <div class="eyebrow">Poids actuel</div>
+          <div class="eyebrow">{{ 'Poids actuel' | t }}</div>
           <div class="value-xl"><app-count-up [value]="inView() ? w.currentKg : 0" [decimals]="1" /><span class="unit">kg</span></div>
           @if (w.currentDate) {
-            <div class="muted small">Pesée du {{ shortDate(w.currentDate) }}</div>
+            <div class="muted small">{{ 'Pesée du {date}' | t: { date: shortDate(w.currentDate) } }}</div>
           }
         </div>
         @if (w.changeSinceStartKg != null) {
@@ -46,7 +47,7 @@ interface Fact {
             </svg>
             <div>
               <b>{{ abs(w.changeSinceStartKg) }} kg</b>
-              <span>depuis le début</span>
+              <span>{{ 'depuis le début' | t }}</span>
             </div>
           </div>
         }
@@ -66,21 +67,21 @@ interface Fact {
           </div>
           <div class="ends">
             <div>
-              <span class="muted">Départ</span>
+              <span class="muted">{{ 'Départ' | t }}</span>
               <b>{{ fmt1(w.initialKg) }} kg</b>
             </div>
             <div class="middle">
               @if (reached()) {
-                <b class="ok">Objectif atteint !</b>
+                <b class="ok">{{ 'Objectif atteint !' | t }}</b>
               } @else {
-                <b>{{ round(progress()) }} % du chemin</b>
+                <b>{{ '{n} % du chemin' | t: { n: round(progress()) } }}</b>
                 @if (remaining() != null) {
-                  <span class="muted">plus que {{ fmt1(remaining()) }} kg</span>
+                  <span class="muted">{{ 'plus que {n} kg' | t: { n: fmt1(remaining()) } }}</span>
                 }
               }
             </div>
             <div class="right">
-              <span class="muted">Objectif</span>
+              <span class="muted">{{ 'Objectif' | t }}</span>
               <b>{{ fmt1(w.targetKg) }} kg</b>
             </div>
           </div>
@@ -100,7 +101,7 @@ interface Fact {
       @if (eta(); as e) {
         <div class="eta">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
-          <span>À ce rythme, objectif atteint vers le <b>{{ e }}</b>.</span>
+          <span>{{ 'À ce rythme, objectif atteint vers le' | t }} <b>{{ e }}</b>.</span>
         </div>
       }
 
@@ -108,18 +109,18 @@ interface Fact {
         <div class="chart">
           <app-line-chart [points]="points()" [target]="w.targetKg" />
           @if (w.targetKg) {
-            <div class="legend muted"><span class="dash"></span>Objectif : {{ fmt1(w.targetKg) }} kg</div>
+            <div class="legend muted"><span class="dash"></span>{{ '{label} : {value}' | t: { label: 'Objectif' | t, value: fmt1(w.targetKg) + ' kg' } }}</div>
           }
         </div>
       } @else {
         <div class="empty">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><path d="M8.5 9.5a5 5 0 0 1 7 0L12 13z" /></svg>
           <div>
-            <b>Aucune pesée sur cette période</b>
-            <span class="muted">La courbe apparaît dès la première pesée.</span>
+            <b>{{ 'Aucune pesée sur cette période' | t }}</b>
+            <span class="muted">{{ 'La courbe apparaît dès la première pesée.' | t }}</span>
           </div>
           @if (canWrite()) {
-            <button type="button" class="btn secondary add" (click)="addWeight()">Peser</button>
+            <button type="button" class="btn secondary add" (click)="addWeight()">{{ 'Peser' | t }}</button>
           }
         </div>
       }
@@ -504,7 +505,7 @@ export class WeightCard {
     if (towards < 0.05) return null;
     const days = Math.round((left / towards) * 7);
     if (days > 3 * 365) return null;
-    return LONG_DATE.format(fromIso(addDays(w.currentDate, days)));
+    return fmt(LONG_DATE).format(fromIso(addDays(w.currentDate, days)));
   });
 
   protected readonly facts = computed<Fact[]>(() => {
@@ -514,32 +515,37 @@ export class WeightCard {
     const period = w.periodChangeKg;
     facts.push(
       period == null
-        ? { key: 'period', label: 'Sur la période', value: '—', unit: '', hint: 'pas de pesée', tone: 'none' }
-        : { key: 'period', label: 'Sur la période', value: signedKg(period), unit: 'kg', hint: 'pesées de la période', tone: this.tone(period) },
+        ? { key: 'period', label: tr('Sur la période'), value: '—', unit: '', hint: tr('pas de pesée'), tone: 'none' }
+        : { key: 'period', label: tr('Sur la période'), value: signedKg(period), unit: 'kg', hint: tr('pesées de la période'), tone: this.tone(period) },
     );
 
     const rate = this.ratePerWeek();
     facts.push(
       rate == null
-        ? { key: 'rate', label: 'Rythme', value: '—', unit: '', hint: 'moins d’une semaine', tone: 'none' }
-        : { key: 'rate', label: 'Rythme', value: signedKg(rate), unit: 'kg/sem', hint: 'depuis le début', tone: this.tone(rate) },
+        ? { key: 'rate', label: tr('Rythme'), value: '—', unit: '', hint: tr('moins d’une semaine'), tone: 'none' }
+        : { key: 'rate', label: tr('Rythme'), value: signedKg(rate), unit: tr('kg/sem'), hint: tr('depuis le début'), tone: this.tone(rate) },
     );
 
     const h = this.goals()?.heightCm;
     if (h && w.currentKg != null) {
       const bmi = w.currentKg / (h / 100) ** 2;
       const [hint, tone]: [string, Fact['tone']] =
-        bmi < 18.5 ? ['maigreur', 'warn'] : bmi < 25 ? ['poids normal', 'ok'] : bmi < 30 ? ['surpoids', 'warn'] : ['obésité', 'bad'];
-      facts.push({ key: 'bmi', label: 'IMC', value: n1(bmi), unit: '', hint, tone });
+        bmi < 18.5 ? [tr('maigreur'), 'warn'] : bmi < 25 ? [tr('poids normal'), 'ok'] : bmi < 30 ? [tr('surpoids'), 'warn'] : [tr('obésité'), 'bad'];
+      facts.push({ key: 'bmi', label: tr('IMC'), value: n1(bmi), unit: '', hint, tone });
     } else {
-      facts.push({ key: 'bmi', label: 'IMC', value: '—', unit: '', hint: 'taille à renseigner', tone: 'none' });
+      facts.push({ key: 'bmi', label: tr('IMC'), value: '—', unit: '', hint: tr('taille à renseigner'), tone: 'none' });
     }
     return facts;
   });
 
   protected readonly journeyLabel = computed(() => {
     const w = this.weight();
-    return `Départ ${n1(w.initialKg)} kg, actuel ${n1(w.currentKg)} kg, objectif ${n1(w.targetKg)} kg : ${Math.round(this.progress())} % du chemin.`;
+    return tr('Départ {start} kg, actuel {current} kg, objectif {target} kg : {pct} % du chemin.', {
+      start: n1(w.initialKg),
+      current: n1(w.currentKg),
+      target: n1(w.targetKg),
+      pct: Math.round(this.progress()),
+    });
   });
 
   private tone(change: number): Fact['tone'] {
@@ -553,7 +559,7 @@ export class WeightCard {
 
   protected abs = (v: number) => n1(Math.abs(v));
   protected round = Math.round;
-  protected shortDate = (iso: string) => SHORT_DATE.format(fromIso(iso));
+  protected shortDate = (iso: string) => fmt(SHORT_DATE).format(fromIso(iso));
   protected fmt1 = n1;
 }
 

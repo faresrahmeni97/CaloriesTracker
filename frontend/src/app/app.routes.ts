@@ -1,25 +1,26 @@
 import { Routes } from '@angular/router';
 import { appGuard, guestGuard, onboardingGuard } from './core/auth/guards';
 
+/** Les titres sont traduits et suffixés par I18nTitleStrategy. */
 export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
     data: { mode: 'login' },
-    title: 'Connexion · Calories',
+    title: 'Connexion',
     loadComponent: () => import('./features/auth/auth-page').then(m => m.AuthPage),
   },
   {
     path: 'register',
     canActivate: [guestGuard],
     data: { mode: 'register' },
-    title: 'Inscription · Calories',
+    title: 'Inscription',
     loadComponent: () => import('./features/auth/auth-page').then(m => m.AuthPage),
   },
   {
     path: 'onboarding',
     canActivate: [onboardingGuard],
-    title: 'Objectifs · Calories',
+    title: 'Objectifs',
     loadComponent: () => import('./features/onboarding/onboarding').then(m => m.Onboarding),
   },
   {
@@ -28,11 +29,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/shell/shell').then(m => m.Shell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'summary' },
-      { path: 'summary', title: 'Résumé · Calories', loadComponent: () => import('./features/summary/summary').then(m => m.Summary) },
-      { path: 'trends', title: 'Tendances · Calories', loadComponent: () => import('./features/trends/trends').then(m => m.Trends) },
-      { path: 'awards', title: 'Trophées · Calories', loadComponent: () => import('./features/awards/awards').then(m => m.Awards) },
-      { path: 'journal', title: 'Journal · Calories', loadComponent: () => import('./features/history/history').then(m => m.History) },
-      { path: 'profile', title: 'Profil · Calories', loadComponent: () => import('./features/profile/profile').then(m => m.Profile) },
+      { path: 'summary', title: 'Résumé', loadComponent: () => import('./features/summary/summary').then(m => m.Summary) },
+      { path: 'trends', title: 'Tendances', loadComponent: () => import('./features/trends/trends').then(m => m.Trends) },
+      { path: 'awards', title: 'Trophées', loadComponent: () => import('./features/awards/awards').then(m => m.Awards) },
+      { path: 'journal', title: 'Journal', loadComponent: () => import('./features/history/history').then(m => m.History) },
+      { path: 'profile', title: 'Profil', loadComponent: () => import('./features/profile/profile').then(m => m.Profile) },
     ],
   },
   { path: '**', redirectTo: '' },

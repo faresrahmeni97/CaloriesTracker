@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { TrackingStore } from '../../core/tracking-store';
+import { TPipe } from '../../core/i18n/i18n';
 import { n0, n1 } from '../../core/util/dates';
 import { ActivityRings, Ring } from '../../shared/activity-rings';
 import { describeError } from '../auth/auth-page';
@@ -14,7 +15,7 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
 @Component({
   selector: 'app-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, ActivityRings],
+  imports: [FormsModule, ActivityRings, TPipe],
   template: `
     <main class="wrap">
       <div class="progress" aria-hidden="true">
@@ -29,26 +30,25 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
             <div class="center">
               <app-activity-rings [data]="previewRings()" [size]="170" />
             </div>
-            <h1 class="large-title">Bonjour {{ name() }}</h1>
+            <h1 class="large-title">{{ 'Bonjour {name}' | t: { name: name() } }}</h1>
             <p class="subtitle">
-              Définissons vos objectifs. Chaque jour, trois anneaux mesurent vos calories (à ne pas dépasser),
-              vos protéines et vos fibres (à atteindre). Vous pourrez tout modifier plus tard dans le profil.
+              {{ 'Définissons vos objectifs. Chaque jour, trois anneaux mesurent vos calories (à ne pas dépasser), vos protéines et vos fibres (à atteindre). Vous pourrez tout modifier plus tard dans le profil.' | t }}
             </p>
           </section>
         }
         @case (1) {
           <section class="step" animate.enter="step-in">
-            <h1 class="large-title">Votre poids</h1>
-            <p class="subtitle">Le poids de départ sera le premier point de votre courbe.</p>
+            <h1 class="large-title">{{ 'Votre poids' | t }}</h1>
+            <p class="subtitle">{{ 'Le poids de départ sera le premier point de votre courbe.' | t }}</p>
             <label class="field">
-              <span>Poids actuel</span>
+              <span>{{ 'Poids actuel' | t }}</span>
               <div class="input-suffix">
                 <input class="input" type="number" inputmode="decimal" step="0.1" name="iw" [(ngModel)]="d.initialWeightKg" />
                 <em>kg</em>
               </div>
             </label>
             <label class="field">
-              <span>Poids visé (optionnel)</span>
+              <span>{{ 'Poids visé (optionnel)' | t }}</span>
               <div class="input-suffix">
                 <input class="input" type="number" inputmode="decimal" step="0.1" name="tw" [(ngModel)]="d.targetWeightKg" />
                 <em>kg</em>
@@ -56,14 +56,14 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
             </label>
             <div class="grid-2">
               <label class="field">
-                <span>Taille (optionnel)</span>
+                <span>{{ 'Taille (optionnel)' | t }}</span>
                 <div class="input-suffix">
                   <input class="input" type="number" inputmode="numeric" name="h" [(ngModel)]="d.heightCm" />
                   <em>cm</em>
                 </div>
               </label>
               <label class="field">
-                <span>Début du régime</span>
+                <span>{{ 'Début du régime' | t }}</span>
                 <input class="input" type="date" name="sd" [(ngModel)]="d.startDate" />
               </label>
             </div>
@@ -71,72 +71,72 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
         }
         @case (2) {
           <section class="step" animate.enter="step-in">
-            <h1 class="large-title">Énergie</h1>
-            <p class="subtitle">Votre plafond de calories mangées, votre objectif de calories actives brûlées et de pas.</p>
+            <h1 class="large-title">{{ 'Énergie' | t }}</h1>
+            <p class="subtitle">{{ 'Votre plafond de calories mangées, votre objectif de calories actives brûlées et de pas.' | t }}</p>
             <label class="field">
-              <span><i class="swatch" style="background: var(--c-calories)"></i>Calories max par jour</span>
+              <span><i class="swatch" style="background: var(--c-calories)"></i>{{ 'Calories max par jour' | t }}</span>
               <div class="input-suffix">
                 <input class="input" type="number" inputmode="numeric" name="kc" [(ngModel)]="d.dailyCaloriesMax" />
                 <em>kcal</em>
               </div>
             </label>
             <label class="field">
-              <span><i class="swatch" style="background: var(--c-burned)"></i>Objectif calories actives</span>
+              <span><i class="swatch" style="background: var(--c-burned)"></i>{{ 'Objectif calories actives' | t }}</span>
               <div class="input-suffix">
                 <input class="input" type="number" inputmode="numeric" name="ac" [(ngModel)]="d.activeCaloriesGoal" />
                 <em>kcal</em>
               </div>
             </label>
             <label class="field">
-              <span><i class="swatch" style="background: var(--c-steps)"></i>Objectif de pas</span>
+              <span><i class="swatch" style="background: var(--c-steps)"></i>{{ 'Objectif de pas' | t }}</span>
               <div class="input-suffix">
                 <input class="input" type="number" inputmode="numeric" name="sg" [(ngModel)]="d.stepsGoal" />
-                <em>pas</em>
+                <em>{{ 'pas' | t }}</em>
               </div>
             </label>
             <label class="field">
-              <span>Dépense hors sport (optionnel)</span>
+              <span>{{ 'Dépense hors sport (optionnel)' | t }}</span>
               <div class="input-suffix">
                 <input class="input" type="number" inputmode="numeric" name="mc" [(ngModel)]="d.maintenanceCalories" />
                 <em>kcal</em>
               </div>
             </label>
             <p class="help">
-              Sert à estimer votre déficit : dépense hors sport + calories actives − calories mangées.
+              {{ 'Sert à estimer votre déficit : dépense hors sport + calories actives − calories mangées.' | t }}
               @if (maintenanceHint(); as m) {
-                <button type="button" class="btn ghost" (click)="d.maintenanceCalories = m">Utiliser ~{{ fmt0(m) }} kcal</button>
+                <button type="button" class="btn ghost" (click)="d.maintenanceCalories = m">{{ 'Utiliser ~{n} kcal' | t: { n: fmt0(m) } }}</button>
               }
             </p>
           </section>
         }
         @case (3) {
           <section class="step" animate.enter="step-in">
-            <h1 class="large-title">Nutriments</h1>
-            <p class="subtitle">Minimums à atteindre et plafonds facultatifs.</p>
+            <h1 class="large-title">{{ 'Nutriments' | t }}</h1>
+            <p class="subtitle">{{ 'Minimums à atteindre et plafonds facultatifs.' | t }}</p>
             <div class="grid-2">
               <label class="field">
-                <span><i class="swatch" style="background: var(--c-protein)"></i>Protéines min</span>
+                <span><i class="swatch" style="background: var(--c-protein)"></i>{{ 'Protéines min' | t }}</span>
                 <div class="input-suffix">
                   <input class="input" type="number" inputmode="numeric" name="p" [(ngModel)]="d.proteinMinG" />
                   <em>g</em>
                 </div>
               </label>
               <label class="field">
-                <span><i class="swatch" style="background: var(--c-fiber)"></i>Fibres min</span>
+                <span><i class="swatch" style="background: var(--c-fiber)"></i>{{ 'Fibres min' | t }}</span>
                 <div class="input-suffix">
                   <input class="input" type="number" inputmode="numeric" name="fi" [(ngModel)]="d.fiberMinG" />
                   <em>g</em>
                 </div>
               </label>
               <label class="field">
-                <span><i class="swatch" style="background: var(--c-carbs)"></i>Glucides max</span>
+                <span><i class="swatch" style="background: var(--c-carbs)"></i>{{ 'Glucides max' | t }}</span>
                 <div class="input-suffix">
                   <input class="input" type="number" inputmode="numeric" name="c" [(ngModel)]="d.carbsMaxG" placeholder="—" />
                   <em>g</em>
                 </div>
               </label>
               <label class="field">
-                <span><i class="swatch" style="background: var(--c-fat)"></i>Lipides max</span>
+                <span><i class="swatch" style="background: var(--c-fat)"></i>{{ 'Lipides max' | t }}</span>
                 <div class="input-suffix">
                   <input class="input" type="number" inputmode="numeric" name="l" [(ngModel)]="d.fatMaxG" placeholder="—" />
                   <em>g</em>
@@ -145,32 +145,32 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
             </div>
             @if (proteinHint(); as p) {
               <p class="help">
-                Repère courant en perte de poids : ~1,8 g/kg.
-                <button type="button" class="btn ghost" (click)="d.proteinMinG = p">Utiliser {{ p }} g</button>
+                {{ 'Repère courant en perte de poids : ~1,8 g/kg.' | t }}
+                <button type="button" class="btn ghost" (click)="d.proteinMinG = p">{{ 'Utiliser {n} g' | t: { n: p } }}</button>
               </p>
             }
           </section>
         }
         @case (4) {
           <section class="step" animate.enter="step-in">
-            <h1 class="large-title">C'est prêt</h1>
+            <h1 class="large-title">{{ "C'est prêt" | t }}</h1>
             <div class="recap card">
               <app-activity-rings [data]="previewRings()" [size]="128" />
               <ul>
-                <li><i class="swatch" style="background: var(--c-calories)"></i>Calories ≤ <b>{{ fmt0(d.dailyCaloriesMax) }}</b> kcal</li>
-                <li><i class="swatch" style="background: var(--c-protein)"></i>Protéines ≥ <b>{{ fmt0(d.proteinMinG) }}</b> g</li>
-                <li><i class="swatch" style="background: var(--c-fiber)"></i>Fibres ≥ <b>{{ fmt0(d.fiberMinG) }}</b> g</li>
-                <li><i class="swatch" style="background: var(--c-burned)"></i>Actives ≥ <b>{{ fmt0(d.activeCaloriesGoal) }}</b> kcal</li>
-                <li><i class="swatch" style="background: var(--c-steps)"></i>Pas ≥ <b>{{ fmt0(d.stepsGoal) }}</b></li>
+                <li><i class="swatch" style="background: var(--c-calories)"></i>{{ 'Calories' | t }} ≤ <b>{{ fmt0(d.dailyCaloriesMax) }}</b> kcal</li>
+                <li><i class="swatch" style="background: var(--c-protein)"></i>{{ 'Protéines' | t }} ≥ <b>{{ fmt0(d.proteinMinG) }}</b> g</li>
+                <li><i class="swatch" style="background: var(--c-fiber)"></i>{{ 'Fibres' | t }} ≥ <b>{{ fmt0(d.fiberMinG) }}</b> g</li>
+                <li><i class="swatch" style="background: var(--c-burned)"></i>{{ 'Actives' | t }} ≥ <b>{{ fmt0(d.activeCaloriesGoal) }}</b> kcal</li>
+                <li><i class="swatch" style="background: var(--c-steps)"></i>{{ 'Pas' | t }} ≥ <b>{{ fmt0(d.stepsGoal) }}</b></li>
               </ul>
             </div>
             <div class="list" style="margin-top: 16px">
-              <div class="list-row"><span class="muted">Poids de départ</span><b class="end">{{ fmt1(d.initialWeightKg) }} kg</b></div>
+              <div class="list-row"><span class="muted">{{ 'Poids de départ' | t }}</span><b class="end">{{ fmt1(d.initialWeightKg) }} kg</b></div>
               @if (d.targetWeightKg) {
-                <div class="list-row"><span class="muted">Objectif</span><b class="end">{{ fmt1(d.targetWeightKg) }} kg</b></div>
+                <div class="list-row"><span class="muted">{{ 'Objectif' | t }}</span><b class="end">{{ fmt1(d.targetWeightKg) }} kg</b></div>
               }
               @if (d.maintenanceCalories) {
-                <div class="list-row"><span class="muted">Dépense hors sport</span><b class="end">{{ fmt0(d.maintenanceCalories) }} kcal</b></div>
+                <div class="list-row"><span class="muted">{{ 'Dépense hors sport' | t }}</span><b class="end">{{ fmt0(d.maintenanceCalories) }} kcal</b></div>
               }
             </div>
             @if (error()) {
@@ -182,10 +182,10 @@ const STEPS = ['Bienvenue', 'Poids', 'Énergie', 'Nutriments', 'Récapitulatif']
 
       <footer>
         @if (step() > 0) {
-          <button type="button" class="btn secondary" (click)="back()">Retour</button>
+          <button type="button" class="btn secondary" (click)="back()">{{ 'Retour' | t }}</button>
         }
         <button type="button" class="btn" [disabled]="!canContinue() || saving()" (click)="next()">
-          {{ step() === steps.length - 1 ? (saving() ? 'Enregistrement…' : 'Commencer') : 'Continuer' }}
+          {{ (step() === steps.length - 1 ? (saving() ? 'Enregistrement…' : 'Commencer') : 'Continuer') | t }}
         </button>
       </footer>
     </main>

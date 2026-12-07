@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AchievementsStore } from '../../core/achievements-store';
+import { TPipe } from '../../core/i18n/i18n';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
 import { ViewContext } from '../../core/view-context';
@@ -31,7 +32,7 @@ const COMPACT_AFTER = 120;
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, EntryEditor, Celebration, RingBurst],
+  imports: [RouterOutlet, RouterLink, EntryEditor, Celebration, RingBurst, TPipe],
   host: { '(window:scroll)': 'onScroll()' },
   template: `
     <div class="edge top" aria-hidden="true"></div>
@@ -39,10 +40,10 @@ const COMPACT_AFTER = 120;
     @if (view.viewed(); as v) {
       <div class="viewing glass" role="status">
         <span class="who">
-          <b>Suivi de {{ v.displayName }}</b>
-          <small>{{ v.permission === 'readWrite' ? 'Consultation et saisie' : 'Consultation seule' }}</small>
+          <b>{{ 'Suivi de {name}' | t: { name: v.displayName } }}</b>
+          <small>{{ (v.permission === 'readWrite' ? 'Consultation et saisie' : 'Consultation seule') | t }}</small>
         </span>
-        <button type="button" class="back" (click)="backToMine()">Mon suivi</button>
+        <button type="button" class="back" (click)="backToMine()">{{ 'Mon suivi' | t }}</button>
       </div>
     }
 
@@ -56,7 +57,7 @@ const COMPACT_AFTER = 120;
       [class.lit]="lit()"
       [style.--mx.px]="light().x"
       [style.--my.px]="light().y"
-      aria-label="Navigation principale"
+      [attr.aria-label]="'Navigation principale' | t"
       (pointermove)="follow($event)"
       (pointerleave)="lit.set(false)"
     >
@@ -100,9 +101,9 @@ const COMPACT_AFTER = 120;
                 <i class="badge" aria-hidden="true">{{ store.pendingShareRequests() }}</i>
               }
             </span>
-            <span class="label">{{ t.label }}</span>
+            <span class="label">{{ t.label | t }}</span>
             @if (t.icon === 'profile' && store.pendingShareRequests() > 0) {
-              <span class="sr-only">, {{ store.pendingShareRequests() }} demande(s) de partage</span>
+              <span class="sr-only">, {{ '{n} demande(s) de partage' | t: { n: store.pendingShareRequests() } }}</span>
             }
           </a>
         }

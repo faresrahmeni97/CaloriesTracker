@@ -2,6 +2,7 @@ using CaloriesTracker.Application.Dtos.Goals;
 using CaloriesTracker.Application.Exceptions;
 using CaloriesTracker.Application.Interfaces.Repositories;
 using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Localization;
 using CaloriesTracker.Application.Mappings;
 using CaloriesTracker.Domain.Entities;
 
@@ -16,7 +17,7 @@ public sealed class GoalsService(
     public async Task<GoalsDto> GetAsync(Guid userId, CancellationToken ct = default)
     {
         var g = await goals.GetByUserIdAsync(userId, ct)
-                ?? throw new NotFoundException("Aucun objectif défini : terminez l'onboarding.");
+                ?? throw new NotFoundException(Lang.T("Aucun objectif défini : terminez l'onboarding.", "No goals set: finish onboarding."));
         return g.ToDto();
     }
 

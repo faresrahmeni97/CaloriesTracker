@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/models.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
@@ -42,6 +43,8 @@ const _periods = [
   (StatsPeriod.sixMonths, '6M'),
   (StatsPeriod.year, 'A'),
 ];
+
+const _periodsEn = {StatsPeriod.week: 'W', StatsPeriod.month: 'M', StatsPeriod.sixMonths: '6M', StatsPeriod.year: 'Y'};
 
 const _previous = {
   StatsPeriod.week: 'vs sem. préc.',
@@ -168,7 +171,7 @@ class _TrendsPageState extends State<TrendsPage> {
     final logged = sum.daysLogged;
     double ratio(num v) => logged > 0 ? v / logged : 0;
     List<double?> series(double Function(StatsBucket) f) => s.buckets.map((b) => b.daysLogged > 0 ? f(b) : null).toList();
-    final vs = _previous[s.period]!;
+    final vs = tr(_previous[s.period]!);
 
     /// Évolution par rapport à la période précédente, verte si elle va dans le bon sens.
     KpiDelta? delta(double cur, double? before, String better) {
@@ -179,35 +182,35 @@ class _TrendsPageState extends State<TrendsPage> {
     }
 
     return [
-      Kpi(key: 'cap', icon: KpiIcon.cap, label: 'Sous le plafond', value: sum.daysUnderCalorieMax.toDouble(), unit: '/ $logged j', hint: '≤ ${n0(g?.dailyCaloriesMax)} kcal', ratio: ratio(sum.daysUnderCalorieMax), color: C.calories),
-      Kpi(key: 'protein', icon: KpiIcon.protein, label: 'Protéines atteintes', value: sum.daysProteinGoalMet.toDouble(), unit: '/ $logged j', hint: '≥ ${n0(g?.proteinMinG)} g', ratio: ratio(sum.daysProteinGoalMet), color: C.protein),
-      Kpi(key: 'fiber', icon: KpiIcon.fiber, label: 'Fibres atteintes', value: sum.daysFiberGoalMet.toDouble(), unit: '/ $logged j', hint: '≥ ${n0(g?.fiberMinG)} g', ratio: ratio(sum.daysFiberGoalMet), color: C.fiber),
-      Kpi(key: 'burn-goal', icon: KpiIcon.flame, label: 'Objectif actif', value: sum.daysBurnGoalMet.toDouble(), unit: '/ $logged j', hint: '≥ ${n0(g?.activeCaloriesGoal)} kcal', ratio: ratio(sum.daysBurnGoalMet), color: C.burned),
-      Kpi(key: 'steps-goal', icon: KpiIcon.steps, label: 'Objectif de pas', value: sum.daysStepsGoalMet.toDouble(), unit: '/ ${sum.daysWithSteps} j', hint: '≥ ${n0(g?.stepsGoal)} pas', ratio: sum.daysWithSteps > 0 ? sum.daysStepsGoalMet / sum.daysWithSteps : 0, color: C.steps),
+      Kpi(key: 'cap', icon: KpiIcon.cap, label: tr('Sous le plafond'), value: sum.daysUnderCalorieMax.toDouble(), unit: '/ $logged j', hint: '≤ ${n0(g?.dailyCaloriesMax)} kcal', ratio: ratio(sum.daysUnderCalorieMax), color: C.calories),
+      Kpi(key: 'protein', icon: KpiIcon.protein, label: tr('Protéines atteintes'), value: sum.daysProteinGoalMet.toDouble(), unit: '/ $logged j', hint: '≥ ${n0(g?.proteinMinG)} g', ratio: ratio(sum.daysProteinGoalMet), color: C.protein),
+      Kpi(key: 'fiber', icon: KpiIcon.fiber, label: tr('Fibres atteintes'), value: sum.daysFiberGoalMet.toDouble(), unit: '/ $logged j', hint: '≥ ${n0(g?.fiberMinG)} g', ratio: ratio(sum.daysFiberGoalMet), color: C.fiber),
+      Kpi(key: 'burn-goal', icon: KpiIcon.flame, label: tr('Objectif actif'), value: sum.daysBurnGoalMet.toDouble(), unit: '/ $logged j', hint: '≥ ${n0(g?.activeCaloriesGoal)} kcal', ratio: ratio(sum.daysBurnGoalMet), color: C.burned),
+      Kpi(key: 'steps-goal', icon: KpiIcon.steps, label: tr('Objectif de pas'), value: sum.daysStepsGoalMet.toDouble(), unit: '/ ${sum.daysWithSteps} j', hint: '≥ ${n0(g?.stepsGoal)} pas', ratio: sum.daysWithSteps > 0 ? sum.daysStepsGoalMet / sum.daysWithSteps : 0, color: C.steps),
       // Moyennes par jour saisi (pas : par jour où ils ont été saisis) ; le total de la période passe en légende.
       Kpi(
-        key: 'avg-eaten', icon: KpiIcon.fork, label: 'Moyenne mangée', value: sum.avgCaloriesEaten, unit: 'kcal/j', hint: '${n0(sum.totalCaloriesEaten)} kcal au total', color: C.calories,
+        key: 'avg-eaten', icon: KpiIcon.fork, label: tr('Moyenne mangée'), value: sum.avgCaloriesEaten, unit: tr('kcal/j'), hint: '${n0(sum.totalCaloriesEaten)} kcal au total', color: C.calories,
         spark: KpiSpark(values: series((b) => b.caloriesEaten), goal: g?.dailyCaloriesMax, better: 'low'),
         delta: delta(sum.avgCaloriesEaten, prev?.avgCaloriesEaten, 'low'),
       ),
       Kpi(
-        key: 'avg-burned', icon: KpiIcon.flame, label: 'Moyenne brûlée', value: sum.avgCaloriesBurned, unit: 'kcal/j', hint: '${n0(sum.totalCaloriesBurned)} kcal au total', color: C.burned,
+        key: 'avg-burned', icon: KpiIcon.flame, label: tr('Moyenne brûlée'), value: sum.avgCaloriesBurned, unit: tr('kcal/j'), hint: '${n0(sum.totalCaloriesBurned)} kcal au total', color: C.burned,
         spark: KpiSpark(values: series((b) => b.caloriesBurned), goal: g?.activeCaloriesGoal, better: 'high'),
         delta: delta(sum.avgCaloriesBurned, prev?.avgCaloriesBurned, 'high'),
       ),
       Kpi(
-        key: 'avg-steps', icon: KpiIcon.steps, label: 'Moyenne de pas', value: sum.avgSteps, unit: 'pas/j', hint: '${n0(sum.totalSteps)} pas au total', color: C.steps,
+        key: 'avg-steps', icon: KpiIcon.steps, label: tr('Moyenne de pas'), value: sum.avgSteps, unit: tr('pas/j'), hint: '${n0(sum.totalSteps)} pas au total', color: C.steps,
         spark: KpiSpark(values: s.buckets.map<double?>((b) => b.steps > 0 ? b.steps : null).toList(), goal: g?.stepsGoal, better: 'high'),
         delta: delta(sum.avgSteps, prev?.avgSteps, 'high'),
       ),
       Kpi(
-        key: 'net', icon: KpiIcon.balance, label: 'Bilan net moyen', value: sum.avgNetCalories, unit: 'kcal', hint: 'Mangées − actives, par jour', color: C.carbs,
+        key: 'net', icon: KpiIcon.balance, label: tr('Bilan net moyen'), value: sum.avgNetCalories, unit: 'kcal', hint: tr('Mangées − actives, par jour'), color: C.carbs,
         spark: KpiSpark(values: series((b) => b.netCalories < 0 ? 0 : b.netCalories), better: 'low'),
         delta: delta(sum.avgNetCalories, prev?.avgNetCalories, 'low'),
       ),
       if (sum.estimatedDeficitKcal != null)
-        Kpi(key: 'deficit', icon: KpiIcon.down, label: 'Déficit estimé', value: sum.estimatedDeficitKcal, unit: 'kcal', signed: true, hint: '≈ ${n1(sum.estimatedFatLossKg)} kg de graisse', color: C.ok),
-      Kpi(key: 'streak', icon: KpiIcon.streak, label: 'Série en cours', value: s.currentStreakDays.toDouble(), unit: 'jours', hint: "Jours saisis d'affilée", color: const Color(0xFFFF9F0A)),
+        Kpi(key: 'deficit', icon: KpiIcon.down, label: tr('Déficit estimé'), value: sum.estimatedDeficitKcal, unit: 'kcal', signed: true, hint: '≈ ${n1(sum.estimatedFatLossKg)} kg de graisse', color: C.ok),
+      Kpi(key: 'streak', icon: KpiIcon.streak, label: tr('Série en cours'), value: s.currentStreakDays.toDouble(), unit: tr('jours'), hint: tr("Jours saisis d'affilée"), color: const Color(0xFFFF9F0A)),
     ];
   }
 
@@ -223,9 +226,9 @@ class _TrendsPageState extends State<TrendsPage> {
       },
       topExtra: _store.isOther ? 56 : 0,
       children: [
-        const LargeTitle('Tendances'),
+        LargeTitle(tr('Tendances')),
         Segmented<StatsPeriod>(
-          options: [for (final p in _periods) (p.$1, p.$2)],
+          options: [for (final p in _periods) (p.$1, I18n.instance.isEnglish ? _periodsEn[p.$1]! : p.$2)],
           value: _period,
           onChanged: (p) {
             if (p == _period) return;
@@ -236,9 +239,9 @@ class _TrendsPageState extends State<TrendsPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(0, 14, 0, 10),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            IconBtn('‹', onTap: () => _move(-1), label: 'Période précédente'),
+            IconBtn('‹', onTap: () => _move(-1), label: tr('Période précédente')),
             Text(_rangeLabel(), style: const TextStyle(fontWeight: FontWeight.w600)),
-            IconBtn('›', onTap: _isCurrent ? null : () => _move(1), label: 'Période suivante'),
+            IconBtn('›', onTap: _isCurrent ? null : () => _move(1), label: tr('Période suivante')),
           ]),
         ),
         SizedBox(
@@ -267,7 +270,7 @@ class _TrendsPageState extends State<TrendsPage> {
                     AnimatedDefaultTextStyle(
                       duration: const Duration(milliseconds: 200),
                       style: TextStyle(fontSize: 14, color: on ? C.text : C.text2, fontWeight: on ? FontWeight.w600 : FontWeight.w400),
-                      child: Text(mm.label),
+                      child: Text(tr(mm.label)),
                     ),
                   ]),
                 ),
@@ -288,32 +291,32 @@ class _TrendsPageState extends State<TrendsPage> {
                     BarPoint(
                       key: s.buckets[i].start,
                       axisLabel: _axisLabel(s.buckets[i], i, s),
-                      title: _bucketTitle(s.buckets[i], s) + (s.granularity != 'day' && s.buckets[i].daysLogged > 0 ? ' · ${s.buckets[i].daysLogged} j saisis' : ''),
+                      title: _bucketTitle(s.buckets[i], s) + (s.granularity != 'day' && s.buckets[i].daysLogged > 0 ? ' · ${tr('{n} j saisis', {'n': s.buckets[i].daysLogged})}' : ''),
                       value: m.value(s.buckets[i]),
                       hasData: s.buckets[i].daysLogged > 0,
                     ),
                 ],
                 color: m.color,
-                unit: m.unit,
+                unit: tr(m.unit),
                 decimals: m.decimals,
                 goal: m.goal(goals),
-                goalLabel: m.goalLabel,
-                valueLabel: m.label + (s.granularity == 'day' ? '' : ' · moyenne/jour'),
-                summaryLabel: 'Moyenne par jour saisi',
+                goalLabel: tr(m.goalLabel),
+                valueLabel: tr(m.label) + (s.granularity == 'day' ? '' : ' · ${tr('moyenne/jour')}'),
+                summaryLabel: tr('Moyenne par jour saisi'),
                 summaryValue: s.summary.daysLogged > 0 ? m.avg(s) : null,
                 rangeLabel: _rangeLabel(),
               ),
             ),
           ),
-          SectionTitle('Points clés', small: '${s.summary.daysLogged} / ${s.summary.daysInPeriod} jours saisis'),
+          SectionTitle(tr('Points clés'), small: '${s.summary.daysLogged} / ${s.summary.daysInPeriod} jours saisis'),
           // Recréées à chaque période : les animations d'entrée se rejouent quand on change de semaine ou de mois.
           KeyedSubtree(key: ValueKey('${s.from}${s.period.name}'), child: _kpiGrid(_kpis(s))),
           if (s.summary.daysLogged > 0) ...[
-            const SectionTitle('Répartition des calories'),
+            SectionTitle(tr('Répartition des calories')),
             MacroCard(key: ValueKey('macro${s.from}${s.period.name}'), summary: s.summary, goals: goals),
           ],
           if (s.weight != null) ...[
-            const SectionTitle('Poids'),
+            SectionTitle(tr('Poids')),
             WeightCard(
               key: ValueKey('weight${s.from}${s.period.name}'),
               weight: s.weight!,

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
@@ -128,23 +129,23 @@ class _SummaryPageState extends State<SummaryPage> {
     final a = _store.achievements.data;
     final isToday = _store.selectedDate == _today;
     if (e == null) {
-      return isToday ? const _Motivation('info', 'Nouvelle journée', 'Saisissez vos repas pour remplir les anneaux et garder votre série.') : null;
+      return isToday ? _Motivation('info', tr('Nouvelle journée'), tr('Saisissez vos repas pour remplir les anneaux et garder votre série.')) : null;
     }
     final perfect = g != null && e.caloriesEaten > 0 && e.caloriesEaten <= g.dailyCaloriesMax && e.proteinG >= g.proteinMinG && e.fiberG >= g.fiberMinG;
     final r = _burnRatio;
-    if (perfect && r >= 1) return const _Motivation('ok', 'Journée parfaite', "Les trois anneaux sont fermés et l'objectif actif est atteint.");
-    if (r >= 2) return _Motivation('fire', burnLevel(r).label, '${n0(r * 100)} % de votre objectif actif. Vous êtes en feu !');
-    if (perfect) return const _Motivation('ok', 'Anneaux fermés', 'Calories, protéines et fibres : les trois objectifs sont tenus.');
+    if (perfect && r >= 1) return _Motivation('ok', tr('Journée parfaite'), tr("Les trois anneaux sont fermés et l'objectif actif est atteint."));
+    if (r >= 2) return _Motivation('fire', tr(burnLevel(r).label), tr('{n} % de votre objectif actif. Vous êtes en feu !', {'n': n0(r * 100)}));
+    if (perfect) return _Motivation('ok', tr('Anneaux fermés'), tr('Calories, protéines et fibres : les trois objectifs sont tenus.'));
     final near = (a?.badges ?? []).where((b) => !b.earned && progressOf(b) >= 0.6).toList()..sort((x, y) => progressOf(y).compareTo(progressOf(x)));
-    if (near.isNotEmpty) return _Motivation('info', 'Bientôt « ${near.first.title} »', '${remainingText(near.first)} pour décrocher ce trophée.');
-    if (a != null && a.currentStreak >= 3 && isToday) return _Motivation('fire', 'Série de ${a.currentStreak} jours', 'Revenez demain pour la prolonger.');
+    if (near.isNotEmpty) return _Motivation('info', tr('Bientôt « {title} »', {'title': near.first.title}), tr('{rest} pour décrocher ce trophée.', {'rest': remainingText(near.first)}));
+    if (a != null && a.currentStreak >= 3 && isToday) return _Motivation('fire', tr('Série de {n} jours', {'n': a.currentStreak}), tr('Revenez demain pour la prolonger.'));
     if (g != null) {
       final burnLeft = g.activeCaloriesGoal - e.caloriesBurned;
-      if (burnLeft > 0) return _Motivation('info', 'Allumez la flamme', 'Encore ${n0(burnLeft)} kcal actives pour atteindre votre objectif.');
+      if (burnLeft > 0) return _Motivation('info', tr('Allumez la flamme'), tr('Encore {n} kcal actives pour atteindre votre objectif.', {'n': n0(burnLeft)}));
       final stepsLeft = g.stepsGoal - (e.steps ?? 0);
-      if (stepsLeft > 0 && isToday) return _Motivation('info', 'En marche', 'Encore ${n0(stepsLeft)} pas pour atteindre vos ${n0(g.stepsGoal)} pas.');
+      if (stepsLeft > 0 && isToday) return _Motivation('info', tr('En marche'), tr('Encore {n} pas pour atteindre vos {goal} pas.', {'n': n0(stepsLeft), 'goal': n0(g.stepsGoal)}));
       final protLeft = g.proteinMinG - e.proteinG;
-      if (protLeft > 0) return _Motivation('info', 'Presque', "Encore ${n1(protLeft)} g de protéines pour fermer l'anneau Protéines.");
+      if (protLeft > 0) return _Motivation('info', tr('Presque'), tr("Encore {n} g de protéines pour fermer l'anneau Protéines.", {'n': n1(protLeft)}));
     }
     return null;
   }
@@ -169,7 +170,7 @@ class _SummaryPageState extends State<SummaryPage> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(formatLongDay(selected).toUpperCase(), style: T.eyebrow),
-              const LargeTitle('Résumé'),
+              LargeTitle(tr('Résumé')),
             ]),
           ),
           Pressable(
@@ -189,11 +190,11 @@ class _SummaryPageState extends State<SummaryPage> {
         Padding(
           padding: const EdgeInsets.only(top: 12, bottom: 16),
           child: Row(children: [
-            IconBtn('‹', onTap: () => _shiftWeek(-7), label: 'Semaine précédente'),
+            IconBtn('‹', onTap: () => _shiftWeek(-7), label: tr('Semaine précédente')),
             const SizedBox(width: 6),
             Expanded(child: Row(children: [for (var i = 0; i < 7; i++) Expanded(child: _dayCell(addDays(_weekStart, i), selected, goals))])),
             const SizedBox(width: 6),
-            IconBtn('›', onTap: isCurrentWeek ? null : () => _shiftWeek(7), label: 'Semaine suivante'),
+            IconBtn('›', onTap: isCurrentWeek ? null : () => _shiftWeek(7), label: tr('Semaine suivante')),
           ]),
         ),
 
@@ -248,10 +249,10 @@ class _SummaryPageState extends State<SummaryPage> {
       content = LayoutBuilder(builder: (context, box) {
         final narrow = box.maxWidth < 330;
         final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Aucune saisie', style: T.valueLg),
+          Text(tr('Aucune saisie'), style: T.valueLg),
           const SizedBox(height: 6),
-          Text(canWrite ? 'Collez le résumé de Claude ou saisissez vos totaux.' : "Rien n'a été saisi ce jour-là.", style: T.muted),
-          if (canWrite) ...[const SizedBox(height: 10), AppButton('Saisir la journée', full: false, onPressed: _edit)],
+          Text(canWrite ? tr('Collez le résumé de Claude ou saisissez vos totaux.') : tr("Rien n'a été saisi ce jour-là."), style: T.muted),
+          if (canWrite) ...[SizedBox(height: 10), AppButton(tr('Saisir la journée'), full: false, onPressed: _edit)],
         ]);
         final r = ActivityRings(data: rings, size: 150);
         return narrow
@@ -266,9 +267,9 @@ class _SummaryPageState extends State<SummaryPage> {
         final protLeft = g.proteinMinG - entry.proteinG;
         final fibLeft = g.fiberMinG - entry.fiberG;
         rows.addAll([
-          _legend('Calories', C.calories, entry.caloriesEaten, n0(g.dailyCaloriesMax), 'kcal', kcalLeft >= 0 ? 'Reste ${n0(kcalLeft)} kcal' : 'Dépassement de ${n0(-kcalLeft)} kcal', bad: kcalLeft < 0, ok: kcalLeft >= 0),
-          _legend('Protéines', C.protein, entry.proteinG, n0(g.proteinMinG), 'g', protLeft > 0 ? 'Manque ${n1(protLeft)} g' : 'Objectif atteint', ok: protLeft <= 0),
-          _legend('Fibres', C.fiber, entry.fiberG, n0(g.fiberMinG), 'g', fibLeft > 0 ? 'Manque ${n1(fibLeft)} g' : 'Objectif atteint', ok: fibLeft <= 0),
+          _legend(tr('Calories'), C.calories, entry.caloriesEaten, n0(g.dailyCaloriesMax), 'kcal', kcalLeft >= 0 ? tr('Reste {n} kcal', {'n': n0(kcalLeft)}) : tr('Dépassement de {n} kcal', {'n': n0(-kcalLeft)}), bad: kcalLeft < 0, ok: kcalLeft >= 0),
+          _legend(tr('Protéines'), C.protein, entry.proteinG, n0(g.proteinMinG), 'g', protLeft > 0 ? tr('Manque {n} g', {'n': n1(protLeft)}) : tr('Objectif atteint'), ok: protLeft <= 0),
+          _legend(tr('Fibres'), C.fiber, entry.fiberG, n0(g.fiberMinG), 'g', fibLeft > 0 ? tr('Manque {n} g', {'n': n1(fibLeft)}) : tr('Objectif atteint'), ok: fibLeft <= 0),
         ]);
       }
       content = LayoutBuilder(builder: (context, box) {
@@ -297,7 +298,7 @@ class _SummaryPageState extends State<SummaryPage> {
                 alignment: Alignment.centerLeft,
                 child: Semantics(
                   button: true,
-                  label: 'Revoir l’animation des objectifs atteints',
+                  label: tr('Revoir l’animation des objectifs atteints'),
                   child: Pressable(
                     onTap: () {
                       if (entry != null && goals != null) {
@@ -392,15 +393,15 @@ class _SummaryPageState extends State<SummaryPage> {
         padding: const EdgeInsets.fromLTRB(16, 16, 104, 16),
         child: Stack(clipBehavior: Clip.none, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Eyebrow('Actives brûlées', swatch: C.burned),
+            Eyebrow(tr('Actives brûlées'), swatch: C.burned),
             CountUnit(value: e.caloriesBurned, unit: 'kcal'),
             const SizedBox(height: 8),
             Meter(value: g == null || g.activeCaloriesGoal <= 0 ? 0 : e.caloriesBurned / g.activeCaloriesGoal, color: C.burned),
             const SizedBox(height: 4),
             Text.rich(
               TextSpan(children: [
-                TextSpan(text: burnLevel(burnRatio).label, style: const TextStyle(color: C.burned, fontWeight: FontWeight.w600)),
-                TextSpan(text: ' · ${n0(burnRatio * 100)} % de ${n0(g?.activeCaloriesGoal)} kcal'),
+                TextSpan(text: tr(burnLevel(burnRatio).label), style: const TextStyle(color: C.burned, fontWeight: FontWeight.w600)),
+                TextSpan(text: ' · ${tr('{pct} % de {goal} kcal', {'pct': n0(burnRatio * 100), 'goal': n0(g?.activeCaloriesGoal)})}'),
               ]),
               style: T.small,
             ),
@@ -416,7 +417,7 @@ class _SummaryPageState extends State<SummaryPage> {
         padding: const EdgeInsets.fromLTRB(16, 16, 84, 16),
         child: Stack(clipBehavior: Clip.none, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Eyebrow('Pas', swatch: C.steps),
+            Eyebrow(tr('Pas'), swatch: C.steps),
             if (e.steps != null) ...[
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                 CountUp(value: e.steps!.toDouble(), style: T.valueLg),
@@ -428,13 +429,13 @@ class _SummaryPageState extends State<SummaryPage> {
               Text.rich(
                 TextSpan(children: [
                   if (e.steps! >= stepsGoal) const TextSpan(text: '✓ ', style: TextStyle(color: C.ok, fontWeight: FontWeight.w700)),
-                  TextSpan(text: e.steps! >= stepsGoal ? 'Objectif atteint' : 'Encore ${n0(stepsGoal - e.steps!)} pas'),
+                  TextSpan(text: e.steps! >= stepsGoal ? tr('Objectif atteint') : tr('Encore {n} pas', {'n': n0(stepsGoal - e.steps!)})),
                 ]),
                 style: T.small,
               ),
             ] else ...[
               const Text('–', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: C.text3)),
-              Text(canWrite ? 'Touchez pour saisir vos pas' : 'Pas non saisis', style: T.small),
+              Text(canWrite ? tr('Touchez pour saisir vos pas') : tr('Pas non saisis'), style: T.small),
             ],
             // Moyenne des jours de la semaine affichée où les pas ont été saisis.
             if (w != null && w.daysWithSteps > 0)
@@ -442,8 +443,8 @@ class _SummaryPageState extends State<SummaryPage> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text.rich(
                   TextSpan(children: [
-                    const TextSpan(text: 'Moyenne semaine : '),
-                    TextSpan(text: '${n0(w.avgSteps)} pas/j', style: TextStyle(fontWeight: FontWeight.w600, color: w.avgSteps >= stepsGoal ? C.steps : C.text)),
+                    TextSpan(text: '${tr('Moyenne semaine :')} '),
+                    TextSpan(text: '${n0(w.avgSteps)} ${tr('pas/j')}', style: TextStyle(fontWeight: FontWeight.w600, color: w.avgSteps >= stepsGoal ? C.steps : C.text)),
                   ]),
                   style: const TextStyle(fontSize: 12, color: C.text2),
                 ),
@@ -455,34 +456,34 @@ class _SummaryPageState extends State<SummaryPage> {
     );
 
     final net = AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Eyebrow('Bilan net'),
+      Eyebrow(tr('Bilan net')),
       CountUnit(value: e.caloriesEaten - e.caloriesBurned, unit: 'kcal'),
       const SizedBox(height: 4),
-      const Text('Mangées − actives', style: T.small),
+      Text(tr('Mangées − actives'), style: T.small),
     ]));
     final def = deficit == null
         ? null
         : AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Eyebrow('Déficit estimé'),
+            Eyebrow(tr('Déficit estimé')),
             CountUnit(value: deficit, signed: true, unit: 'kcal'),
             const SizedBox(height: 4),
-            Text('≈ ${n1(deficit / 7.7)} g de graisse', style: T.small),
+            Text(tr('≈ {n} g de graisse', {'n': n1(deficit / 7.7)}), style: T.small),
           ]));
     final streak = AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Eyebrow('Série'),
-      CountUnit(value: (_stats?.currentStreakDays ?? 0).toDouble(), unit: 'jours'),
+      Eyebrow(tr('Série')),
+      CountUnit(value: (_stats?.currentStreakDays ?? 0).toDouble(), unit: tr('jours')),
       const SizedBox(height: 4),
-      const Text("Jours saisis d'affilée", style: T.small),
+      Text(tr("Jours saisis d'affilée"), style: T.small),
     ]));
     final weightCard = weight == null
         ? null
         : Pressable(
             onTap: () => _store.goToTab(1),
             child: AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Eyebrow('Poids'),
+              Eyebrow(tr('Poids')),
               CountUnit(value: weight.currentKg, decimals: 1, unit: 'kg'),
               const SizedBox(height: 4),
-              Text('${signed1(weight.changeSinceStartKg)} kg depuis le début', style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(tr('{n} kg depuis le début', {'n': signed1(weight.changeSinceStartKg)}), style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis),
             ])),
           );
 
@@ -492,10 +493,10 @@ class _SummaryPageState extends State<SummaryPage> {
     final next = (a?.badges ?? []).where((b) => !b.earned).toList()..sort((x, y) => progressOf(y).compareTo(progressOf(x)));
 
     final macros = [
-      _Macro('Protéines', C.protein, e.proteinG, g?.proteinMinG, true),
-      _Macro('Glucides', C.carbs, e.carbsG, g?.carbsMaxG, false),
-      _Macro('Lipides', C.fat, e.fatG, g?.fatMaxG, false),
-      _Macro('Fibres', C.fiber, e.fiberG, g?.fiberMinG, true),
+      _Macro(tr('Protéines'), C.protein, e.proteinG, g?.proteinMinG, true),
+      _Macro(tr('Glucides'), C.carbs, e.carbsG, g?.carbsMaxG, false),
+      _Macro(tr('Lipides'), C.fat, e.fatG, g?.fatMaxG, false),
+      _Macro(tr('Fibres'), C.fiber, e.fiberG, g?.fiberMinG, true),
     ];
     final maxMacro = math.max(1.0, macros.map((m) => m.value).reduce(math.max));
 
@@ -505,11 +506,11 @@ class _SummaryPageState extends State<SummaryPage> {
       _gap(_grid2(halves)),
 
       if (a != null) ...[
-        SectionTitle('Trophées', trailing: AppButton('Tout afficher', style: BtnStyle.ghost, onPressed: () => _store.goToTab(3))),
+        SectionTitle(tr('Trophées'), trailing: AppButton(tr('Tout afficher'), style: BtnStyle.ghost, onPressed: () => _store.goToTab(3))),
         Pressable(
           onTap: () => _store.goToTab(3),
           child: Semantics(
-            label: 'Trophées : ${a.earnedCount} sur ${a.totalCount}',
+            label: tr('Trophées : {n} sur {total}', {'n': a.earnedCount, 'total': a.totalCount}),
             child: AppCard(
               child: Row(children: [
                 SizedBox(
@@ -527,10 +528,10 @@ class _SummaryPageState extends State<SummaryPage> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text.rich(TextSpan(children: [
                       TextSpan(text: '${a.earnedCount}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                      TextSpan(text: ' sur ${a.totalCount}', style: const TextStyle(color: C.text2)),
+                      TextSpan(text: ' ${tr('sur {n}', {'n': a.totalCount})}', style: const TextStyle(color: C.text2)),
                     ])),
                     if (next.isNotEmpty) ...[
-                      Padding(padding: const EdgeInsets.only(top: 4), child: Text('Prochain : ${next.first.title}', style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('Prochain : {title}', {'title': next.first.title}), style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis)),
                       Padding(padding: const EdgeInsets.only(top: 4), child: Meter(value: progressOf(next.first), color: artOf(next.first).to)),
                     ],
                   ]),
@@ -541,7 +542,7 @@ class _SummaryPageState extends State<SummaryPage> {
         ),
       ],
 
-      const SectionTitle('Nutriments'),
+      SectionTitle(tr('Nutriments')),
       AppCard(
         child: Column(children: [
           for (var i = 0; i < macros.length; i++) ...[
@@ -551,9 +552,9 @@ class _SummaryPageState extends State<SummaryPage> {
         ]),
       ),
 
-      SectionTitle('Repas', trailing: canWrite ? AppButton('Modifier', style: BtnStyle.ghost, onPressed: _edit) : null),
+      SectionTitle(tr('Repas'), trailing: canWrite ? AppButton(tr('Modifier'), style: BtnStyle.ghost, onPressed: _edit) : null),
       AppCard(
-        child: (e.description != null && e.description!.isNotEmpty) ? MealTable(text: e.description) : const Text('Pas de détail pour cette journée.', style: T.muted),
+        child: (e.description != null && e.description!.isNotEmpty) ? MealTable(text: e.description) : Text(tr('Pas de détail pour cette journée.'), style: T.muted),
       ),
     ];
   }

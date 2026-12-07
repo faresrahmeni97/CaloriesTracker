@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { TPipe } from '../core/i18n/i18n';
 
 /**
  * Feuille modale iOS en Liquid Glass (variante dense, lisible pour du texte) : flotte au-dessus du bas
@@ -7,13 +8,14 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 @Component({
   selector: 'app-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TPipe],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" animate.enter="fade-in" animate.leave="fade-out" (click)="closed.emit()"></div>
     <section class="sheet glass strong" role="dialog" aria-modal="true" [attr.aria-label]="title()" animate.enter="sheet-in" animate.leave="sheet-out">
       <div class="grabber"></div>
       <header>
-        <button type="button" class="btn ghost" (click)="closed.emit()">{{ cancelLabel() }}</button>
+        <button type="button" class="btn ghost" (click)="closed.emit()">{{ cancelLabel() || ('Annuler' | t) }}</button>
         <h2>{{ title() }}</h2>
         <span class="spacer"><ng-content select="[sheet-action]" /></span>
       </header>
@@ -115,6 +117,6 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 })
 export class Sheet {
   readonly title = input('');
-  readonly cancelLabel = input('Annuler');
+  readonly cancelLabel = input('');
   readonly closed = output<void>();
 }

@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api/models.dart';
+import '../core/i18n/i18n.dart';
 import '../core/stores.dart';
 import '../core/theme.dart';
 import 'badge_art.dart';
@@ -259,7 +260,7 @@ class _CelebrationState extends State<Celebration> with SingleTickerProviderStat
                           text(
                             0,
                             Text(
-                              (widget.item.replay ? 'Trophée' : (b.count > 1 ? 'Trophée regagné' : 'Nouveau trophée')).toUpperCase(),
+                              (widget.item.replay ? tr('Trophée') : (b.count > 1 ? tr('Trophée regagné') : tr('Nouveau trophée'))).toUpperCase(),
                               style: T.eyebrow.copyWith(color: C.burned),
                             ),
                           ),
@@ -310,7 +311,7 @@ class _CelebrationState extends State<Celebration> with SingleTickerProviderStat
                             0.1,
                             Text(b.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: C.text)),
                           ),
-                          if (b.count > 1) text(0.15, Padding(padding: const EdgeInsets.only(top: 4), child: Text('Obtenu ${b.count} fois', style: const TextStyle(fontWeight: FontWeight.w700, color: C.burned)))),
+                          if (b.count > 1) text(0.15, Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('Obtenu {n} fois', {'n': b.count}), style: const TextStyle(fontWeight: FontWeight.w700, color: C.burned)))),
                           text(
                             0.2,
                             Padding(
@@ -318,13 +319,13 @@ class _CelebrationState extends State<Celebration> with SingleTickerProviderStat
                               child: Text(b.description, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, color: C.text2)),
                             ),
                           ),
-                          text(0.3, ConstrainedBox(constraints: const BoxConstraints(maxWidth: 280), child: AppButton(widget.remaining > 0 ? 'Suivant' : 'Continuer', onPressed: widget.onNext))),
+                          text(0.3, ConstrainedBox(constraints: BoxConstraints(maxWidth: 280), child: AppButton(widget.remaining > 0 ? tr('Suivant') : tr('Continuer'), onPressed: widget.onNext))),
                           if (widget.remaining > 0)
                             text(
                               0.3,
                               Padding(
                                 padding: const EdgeInsets.only(top: 12),
-                                child: Text('Encore ${widget.remaining} ${widget.remaining > 1 ? 'trophées' : 'trophée'}', style: T.small),
+                                child: Text(tr(widget.remaining > 1 ? 'Encore {n} trophées' : 'Encore {n} trophée', {'n': widget.remaining}), style: T.small),
                               ),
                             ),
                         ],

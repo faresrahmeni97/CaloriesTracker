@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/api/models.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/charts.dart';
@@ -73,7 +73,7 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
     if (towards < 0.05) return null;
     final days = ((left / towards) * 7).round();
     if (days > 3 * 365) return null;
-    return DateFormat('d MMMM y', 'fr_FR').format(fromIso(addDays(_w.currentDate!, days)));
+    return dateFormat('d MMMM y').format(fromIso(addDays(_w.currentDate!, days)));
   }
 
   String _tone(double change) {
@@ -84,16 +84,16 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
   List<_Fact> get _facts {
     final facts = <_Fact>[];
     final period = _w.periodChangeKg;
-    facts.add(period == null ? const _Fact('Sur la période', '—', '', 'pas de pesée', 'none') : _Fact('Sur la période', _signedKg(period), 'kg', 'pesées de la période', _tone(period)));
+    facts.add(period == null ? _Fact(tr('Sur la période'), '—', '', tr('pas de pesée'), 'none') : _Fact(tr('Sur la période'), _signedKg(period), 'kg', tr('pesées de la période'), _tone(period)));
     final rate = _rate;
-    facts.add(rate == null ? const _Fact('Rythme', '—', '', 'moins d’une semaine', 'none') : _Fact('Rythme', _signedKg(rate), 'kg/sem', 'depuis le début', _tone(rate)));
+    facts.add(rate == null ? _Fact(tr('Rythme'), '—', '', tr('moins d’une semaine'), 'none') : _Fact(tr('Rythme'), _signedKg(rate), tr('kg/sem'), tr('depuis le début'), _tone(rate)));
     final h = widget.goals?.heightCm;
     if (h != null && h > 0 && _w.currentKg != null) {
       final bmi = _w.currentKg! / math.pow(h / 100, 2);
-      final (hint, tone) = bmi < 18.5 ? ('maigreur', 'warn') : (bmi < 25 ? ('poids normal', 'ok') : (bmi < 30 ? ('surpoids', 'warn') : ('obésité', 'bad')));
-      facts.add(_Fact('IMC', n1(bmi), '', hint, tone));
+      final (hint, tone) = bmi < 18.5 ? (tr('maigreur'), 'warn') : (bmi < 25 ? (tr('poids normal'), 'ok') : (bmi < 30 ? (tr('surpoids'), 'warn') : (tr('obésité'), 'bad')));
+      facts.add(_Fact(tr('IMC'), n1(bmi), '', hint, tone));
     } else {
-      facts.add(const _Fact('IMC', '—', '', 'taille à renseigner', 'none'));
+      facts.add(_Fact(tr('IMC'), '—', '', tr('taille à renseigner'), 'none'));
     }
     return facts;
   }
@@ -134,9 +134,9 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
         Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Eyebrow('Poids actuel'),
+              Eyebrow(tr('Poids actuel')),
               CountUnit(value: started ? w.currentKg : 0, decimals: 1, unit: 'kg', style: T.valueXl),
-              if (w.currentDate != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Pesée du ${DateFormat('d MMM', 'fr_FR').format(fromIso(w.currentDate!))}', style: T.small)),
+              if (w.currentDate != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(tr('Pesée du {date}', {'date': dateFormat('d MMM').format(fromIso(w.currentDate!))}), style: T.small)),
             ]),
           ),
           if (change != null)
@@ -153,7 +153,7 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
                     const SizedBox(width: 8),
                     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${n1(change.abs())} kg', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.15, color: changeGood ? C.okSoft : C.badSoft)),
-                      Text('depuis le début', style: TextStyle(fontSize: 11, height: 1.15, color: (changeGood ? C.okSoft : C.badSoft).withValues(alpha: 0.85))),
+                      Text(tr('depuis le début'), style: TextStyle(fontSize: 11, height: 1.15, color: (changeGood ? C.okSoft : C.badSoft).withValues(alpha: 0.85))),
                     ]),
                   ]),
                 ),
@@ -186,7 +186,7 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text.rich(TextSpan(children: [
-                    const TextSpan(text: 'À ce rythme, objectif atteint vers le '),
+                    TextSpan(text: '${tr('À ce rythme, objectif atteint vers le')} '),
                     TextSpan(text: eta, style: const TextStyle(fontWeight: FontWeight.w700)),
                     const TextSpan(text: '.'),
                   ]), style: const TextStyle(fontSize: 14)),
@@ -206,7 +206,7 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
                   child: Row(children: [
                     Container(width: 16, height: 0, decoration: BoxDecoration(border: Border(top: BorderSide(color: C.text.withValues(alpha: 0.6), width: 1.5)))),
                     const SizedBox(width: 8),
-                    Text('Objectif : ${n1(w.targetKg)} kg', style: T.small),
+                    Text(tr('{label} : {value}', {'label': tr('Objectif'), 'value': '${n1(w.targetKg)} kg'}), style: T.small),
                   ]),
                 ),
             ]),
@@ -219,13 +219,13 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
             child: Row(children: [
               Svg('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8.5 9.5a5 5 0 0 1 7 0L12 13z"/>', size: 28, color: C.text2, stroke: 1.8),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Aucune pesée sur cette période', style: TextStyle(fontSize: 14)),
-                  Text('La courbe apparaît dès la première pesée.', style: TextStyle(fontSize: 12, color: C.text2)),
+                  Text(tr('Aucune pesée sur cette période'), style: const TextStyle(fontSize: 14)),
+                  Text(tr('La courbe apparaît dès la première pesée.'), style: const TextStyle(fontSize: 12, color: C.text2)),
                 ]),
               ),
-              if (widget.onAddWeight != null) AppButton('Peser', style: BtnStyle.secondary, full: false, onPressed: widget.onAddWeight),
+              if (widget.onAddWeight != null) AppButton(tr('Peser'), style: BtnStyle.secondary, full: false, onPressed: widget.onAddWeight),
             ]),
           ),
       ]),
@@ -272,7 +272,7 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
     return Padding(
       padding: const EdgeInsets.only(top: 44, bottom: 4),
       child: Semantics(
-        label: 'Départ ${n1(w.initialKg)} kg, actuel ${n1(w.currentKg)} kg, objectif ${n1(w.targetKg)} kg : ${_progress.round()} % du chemin.',
+        label: tr('Départ {start} kg, actuel {current} kg, objectif {target} kg : {pct} % du chemin.', {'start': n1(w.initialKg), 'current': n1(w.currentKg), 'target': n1(w.targetKg), 'pct': _progress.round()}),
         child: Column(children: [
           LayoutBuilder(builder: (context, box) {
             final width = box.maxWidth;
@@ -352,21 +352,21 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Départ', style: TextStyle(fontSize: 13, color: C.text2)),
+                Text(tr('Départ'), style: TextStyle(fontSize: 13, color: C.text2)),
                 Text('${n1(w.initialKg)} kg', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               ]),
             ),
             Column(children: [
               if (_reached)
-                const Text('Objectif atteint !', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.okSoft))
+                Text(tr('Objectif atteint !'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.okSoft))
               else ...[
-                Text('${_progress.round()} % du chemin', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                if (remaining != null) Text('plus que ${n1(remaining)} kg', style: const TextStyle(fontSize: 13, color: C.text2)),
+                Text(tr('{n} % du chemin', {'n': _progress.round()}), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                if (remaining != null) Text(tr('plus que {n} kg', {'n': n1(remaining)}), style: const TextStyle(fontSize: 13, color: C.text2)),
               ],
             ]),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                const Text('Objectif', style: TextStyle(fontSize: 13, color: C.text2)),
+                Text(tr('Objectif'), style: TextStyle(fontSize: 13, color: C.text2)),
                 Text('${n1(w.targetKg)} kg', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               ]),
             ),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/models.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
@@ -105,13 +106,13 @@ class _HistoryPageState extends State<HistoryPage> {
       onRefresh: _load,
       topExtra: _store.isOther ? 56 : 0,
       children: [
-        const LargeTitle('Journal'),
+        LargeTitle(tr('Journal')),
         Padding(
           padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            IconBtn('‹', onTap: () => _move(-1), label: 'Mois précédent'),
+            IconBtn('‹', onTap: () => _move(-1), label: tr('Mois précédent')),
             Text(formatMonth(_monthStart), style: const TextStyle(fontWeight: FontWeight.w600)),
-            IconBtn('›', onTap: _isCurrentMonth ? null : () => _move(1), label: 'Mois suivant'),
+            IconBtn('›', onTap: _isCurrentMonth ? null : () => _move(1), label: tr('Mois suivant')),
           ]),
         ),
         Padding(
@@ -121,7 +122,7 @@ class _HistoryPageState extends State<HistoryPage> {
               Expanded(
                 child: AppCard(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Eyebrow('Jours saisis'),
+                    Eyebrow(tr('Jours saisis')),
                     Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                       CountUp(value: _entries.length.toDouble(), style: T.valueLg),
                       Text(' / ${days.length}', style: T.unit.copyWith(fontSize: 14)),
@@ -133,8 +134,8 @@ class _HistoryPageState extends State<HistoryPage> {
               Expanded(
                 child: AppCard(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Eyebrow('Moyenne'),
-                    avg == null ? const Text('–', style: T.valueLg) : CountUnit(value: avg, unit: 'kcal'),
+                    Eyebrow(tr('Moyenne')),
+                    avg == null ? Text('–', style: T.valueLg) : CountUnit(value: avg, unit: 'kcal'),
                   ]),
                 ),
               ),
@@ -174,13 +175,13 @@ class _HistoryPageState extends State<HistoryPage> {
             Text(formatLongDay(date), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
             const SizedBox(height: 2),
             if (e == null)
-              const Text('Aucune saisie', style: T.small)
+              Text(tr('Aucune saisie'), style: T.small)
             else
               Text.rich(
                 TextSpan(children: [
                   TextSpan(text: n0(e.caloriesEaten), style: const TextStyle(color: C.text)),
                   if (over) const TextSpan(text: ' !', style: TextStyle(color: C.bad)),
-                  TextSpan(text: ' kcal · ${n0(e.caloriesBurned)} actives · ${n0(e.proteinG)} g prot.${e.steps != null ? ' · ${n0(e.steps)} pas' : ''}'),
+                  TextSpan(text: ' kcal · ${n0(e.caloriesBurned)} ${tr('actives')} · ${n0(e.proteinG)} ${tr('g prot.')}${e.steps != null ? ' · ${n0(e.steps)} ${tr('pas')}' : ''}'),
                 ]),
                 style: T.small,
                 maxLines: 1,

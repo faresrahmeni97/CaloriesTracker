@@ -9,7 +9,7 @@ namespace CaloriesTracker.Application.Mappings;
 public static class MappingExtensions
 {
     public static UserDto ToDto(this User user, bool onboardingCompleted) =>
-        new(user.Id, user.Email, user.DisplayName, user.Role.ToString(), onboardingCompleted, user.CreatedAt);
+        new(user.Id, user.Email, user.DisplayName, user.Role.ToString(), user.Language, onboardingCompleted, user.CreatedAt);
 
     public static GoalsDto ToDto(this UserGoals g) =>
         new(g.DailyCaloriesMax, g.ActiveCaloriesGoal, g.StepsGoal, g.MaintenanceCalories, g.ProteinMinG, g.FiberMinG,

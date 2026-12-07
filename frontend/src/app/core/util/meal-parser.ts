@@ -60,7 +60,7 @@ function columnIndex(header: string[]) {
 function classify(cells: string[], isHeader: boolean): MealRowKind {
   if (isHeader) return 'header';
   const first = cells[0] ?? '';
-  if (/sous[-\s]?total/i.test(first)) return 'subtotal';
+  if (/(?:sous|sub)[-\s]?total/i.test(first)) return 'subtotal';
   if (/^total/i.test(first)) return 'total';
   if (cells.slice(1).every(c => !c)) return 'section';
   return 'item';
@@ -137,11 +137,11 @@ export function extractTotals(text: string | null | undefined): ParsedTotals {
 
   if (result.fiberG == null) {
     const fiber =
-      text.match(/fibres?[^\n]*?[~≈]\s*(\d+(?:[.,]\d+)?)/i) ?? text.match(/fibres?[^\n]*?(\d+(?:[.,]\d+)?)\s*\/\s*\d+/i);
+      text.match(/fib(?:re|er)s?[^\n]*?[~≈]\s*(\d+(?:[.,]\d+)?)/i) ?? text.match(/fib(?:re|er)s?[^\n]*?(\d+(?:[.,]\d+)?)\s*\/\s*\d+/i);
     if (fiber) result.fiberG = parseNumber(fiber[1]);
   }
 
-  const burned = text.match(/(\d[\d\s  ]*)\s*kcal\s+(?:actives?\s+)?br[uû]l[ée]+s?/i);
+  const burned = text.match(/(\d[\d\s  ]*)\s*(?:active\s+)?kcal\s+(?:actives?\s+)?(?:br[uû]l[ée]+s?|burn(?:ed|t))/i);
   if (burned) result.caloriesBurned = parseNumber(burned[1]);
 
   // « 12 345 pas », « 8.500 steps » : séparateurs de milliers ignorés, sur une seule ligne.

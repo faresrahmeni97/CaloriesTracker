@@ -8,6 +8,8 @@ public class User : BaseEntity
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
+    /// <summary>Langue de l'interface : « fr » ou « en ».</summary>
+    public string Language { get; set; } = "fr";
     public UserRole Role { get; set; } = UserRole.User;
 
     public UserGoals? Goals { get; set; }

@@ -65,7 +65,7 @@ double? parseNumber(String? raw) {
 
 MealRowKind _classify(List<String> cells) {
   final first = cells.isNotEmpty ? cells[0] : '';
-  if (RegExp(r'sous[-\s]?total', caseSensitive: false).hasMatch(first)) return MealRowKind.subtotal;
+  if (RegExp(r'(?:sous|sub)[-\s]?total', caseSensitive: false).hasMatch(first)) return MealRowKind.subtotal;
   if (RegExp(r'^total', caseSensitive: false).hasMatch(first)) return MealRowKind.total;
   if (cells.skip(1).every((c) => c.isEmpty)) return MealRowKind.section;
   return MealRowKind.item;
@@ -151,12 +151,12 @@ ParsedTotals extractTotals(String? text) {
   }
 
   if (result.fiberG == null) {
-    final fiber = RegExp(r'fibres?[^\n]*?[~≈]\s*(\d+(?:[.,]\d+)?)', caseSensitive: false).firstMatch(text) ??
-        RegExp(r'fibres?[^\n]*?(\d+(?:[.,]\d+)?)\s*/\s*\d+', caseSensitive: false).firstMatch(text);
+    final fiber = RegExp(r'fib(?:re|er)s?[^\n]*?[~≈]\s*(\d+(?:[.,]\d+)?)', caseSensitive: false).firstMatch(text) ??
+        RegExp(r'fib(?:re|er)s?[^\n]*?(\d+(?:[.,]\d+)?)\s*/\s*\d+', caseSensitive: false).firstMatch(text);
     if (fiber != null) result.fiberG = parseNumber(fiber.group(1));
   }
 
-  final burned = RegExp(r'(\d[\d\s  ]*)\s*kcal\s+(?:actives?\s+)?br[uû]l[ée]+s?', caseSensitive: false)
+  final burned = RegExp(r'(\d[\d\s  ]*)\s*(?:active\s+)?kcal\s+(?:actives?\s+)?(?:br[uû]l[ée]+s?|burn(?:ed|t))', caseSensitive: false)
       .firstMatch(text);
   if (burned != null) result.caloriesBurned = parseNumber(burned.group(1));
 

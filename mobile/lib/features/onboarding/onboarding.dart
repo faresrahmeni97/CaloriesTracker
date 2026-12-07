@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
@@ -99,42 +100,41 @@ class _OnboardingState extends State<Onboarding> {
     final name = context.watch<AuthService>().user?.displayName ?? '';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Padding(padding: EdgeInsets.fromLTRB(0, 24, 0, 12), child: Center(child: ActivityRings(data: _preview, size: 170))),
-      Text('Bonjour $name', style: T.largeTitle),
+      Text(tr('Bonjour {name}', {'name': name}), style: T.largeTitle),
       const SizedBox(height: 4),
-      const Text(
-        'Définissons vos objectifs. Chaque jour, trois anneaux mesurent vos calories (à ne pas dépasser), '
-        'vos protéines et vos fibres (à atteindre). Vous pourrez tout modifier plus tard dans le profil.',
+      Text(
+        tr('Définissons vos objectifs. Chaque jour, trois anneaux mesurent vos calories (à ne pas dépasser), vos protéines et vos fibres (à atteindre). Vous pourrez tout modifier plus tard dans le profil.'),
         style: T.subtitle,
       ),
     ]);
   }
 
   Widget _step1() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Votre poids', style: T.largeTitle),
+        Text(tr('Votre poids'), style: T.largeTitle),
         const SizedBox(height: 4),
-        const Padding(padding: EdgeInsets.only(bottom: 18), child: Text('Le poids de départ sera le premier point de votre courbe.', style: T.subtitle)),
-        Field(label: 'Poids actuel', controller: _d.c['initialWeightKg']!, unit: 'kg', number: true, decimal: true),
-        Field(label: 'Poids visé (optionnel)', controller: _d.c['targetWeightKg']!, unit: 'kg', number: true, decimal: true),
+        Padding(padding: EdgeInsets.only(bottom: 18), child: Text(tr('Le poids de départ sera le premier point de votre courbe.'), style: T.subtitle)),
+        Field(label: tr('Poids actuel'), controller: _d.c['initialWeightKg']!, unit: 'kg', number: true, decimal: true),
+        Field(label: tr('Poids visé (optionnel)'), controller: _d.c['targetWeightKg']!, unit: 'kg', number: true, decimal: true),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Field(label: 'Taille (optionnel)', controller: _d.c['heightCm']!, unit: 'cm', number: true)),
+          Expanded(child: Field(label: tr('Taille (optionnel)'), controller: _d.c['heightCm']!, unit: 'cm', number: true)),
           const SizedBox(width: 12),
-          Expanded(child: DateField(label: 'Début du régime', value: _d.startDate, onChanged: (v) => setState(() => _d.startDate = v))),
+          Expanded(child: DateField(label: tr('Début du régime'), value: _d.startDate, onChanged: (v) => setState(() => _d.startDate = v))),
         ]),
       ]);
 
   Widget _step2() {
     final hint = _d.suggestMaintenance();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Énergie', style: T.largeTitle),
+      Text(tr('Énergie'), style: T.largeTitle),
       const SizedBox(height: 4),
-      const Padding(padding: EdgeInsets.only(bottom: 18), child: Text('Votre plafond de calories mangées, votre objectif de calories actives brûlées et de pas.', style: T.subtitle)),
-      Field(label: 'Calories max par jour', controller: _d.c['dailyCaloriesMax']!, unit: 'kcal', swatch: C.calories, number: true),
-      Field(label: 'Objectif calories actives', controller: _d.c['activeCaloriesGoal']!, unit: 'kcal', swatch: C.burned, number: true),
-      Field(label: 'Objectif de pas', controller: _d.c['stepsGoal']!, unit: 'pas', swatch: C.steps, number: true),
-      Field(label: 'Dépense hors sport (optionnel)', controller: _d.c['maintenanceCalories']!, unit: 'kcal', number: true),
+      Padding(padding: EdgeInsets.only(bottom: 18), child: Text(tr('Votre plafond de calories mangées, votre objectif de calories actives brûlées et de pas.'), style: T.subtitle)),
+      Field(label: tr('Calories max par jour'), controller: _d.c['dailyCaloriesMax']!, unit: 'kcal', swatch: C.calories, number: true),
+      Field(label: tr('Objectif calories actives'), controller: _d.c['activeCaloriesGoal']!, unit: 'kcal', swatch: C.burned, number: true),
+      Field(label: tr('Objectif de pas'), controller: _d.c['stepsGoal']!, unit: tr('pas'), swatch: C.steps, number: true),
+      Field(label: tr('Dépense hors sport (optionnel)'), controller: _d.c['maintenanceCalories']!, unit: 'kcal', number: true),
       _Help(
-        text: 'Sert à estimer votre déficit : dépense hors sport + calories actives − calories mangées.',
-        action: hint == null ? null : 'Utiliser ~${n0(hint)} kcal',
+        text: tr('Sert à estimer votre déficit : dépense hors sport + calories actives − calories mangées.'),
+        action: hint == null ? null : tr('Utiliser ~{n} kcal', {'n': n0(hint)}),
         onAction: () => _d.set('maintenanceCalories', hint?.toDouble()),
       ),
     ]);
@@ -143,20 +143,20 @@ class _OnboardingState extends State<Onboarding> {
   Widget _step3() {
     final p = _d.suggestProtein();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Nutriments', style: T.largeTitle),
+      Text(tr('Nutriments'), style: T.largeTitle),
       const SizedBox(height: 4),
-      const Padding(padding: EdgeInsets.only(bottom: 18), child: Text('Minimums à atteindre et plafonds facultatifs.', style: T.subtitle)),
+      Padding(padding: EdgeInsets.only(bottom: 18), child: Text(tr('Minimums à atteindre et plafonds facultatifs.'), style: T.subtitle)),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Field(label: 'Protéines min', controller: _d.c['proteinMinG']!, unit: 'g', swatch: C.protein, number: true)),
+        Expanded(child: Field(label: tr('Protéines min'), controller: _d.c['proteinMinG']!, unit: 'g', swatch: C.protein, number: true)),
         const SizedBox(width: 12),
-        Expanded(child: Field(label: 'Fibres min', controller: _d.c['fiberMinG']!, unit: 'g', swatch: C.fiber, number: true)),
+        Expanded(child: Field(label: tr('Fibres min'), controller: _d.c['fiberMinG']!, unit: 'g', swatch: C.fiber, number: true)),
       ]),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Field(label: 'Glucides max', controller: _d.c['carbsMaxG']!, unit: 'g', swatch: C.carbs, number: true, hint: '—')),
+        Expanded(child: Field(label: tr('Glucides max'), controller: _d.c['carbsMaxG']!, unit: 'g', swatch: C.carbs, number: true, hint: '—')),
         const SizedBox(width: 12),
-        Expanded(child: Field(label: 'Lipides max', controller: _d.c['fatMaxG']!, unit: 'g', swatch: C.fat, number: true, hint: '—')),
+        Expanded(child: Field(label: tr('Lipides max'), controller: _d.c['fatMaxG']!, unit: 'g', swatch: C.fat, number: true, hint: '—')),
       ]),
-      if (p != null) _Help(text: 'Repère courant en perte de poids : ~1,8 g/kg.', action: 'Utiliser $p g', onAction: () => _d.set('proteinMinG', p.toDouble())),
+      if (p != null) _Help(text: tr('Repère courant en perte de poids : ~1,8 g/kg.'), action: 'Utiliser $p g', onAction: () => _d.set('proteinMinG', p.toDouble())),
     ]);
   }
 
@@ -168,7 +168,7 @@ class _OnboardingState extends State<Onboarding> {
     final target = _d.num('targetWeightKg');
     final maint = _d.num('maintenanceCalories');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text("C'est prêt", style: T.largeTitle),
+      Text(tr("C'est prêt"), style: T.largeTitle),
       const SizedBox(height: 14),
       AppCard(
         child: Row(children: [
@@ -176,24 +176,24 @@ class _OnboardingState extends State<Onboarding> {
           const SizedBox(width: 20),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              line(C.calories, 'Calories ≤', n0(_d.num('dailyCaloriesMax')), ' kcal'),
+              line(C.calories, '${tr('Calories')} ≤', n0(_d.num('dailyCaloriesMax')), ' kcal'),
               const SizedBox(height: 8),
-              line(C.protein, 'Protéines ≥', n0(_d.num('proteinMinG')), ' g'),
+              line(C.protein, '${tr('Protéines')} ≥', n0(_d.num('proteinMinG')), ' g'),
               const SizedBox(height: 8),
-              line(C.fiber, 'Fibres ≥', n0(_d.num('fiberMinG')), ' g'),
+              line(C.fiber, '${tr('Fibres')} ≥', n0(_d.num('fiberMinG')), ' g'),
               const SizedBox(height: 8),
-              line(C.burned, 'Actives ≥', n0(_d.num('activeCaloriesGoal')), ' kcal'),
+              line(C.burned, '${tr('Actives')} ≥', n0(_d.num('activeCaloriesGoal')), ' kcal'),
               const SizedBox(height: 8),
-              line(C.steps, 'Pas ≥', n0(_d.num('stepsGoal')), ''),
+              line(C.steps, '${tr('Pas')} ≥', n0(_d.num('stepsGoal')), ''),
             ]),
           ),
         ]),
       ),
       const SizedBox(height: 16),
       ListGroup(children: [
-        ListRow(child: _kv('Poids de départ', '${n1(_d.num('initialWeightKg'))} kg')),
-        if (target != null && target > 0) ListRow(child: _kv('Objectif', '${n1(target)} kg')),
-        if (maint != null && maint > 0) ListRow(child: _kv('Dépense hors sport', '${n0(maint)} kcal')),
+        ListRow(child: _kv(tr('Poids de départ'), '${n1(_d.num('initialWeightKg'))} kg')),
+        if (target != null && target > 0) ListRow(child: _kv(tr('Objectif'), '${n1(target)} kg')),
+        if (maint != null && maint > 0) ListRow(child: _kv(tr('Dépense hors sport'), '${n0(maint)} kcal')),
       ]),
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 16), child: ErrorBanner(_error!)),
     ]);
@@ -254,12 +254,12 @@ class _OnboardingState extends State<Onboarding> {
               const SizedBox(height: 12),
               Row(children: [
                 if (_step > 0) ...[
-                  Expanded(child: AppButton('Retour', style: BtnStyle.secondary, onPressed: _back)),
+                  Expanded(child: AppButton(tr('Retour'), style: BtnStyle.secondary, onPressed: _back)),
                   const SizedBox(width: 12),
                 ],
                 Expanded(
                   child: AppButton(
-                    last ? (_saving ? 'Enregistrement…' : 'Commencer') : 'Continuer',
+                    last ? (_saving ? tr('Enregistrement…') : tr('Commencer')) : tr('Continuer'),
                     onPressed: _canContinue && !_saving ? _next : null,
                   ),
                 ),

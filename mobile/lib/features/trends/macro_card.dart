@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/api/models.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/count_up.dart';
@@ -46,9 +47,9 @@ class _MacroCardState extends State<MacroCard> with SingleTickerProviderStateMix
     final s = widget.summary;
     final g = widget.goals;
     final raw = [
-      ('Protéines', C.protein, s.avgProteinG, s.avgProteinG * 4, (g?.proteinMinG ?? 0) > 0 ? g!.proteinMinG : null, true),
-      ('Glucides', C.carbs, s.avgCarbsG, s.avgCarbsG * 4, g?.carbsMaxG, false),
-      ('Lipides', C.fat, s.avgFatG, s.avgFatG * 9, g?.fatMaxG, false),
+      (tr('Protéines'), C.protein, s.avgProteinG, s.avgProteinG * 4, (g?.proteinMinG ?? 0) > 0 ? g!.proteinMinG : null, true),
+      (tr('Glucides'), C.carbs, s.avgCarbsG, s.avgCarbsG * 4, g?.carbsMaxG, false),
+      (tr('Lipides'), C.fat, s.avgFatG, s.avgFatG * 9, g?.fatMaxG, false),
     ];
     final total = raw.fold<double>(0, (a, m) => a + m.$4);
     final t = total == 0 ? 1 : total;
@@ -60,10 +61,10 @@ class _MacroCardState extends State<MacroCard> with SingleTickerProviderStateMix
     if (m.goal == null || m.goal == 0) return ('—', 'none');
     final r = m.grams / m.goal!;
     if (m.min) {
-      if (r >= 1) return ('✓ Atteint', 'ok');
-      return ('Manque ${n0(m.goal! - m.grams)} g', r >= 0.85 ? 'warn' : 'bad');
+      if (r >= 1) return ('✓ ${tr('Atteint')}', 'ok');
+      return (tr('Manque {n} g', {'n': n0(m.goal! - m.grams)}), r >= 0.85 ? 'warn' : 'bad');
     }
-    if (r <= 1) return ('✓ Sous le max', 'ok');
+    if (r <= 1) return ('✓ ${tr('Sous le max')}', 'ok');
     return ('+${n0(m.grams - m.goal!)} g', r <= 1.1 ? 'warn' : 'bad');
   }
 
@@ -95,7 +96,7 @@ class _MacroCardState extends State<MacroCard> with SingleTickerProviderStateMix
                     width: 132,
                     height: 132,
                     child: Semantics(
-                      label: 'Répartition des calories : ${macros.map((m) => '${m.label} ${m.pct} %').join(', ')}',
+                      label: '${tr('Répartition des calories')} : ${macros.map((m) => '${m.label} ${m.pct} %').join(', ')}',
                       child: CustomPaint(painter: _DonutPainter(macros, totalKcal, t)),
                     ),
                   );
@@ -119,9 +120,9 @@ class _MacroCardState extends State<MacroCard> with SingleTickerProviderStateMix
                     padding: EdgeInsets.only(top: i == 0 ? 0 : 14),
                     child: _fadeUp(t, (500 + i * 120) / 1000, _goalRow(macros[i], t, i)),
                   ),
-                const Padding(
-                  padding: EdgeInsets.only(top: 18),
-                  child: Text("1 g de protéines ou de glucides apporte 4 kcal, 1 g de lipides 9 kcal : c'est ce qui fixe la part de chacun.", style: TextStyle(fontSize: 12, color: C.text2, height: 1.4)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 18),
+                  child: Text(tr("1 g de protéines ou de glucides apporte 4 kcal, 1 g de lipides 9 kcal : c'est ce qui fixe la part de chacun."), style: const TextStyle(fontSize: 12, color: C.text2, height: 1.4)),
                 ),
               ]),
             );
@@ -172,7 +173,7 @@ class _MacroCardState extends State<MacroCard> with SingleTickerProviderStateMix
       ]),
       const SizedBox(height: 6),
       Semantics(
-        label: '${m.label} : ${n1(m.grams)} g par jour',
+        label: tr('{label} : {n} g par jour', {'label': m.label, 'n': n1(m.grams)}),
         child: SizedBox(
           height: 10,
           child: LayoutBuilder(builder: (context, box) {
@@ -201,9 +202,9 @@ class _MacroCardState extends State<MacroCard> with SingleTickerProviderStateMix
       ),
       const SizedBox(height: 5),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Flexible(child: Text('${n1(m.grams)} g/j en moyenne', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.text2))),
+        Flexible(child: Text(tr('{n} g/j en moyenne', {'n': n1(m.grams)}), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.text2))),
         const SizedBox(width: 8),
-        Text(m.goal != null && m.goal! > 0 ? '${m.min ? 'min.' : 'max.'} ${n0(m.goal)} g' : "pas d'objectif", style: const TextStyle(fontSize: 12, color: C.text2)),
+        Text(m.goal != null && m.goal! > 0 ? '${m.min ? 'min.' : 'max.'} ${n0(m.goal)} g' : tr("pas d'objectif"), style: const TextStyle(fontSize: 12, color: C.text2)),
       ]),
     ]);
   }
@@ -244,7 +245,7 @@ class _DonutPainter extends CustomPainter {
     }
 
     text(n0(total), 46, 17, FontWeight.w800, C.text);
-    text('kcal / jour', 61, 7.5, FontWeight.w400, C.text2);
+    text(tr('kcal / jour'), 61, 7.5, FontWeight.w400, C.text2);
   }
 
   @override

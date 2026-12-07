@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { numFmt } from '../core/util/dates';
 
-/** Nombre qui s'anime jusqu'à sa valeur (easing type ressort), formaté en fr-FR. */
+/** Nombre qui s'anime jusqu'à sa valeur (easing type ressort), formaté dans la langue courante. */
 @Component({
   selector: 'app-count-up',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,7 +33,7 @@ export class CountUp {
       this.text.set('–');
       return;
     }
-    const nf = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: decimals });
+    const nf = numFmt({ minimumFractionDigits: 0, maximumFractionDigits: decimals });
     const format = (v: number) => {
       const s = nf.format(Math.abs(v));
       if (!this.signed()) return v < 0 ? `−${s}` : s;

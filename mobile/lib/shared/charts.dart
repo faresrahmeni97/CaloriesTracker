@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/i18n/i18n.dart';
 import '../core/theme.dart';
 import '../core/util/dates.dart';
 import 'ui.dart';
@@ -66,9 +67,9 @@ class BarChart extends StatefulWidget {
     this.unit = '',
     this.decimals = 0,
     this.goal,
-    this.goalLabel = 'Objectif',
-    this.valueLabel = 'Valeur',
-    this.summaryLabel = 'Moyenne',
+    this.goalLabel = '',
+    this.valueLabel = '',
+    this.summaryLabel = '',
     this.summaryValue,
     this.rangeLabel = '',
   });
@@ -78,6 +79,7 @@ class BarChart extends StatefulWidget {
   final String unit;
   final int decimals;
   final double? goal;
+  /// Libellés déjà traduits ; vides = « Objectif », « Valeur », « Moyenne » dans la langue courante.
   final String goalLabel, valueLabel, summaryLabel, rangeLabel;
   final double? summaryValue;
 
@@ -86,6 +88,10 @@ class BarChart extends StatefulWidget {
 }
 
 class _BarChartState extends State<BarChart> with SingleTickerProviderStateMixin {
+  String get _goalLabel => widget.goalLabel.isEmpty ? tr('Objectif') : widget.goalLabel;
+  String get _valueLabel => widget.valueLabel.isEmpty ? tr('Valeur') : widget.valueLabel;
+  String get _summaryLabel => widget.summaryLabel.isEmpty ? tr('Moyenne') : widget.summaryLabel;
+
   late final AnimationController _grow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
   int? _hover;
   bool _table = false;
@@ -133,14 +139,14 @@ class _BarChartState extends State<BarChart> with SingleTickerProviderStateMixin
     Widget readout;
     if (active != null) {
       readout = _Readout(
-        eyebrow: active.hasData ? widget.valueLabel : 'Aucune saisie',
+        eyebrow: active.hasData ? _valueLabel : tr('Aucune saisie'),
         value: active.hasData ? _fmt(active.value) : null,
         unit: widget.unit,
         range: active.title,
       );
     } else {
       readout = _Readout(
-        eyebrow: widget.summaryLabel,
+        eyebrow: _summaryLabel,
         value: widget.summaryValue == null ? null : _fmt(widget.summaryValue!),
         unit: widget.unit,
         range: widget.rangeLabel,
@@ -164,7 +170,7 @@ class _BarChartState extends State<BarChart> with SingleTickerProviderStateMixin
             onHorizontalDragEnd: (_) => setState(() => _hover = null),
             onHorizontalDragCancel: () => setState(() => _hover = null),
             child: Semantics(
-              label: '${widget.valueLabel}, ${widget.rangeLabel}. ${widget.summaryLabel} ${_fmt(widget.summaryValue ?? 0)} ${widget.unit}.',
+              label: '$_valueLabel, ${widget.rangeLabel}. $_summaryLabel ${_fmt(widget.summaryValue ?? 0)} ${widget.unit}.',
               child: RepaintBoundary(
                 child: AnimatedBuilder(
                   animation: _grow,
@@ -195,13 +201,13 @@ class _BarChartState extends State<BarChart> with SingleTickerProviderStateMixin
                 child: CustomPaint(painter: _DashPainter(C.text.withValues(alpha: 0.7))),
               ),
               const SizedBox(width: 6),
-              Text('${widget.goalLabel} : ${_fmt(widget.goal!)} ${widget.unit}', style: T.small),
+              Text(tr('{label} : {value}', {'label': _goalLabel, 'value': '${_fmt(widget.goal!)} ${widget.unit}'}), style: T.small),
             ]),
           ),
-        AppButton(_table ? 'Masquer les données' : 'Afficher les données', style: BtnStyle.ghost, onPressed: () => setState(() => _table = !_table)),
+        AppButton(_table ? tr('Masquer les données') : tr('Afficher les données'), style: BtnStyle.ghost, onPressed: () => setState(() => _table = !_table)),
         if (_table)
           DataTableView(
-            headers: ['Période', '${widget.valueLabel} (${widget.unit})'],
+            headers: [tr('Période'), '$_valueLabel (${widget.unit})'],
             rows: [for (final p in pts) [p.title, p.hasData ? _fmt(p.value) : '–']],
           ),
       ],
@@ -390,7 +396,7 @@ class _LineChartState extends State<LineChart> with SingleTickerProviderStateMix
         onHorizontalDragEnd: (_) => setState(() => _hover = null),
         onHorizontalDragCancel: () => setState(() => _hover = null),
         child: Semantics(
-          label: 'Évolution du poids',
+          label: tr('Évolution du poids'),
           child: RepaintBoundary(
             child: AnimatedBuilder(
               animation: _draw,

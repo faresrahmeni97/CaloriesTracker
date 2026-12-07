@@ -43,7 +43,7 @@ public static partial class MealTextParser
     [GeneratedRegex(@"fib", RegexOptions.IgnoreCase)]
     private static partial Regex FiberHeader();
 
-    [GeneratedRegex(@"sous[-\s]?total", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:sous|sub)[-\s]?total", RegexOptions.IgnoreCase)]
     private static partial Regex SubtotalLabel();
 
     [GeneratedRegex(@"^total", RegexOptions.IgnoreCase)]
@@ -58,13 +58,13 @@ public static partial class MealTextParser
     [GeneratedRegex(@"[\s  ~≈]")]
     private static partial Regex NumberNoise();
 
-    [GeneratedRegex(@"fibres?[^\n]*?[~≈]\s*(\d+(?:[.,]\d+)?)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"fib(?:re|er)s?[^\n]*?[~≈]\s*(\d+(?:[.,]\d+)?)", RegexOptions.IgnoreCase)]
     private static partial Regex FiberApprox();
 
-    [GeneratedRegex(@"fibres?[^\n]*?(\d+(?:[.,]\d+)?)\s*/\s*\d+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"fib(?:re|er)s?[^\n]*?(\d+(?:[.,]\d+)?)\s*/\s*\d+", RegexOptions.IgnoreCase)]
     private static partial Regex FiberRatio();
 
-    [GeneratedRegex(@"(\d[\d\s  ]*)\s*kcal\s+(?:actives?\s+)?br[uû]l[ée]+s?", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(\d[\d\s  ]*)\s*(?:active\s+)?kcal\s+(?:actives?\s+)?(?:br[uû]l[ée]+s?|burn(?:ed|t))", RegexOptions.IgnoreCase)]
     private static partial Regex BurnedCalories();
 
     /// <summary>« 12 345 pas », « 8.500 steps » : séparateurs de milliers ignorés, sur une seule ligne.</summary>

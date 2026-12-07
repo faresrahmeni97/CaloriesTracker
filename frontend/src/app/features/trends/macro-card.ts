@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Goals, StatsSummary } from '../../core/api/models';
 import { n0, n1 } from '../../core/util/dates';
+import { TPipe, tr } from '../../core/i18n/i18n';
 import { CountUp } from '../../shared/count-up';
 import { inViewOnce } from '../../shared/in-view';
 
@@ -27,7 +28,7 @@ interface Macro {
 @Component({
   selector: 'app-macro-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CountUp],
+  imports: [CountUp, TPipe],
   host: { '[class.in-view]': 'inView()' },
   template: `
     <section class="card">
@@ -47,7 +48,7 @@ interface Macro {
             />
           }
           <text x="50" y="47" class="total" text-anchor="middle">{{ totalText() }}</text>
-          <text x="50" y="61" class="caption" text-anchor="middle">kcal / jour</text>
+          <text x="50" y="61" class="caption" text-anchor="middle">{{ 'kcal / jour' | t }}</text>
         </svg>
 
         <ul class="legend">
@@ -55,43 +56,43 @@ interface Macro {
             <li [style.animation-delay.ms]="250 + i * 120">
               <i class="swatch" [style.background]="m.color"></i>
               <div class="name">
-                <span>{{ m.label }}</span>
+                <span>{{ m.label | t }}</span>
                 <span class="muted">{{ fmt1(m.grams) }} g · {{ fmt0(m.kcal) }} kcal</span>
               </div>
-              <b class="pct"><app-count-up [value]="inView() ? m.pct : 0" /> %</b>
+              <b class="pct"><app-count-up [value]="inView() ? m.pct : 0" />{{ ' %' | t }}</b>
             </li>
           }
         </ul>
       </div>
 
-      <h3 class="sub">Face à vos objectifs</h3>
+      <h3 class="sub">{{ 'Face à vos objectifs' | t }}</h3>
       <div class="goals">
         @for (m of macros(); track m.key; let i = $index) {
           @let st = status(m);
           <div class="goal" [style.animation-delay.ms]="500 + i * 120">
             <div class="goal-head">
-              <span><i class="swatch" [style.background]="m.color"></i>{{ m.label }}</span>
+              <span><i class="swatch" [style.background]="m.color"></i>{{ m.label | t }}</span>
               <span [class]="'badge ' + st.tone">{{ st.text }}</span>
             </div>
-            <div class="bar" [attr.aria-label]="m.label + ' : ' + fmt1(m.grams) + ' g par jour' + (m.goal ? ', objectif ' + (m.kind === 'min' ? 'minimum ' : 'maximum ') + m.goal + ' g' : '')">
+            <div class="bar" [attr.aria-label]="barLabel(m)">
               <span class="fill" [style.width.%]="width(m)" [style.background]="m.color" [class.over]="st.tone === 'bad'" [style.transition-delay.ms]="600 + i * 120"></span>
               @if (m.goal) {
                 <span class="marker" [style.left.%]="markerAt(m)"></span>
               }
             </div>
             <div class="scale muted">
-              <span>{{ fmt1(m.grams) }} g/j en moyenne</span>
+              <span>{{ '{n} g/j en moyenne' | t: { n: fmt1(m.grams) } }}</span>
               @if (m.goal) {
-                <span>{{ m.kind === 'min' ? 'min.' : 'max.' }} {{ m.goal }} g</span>
+                <span>{{ (m.kind === 'min' ? 'min.' : 'max.') | t }} {{ m.goal }} g</span>
               } @else {
-                <span>pas d'objectif</span>
+                <span>{{ "pas d'objectif" | t }}</span>
               }
             </div>
           </div>
         }
       </div>
 
-      <p class="note muted">1 g de protéines ou de glucides apporte 4 kcal, 1 g de lipides 9 kcal : c'est ce qui fixe la part de chacun.</p>
+      <p class="note muted">{{ "1 g de protéines ou de glucides apporte 4 kcal, 1 g de lipides 9 kcal : c'est ce qui fixe la part de chacun." | t }}</p>
     </section>
   `,
   styles: `
@@ -306,7 +307,7 @@ export class MacroCard {
   });
 
   protected readonly ariaLabel = computed(
-    () => `Répartition des calories : ${this.macros().map(m => `${m.label} ${m.pct} %`).join(', ')}`,
+    () => `${tr('Répartition des calories')} : ${this.macros().map(m => `${tr(m.label)} ${m.pct} %`).join(', ')}`,
   );
 
   /** Statut face à l'objectif : un minimum se dépasse, un maximum se respecte. */
@@ -314,10 +315,10 @@ export class MacroCard {
     if (!m.goal) return { text: '—', tone: 'none' };
     const r = m.grams / m.goal;
     if (m.kind === 'min') {
-      if (r >= 1) return { text: '✓ Atteint', tone: 'ok' };
-      return { text: `Manque ${n0(m.goal - m.grams)} g`, tone: r >= 0.85 ? 'warn' : 'bad' };
+      if (r >= 1) return { text: `✓ ${tr('Atteint')}`, tone: 'ok' };
+      return { text: tr('Manque {n} g', { n: n0(m.goal - m.grams) }), tone: r >= 0.85 ? 'warn' : 'bad' };
     }
-    if (r <= 1) return { text: '✓ Sous le max', tone: 'ok' };
+    if (r <= 1) return { text: `✓ ${tr('Sous le max')}`, tone: 'ok' };
     return { text: `+${n0(m.grams - m.goal)} g`, tone: r <= 1.1 ? 'warn' : 'bad' };
   }
 
@@ -327,6 +328,12 @@ export class MacroCard {
   }
   protected width = (m: Macro) => Math.min(100, (m.grams / this.scale(m)) * 100);
   protected markerAt = (m: Macro) => ((m.goal ?? 0) / this.scale(m)) * 100;
+
+  protected barLabel(m: Macro): string {
+    const base = tr('{label} : {n} g par jour', { label: tr(m.label), n: n1(m.grams) });
+    if (!m.goal) return base;
+    return base + tr(m.kind === 'min' ? ', objectif minimum {n} g' : ', objectif maximum {n} g', { n: m.goal });
+  }
 
   protected fmt0 = n0;
   protected fmt1 = n1;

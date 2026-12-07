@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../core/i18n/i18n.dart';
 import '../core/stores.dart';
 import '../core/theme.dart';
 import 'ring_fx.dart';
@@ -172,9 +173,9 @@ class _RingBurstState extends State<RingBurst> with TickerProviderStateMixin {
                       delay: d(0.3),
                       child: Row(
                         children: [
-                          Expanded(child: AppButton('Revoir', style: BtnStyle.secondary, onPressed: _again)),
+                          Expanded(child: AppButton(tr('Revoir'), style: BtnStyle.secondary, onPressed: _again)),
                           const SizedBox(width: 10),
-                          Expanded(child: AppButton('Continuer', onPressed: widget.onClose)),
+                          Expanded(child: AppButton(tr('Continuer'), onPressed: widget.onClose)),
                         ],
                       ),
                     ),

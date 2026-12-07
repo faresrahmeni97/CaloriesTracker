@@ -3,6 +3,7 @@ using CaloriesTracker.Application.Exceptions;
 using CaloriesTracker.Application.Interfaces.Repositories;
 using CaloriesTracker.Application.Interfaces.Security;
 using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Localization;
 using CaloriesTracker.Domain.Entities;
 
 namespace CaloriesTracker.Application.Services;
@@ -25,7 +26,7 @@ public sealed class ApiKeyService(
     {
         var now = clock.GetUtcNow().UtcDateTime;
         if (await keys.CountActiveAsync(userId, now, ct) >= MaxActiveKeys)
-            throw new ConflictException($"Limite de {MaxActiveKeys} clés actives atteinte : révoquez-en une.");
+            throw new ConflictException(Lang.T($"Limite de {MaxActiveKeys} clés actives atteinte : révoquez-en une.", $"Limit of {MaxActiveKeys} active keys reached: revoke one."));
 
         var secret = SecretPrefix + tokens.GenerateRefreshToken();
         var key = new ApiKey
@@ -43,7 +44,7 @@ public sealed class ApiKeyService(
 
     public async Task RevokeAsync(Guid userId, Guid id, CancellationToken ct = default)
     {
-        var key = await keys.GetByIdAsync(userId, id, ct) ?? throw new NotFoundException("Clé introuvable.");
+        var key = await keys.GetByIdAsync(userId, id, ct) ?? throw new NotFoundException(Lang.T("Clé introuvable.", "Key not found."));
         if (key.RevokedAt is not null) return;
 
         var now = clock.GetUtcNow().UtcDateTime;

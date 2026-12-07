@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { Achievement } from '../../core/api/models';
 import { AchievementsStore } from '../../core/achievements-store';
-import { formatDayFull, fromIso } from '../../core/util/dates';
+import { TPipe, tr } from '../../core/i18n/i18n';
+import { formatDayFull } from '../../core/util/dates';
 import { CATEGORY_LABEL, badgeArt, progressOf, progressText, remainingText } from '../../shared/badge-art';
 import { MEDAL_SHAPES, Medal } from '../../shared/medal';
 import { CHALLENGE_FX } from '../../shared/ring-variants';
 import { Sheet } from '../../shared/sheet';
 
 const SIZE = 210;
-const ENGRAVED_DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Coupe un texte en lignes courtes pour la gravure au dos de la médaille. */
 function wrap(text: string, max = 16): string[] {
@@ -33,9 +33,9 @@ function wrap(text: string, max = 16): string[] {
 @Component({
   selector: 'app-badge-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Sheet, Medal],
+  imports: [Sheet, Medal, TPipe],
   template: `
-    <app-sheet [title]="badge().title" cancelLabel="Fermer" (closed)="closed.emit()">
+    <app-sheet [title]="badge().title" [cancelLabel]="'Fermer' | t" (closed)="closed.emit()">
       <div class="detail">
         <div
           class="stage"
@@ -74,20 +74,20 @@ function wrap(text: string, max = 16): string[] {
             </div>
           </div>
         </div>
-        <p class="hint muted">Faites glisser la médaille pour la retourner.</p>
+        <p class="hint muted">{{ 'Faites glisser la médaille pour la retourner.' | t }}</p>
 
         <div class="eyebrow family">{{ family() }}</div>
         <h2>{{ badge().title }}</h2>
         <p class="desc">{{ badge().description }}</p>
 
         @if (badge().earned) {
-          <div class="status ok">Obtenu le {{ earnedOn() }}</div>
+          <div class="status ok">{{ 'Obtenu le {date}' | t: { date: earnedOn() } }}</div>
           @if (badge().count > 1) {
-            <div class="muted">Gagné {{ badge().count }} fois</div>
+            <div class="muted">{{ 'Gagné {n} fois' | t: { n: badge().count } }}</div>
           }
         } @else {
           <div class="status">{{ progressText(badge()) }}</div>
-          <div class="meter" role="progressbar" aria-label="Progression" [attr.aria-valuenow]="pct()" aria-valuemin="0" aria-valuemax="100">
+          <div class="meter" role="progressbar" [attr.aria-label]="'Progression' | t" [attr.aria-valuenow]="pct()" aria-valuemin="0" aria-valuemax="100">
             <span [style.width.%]="pct()" [style.background]="art().to"></span>
           </div>
           <div class="muted">{{ remainingText(badge()) }}</div>
@@ -95,12 +95,12 @@ function wrap(text: string, max = 16): string[] {
 
         <div class="fx" [class.locked]="!badge().earned">
           @if (fx(); as f) {
-            <span class="fx-chip" [class.dark]="f.dark" [style.background]="f.chip">{{ f.rarity }} · {{ f.name }}</span>
+            <span class="fx-chip" [class.dark]="f.dark" [style.background]="f.chip">{{ f.rarity | t }} · {{ f.name | t }}</span>
           }
           @if (badge().earned) {
-            <button type="button" class="btn secondary" (click)="playFx()">✦ Voir l'animation</button>
+            <button type="button" class="btn secondary" (click)="playFx()">✦ {{ "Voir l'animation" | t }}</button>
           } @else if (fx()) {
-            <span class="muted small">Animation rare débloquée avec ce défi</span>
+            <span class="muted small">{{ 'Animation rare débloquée avec ce défi' | t }}</span>
           }
         </div>
       </div>
@@ -274,20 +274,22 @@ export class BadgeDetail {
     this.art().metal === 'gold' ? ['#fff3c9', '#c99b3c', '#f4dc93', '#9c6d17'] : ['#f4f4f7', '#a9a9b1', '#e4e4e8', '#8b8b93'],
   );
   protected readonly edgeColor = computed(() => (!this.badge().earned ? '#1c1c1e' : this.art().metal === 'gold' ? '#8a6216' : '#74747c'));
-  protected readonly family = computed(() => CATEGORY_LABEL[this.badge().category]);
+  protected readonly family = computed(() => tr(CATEGORY_LABEL[this.badge().category]));
   protected readonly pct = computed(() => Math.round(progressOf(this.badge()) * 100));
   protected readonly earnedOn = computed(() => (this.badge().earnedOn ? formatDayFull(this.badge().earnedOn!) : ''));
 
   protected readonly engraving = computed(() => {
     const b = this.badge();
     const title = wrap(b.title.toUpperCase());
-    return b.earned ? [...title, '', b.earnedOn ? ENGRAVED_DATE.format(fromIso(b.earnedOn)) : ''] : [...title, '', progressText(b)];
+    return b.earned ? [...title, '', b.earnedOn ? formatDayFull(b.earnedOn) : ''] : [...title, '', progressText(b)];
   });
   protected readonly engravingTop = computed(() => 50 - ((this.engraving().length - 1) * 9) / 2 + 2);
 
   protected readonly ariaLabel = computed(() => {
     const b = this.badge();
-    return b.earned ? `Médaille ${b.title}, obtenue` : `Médaille ${b.title}, à gagner : ${progressText(b)}`;
+    return b.earned
+      ? tr('Médaille {title}, obtenue', { title: b.title })
+      : tr('Médaille {title}, à gagner : {progress}', { title: b.title, progress: progressText(b) });
   });
 
   protected readonly progressText = progressText;

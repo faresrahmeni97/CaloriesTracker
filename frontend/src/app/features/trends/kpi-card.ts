@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { n0 } from '../../core/util/dates';
+import { TPipe, tr } from '../../core/i18n/i18n';
 import { CountUp } from '../../shared/count-up';
 import { Flame } from '../../shared/flame';
 import { inViewOnce } from '../../shared/in-view';
@@ -35,7 +36,7 @@ const RING = 100.53;
 @Component({
   selector: 'app-kpi-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CountUp, Flame],
+  imports: [CountUp, Flame, TPipe],
   host: { '[style.--accent]': 'kpi().color', '[class.done]': 'done()', '[class.in-view]': 'inView()' },
   template: `
     <section class="card kpi">
@@ -91,7 +92,7 @@ const RING = 100.53;
         </div>
 
         @if (kpi().ratio != null) {
-          <svg class="ring" viewBox="0 0 40 40" role="img" [attr.aria-label]="pct() + ' % des jours'">
+          <svg class="ring" viewBox="0 0 40 40" role="img" [attr.aria-label]="'{n} % des jours' | t: { n: pct() }">
             <circle cx="20" cy="20" r="16" class="track" />
             <circle
               cx="20"
@@ -418,13 +419,13 @@ export class KpiCard {
 
   protected readonly deltaText = computed(() => {
     const d = this.kpi().delta;
-    return d ? `${n0(Math.abs(d.pct))} %` : '';
+    return d ? tr('{n} %', { n: n0(Math.abs(d.pct)) }) : '';
   });
   protected readonly deltaLabel = computed(() => {
     const d = this.kpi().delta;
     if (!d) return null;
     const dir = d.pct > 0 ? 'en hausse' : d.pct < 0 ? 'en baisse' : 'stable';
-    return `${dir} de ${n0(Math.abs(d.pct))} % ${d.label}`;
+    return tr(`${dir} de {n} % {vs}`, { n: n0(Math.abs(d.pct)), vs: d.label });
   });
 
   /** Barres de la période, mises à l'échelle avec la ligne d'objectif. */

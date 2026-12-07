@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../i18n/i18n.dart';
+
 /// URL de l'API. Surchargeable : `flutter run --dart-define=API_URL=http://10.0.2.2:5092`.
 const String kApiUrl = String.fromEnvironment(
   'API_URL',
@@ -24,7 +26,7 @@ class ApiException implements Exception {
 
 /// Équivalent de `describeError` côté web : message lisible depuis la réponse ProblemDetails.
 ApiException _fromResponse(http.Response r) {
-  if (r.statusCode == 429) return ApiException('Trop de tentatives. Patientez une minute.', status: 429);
+  if (r.statusCode == 429) return ApiException(tr('Trop de tentatives. Patientez une minute.'), status: 429);
   try {
     final body = jsonDecode(utf8.decode(r.bodyBytes));
     if (body is Map<String, dynamic>) {
@@ -37,7 +39,7 @@ ApiException _fromResponse(http.Response r) {
       if (msg is String && msg.isNotEmpty) return ApiException(msg, status: r.statusCode);
     }
   } catch (_) {}
-  return ApiException('Une erreur est survenue.', status: r.statusCode);
+  return ApiException(tr('Une erreur est survenue.'), status: r.statusCode);
 }
 
 typedef TokenRefresher = Future<String?> Function();
@@ -84,6 +86,8 @@ class ApiClient {
   }) async {
     final req = http.Request(method, _uri(path, query));
     req.headers['Accept'] = 'application/json';
+    // Messages d'erreur et trophées dans la langue de l'interface.
+    req.headers['Accept-Language'] = I18n.instance.lang;
     if (body != null) {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
@@ -94,11 +98,11 @@ class ApiClient {
     try {
       res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 75)));
     } on TimeoutException {
-      throw ApiException('Le serveur met trop de temps à répondre. Il démarre peut-être : réessayez dans quelques secondes.');
+      throw ApiException(tr('Le serveur met trop de temps à répondre. Il démarre peut-être : réessayez dans quelques secondes.'));
     } on SocketException {
-      throw ApiException('Impossible de joindre le serveur. Il démarre peut-être (plan gratuit) : réessayez dans quelques secondes.');
+      throw ApiException(tr('Impossible de joindre le serveur. Il démarre peut-être (plan gratuit) : réessayez dans quelques secondes.'));
     } on http.ClientException {
-      throw ApiException('Impossible de joindre le serveur. Il démarre peut-être (plan gratuit) : réessayez dans quelques secondes.');
+      throw ApiException(tr('Impossible de joindre le serveur. Il démarre peut-être (plan gratuit) : réessayez dans quelques secondes.'));
     }
 
     if (res.statusCode == 401 && auth && !retried && onRefresh != null) {

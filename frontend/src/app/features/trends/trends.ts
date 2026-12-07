@@ -4,6 +4,7 @@ import { catchError } from 'rxjs/operators';
 import { Goals, Stats, StatsBucket, StatsPeriod } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
+import { TPipe, lang, tr } from '../../core/i18n/i18n';
 import {
   addMonths,
   addDays,
@@ -56,6 +57,13 @@ const PERIODS: SegmentOption<StatsPeriod>[] = [
   { value: 'year', label: 'A' },
 ];
 
+const PERIODS_EN: SegmentOption<StatsPeriod>[] = [
+  { value: 'week', label: 'W' },
+  { value: 'month', label: 'M' },
+  { value: 'sixMonths', label: '6M' },
+  { value: 'year', label: 'Y' },
+];
+
 const PREVIOUS: Record<StatsPeriod, string> = {
   week: 'vs sem. préc.',
   month: 'vs mois préc.',
@@ -80,20 +88,20 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
 @Component({
   selector: 'app-trends',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, WeightCard],
+  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, WeightCard, TPipe],
   template: `
     <main class="page">
-      <h1 class="large-title">Tendances</h1>
+      <h1 class="large-title">{{ 'Tendances' | t }}</h1>
 
-      <app-segmented-control [options]="periods" [(value)]="period" />
+      <app-segmented-control [options]="periods()" [(value)]="period" />
 
       <div class="nav">
-        <button class="icon-btn" type="button" (click)="move(-1)" aria-label="Période précédente">‹</button>
+        <button class="icon-btn" type="button" (click)="move(-1)" [attr.aria-label]="'Période précédente' | t">‹</button>
         <span class="range">{{ rangeLabel() }}</span>
-        <button class="icon-btn" type="button" (click)="move(1)" [disabled]="isCurrent()" aria-label="Période suivante">›</button>
+        <button class="icon-btn" type="button" (click)="move(1)" [disabled]="isCurrent()" [attr.aria-label]="'Période suivante' | t">›</button>
       </div>
 
-      <div class="chips" role="tablist" aria-label="Mesure affichée">
+      <div class="chips" role="tablist" [attr.aria-label]="'Mesure affichée' | t">
         @for (m of metrics; track m.key) {
           <button
             type="button"
@@ -103,7 +111,7 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
             [attr.aria-selected]="m.key === metricKey()"
             (click)="metricKey.set(m.key)"
           >
-            <i class="swatch" [style.background]="m.color"></i>{{ m.label }}
+            <i class="swatch" [style.background]="m.color"></i>{{ m.label | t }}
           </button>
         }
       </div>
@@ -113,18 +121,18 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
           <app-bar-chart
             [points]="barPoints()"
             [color]="metric().color"
-            [unit]="metric().unit"
+            [unit]="metric().unit | t"
             [decimals]="metric().decimals"
             [goal]="metric().goal(goals())"
-            [goalLabel]="metric().goalLabel"
-            [valueLabel]="metric().label + (s.granularity === 'day' ? '' : ' · moyenne/jour')"
-            summaryLabel="Moyenne par jour saisi"
+            [goalLabel]="metric().goalLabel | t"
+            [valueLabel]="(metric().label | t) + (s.granularity === 'day' ? '' : ' · ' + ('moyenne/jour' | t))"
+            [summaryLabel]="'Moyenne par jour saisi' | t"
             [summaryValue]="s.summary.daysLogged ? metric().avg(s) : null"
             [rangeLabel]="rangeLabel()"
           />
         </section>
 
-        <h2 class="section-title">Points clés <small>{{ s.summary.daysLogged }} / {{ s.summary.daysInPeriod }} jours saisis</small></h2>
+        <h2 class="section-title">{{ 'Points clés' | t }} <small>{{ '{n} / {total} jours saisis' | t: { n: s.summary.daysLogged, total: s.summary.daysInPeriod } }}</small></h2>
         <!-- Recréées à chaque période : les animations d'entrée se rejouent quand on change de semaine ou de mois. -->
         @for (round of [s.from + s.period]; track round) {
           <div class="grid-2 grid-3-md">
@@ -135,12 +143,12 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
         }
 
         @if (s.summary.daysLogged) {
-          <h2 class="section-title">Répartition des calories</h2>
+          <h2 class="section-title">{{ 'Répartition des calories' | t }}</h2>
           <app-macro-card [summary]="s.summary" [goals]="goals()" />
         }
 
         @if (s.weight; as w) {
-          <h2 class="section-title">Poids</h2>
+          <h2 class="section-title">{{ 'Poids' | t }}</h2>
           <app-weight-card [weight]="w" [goals]="goals()" [points]="weightPoints()" />
         }
       } @else {
@@ -210,7 +218,7 @@ export class Trends {
   private readonly store = inject(TrackingStore);
 
   protected readonly metrics = METRICS;
-  protected readonly periods = PERIODS;
+  protected readonly periods = computed(() => (lang() === 'en' ? PERIODS_EN : PERIODS));
   protected readonly today = todayIso();
 
   protected readonly period = signal<StatsPeriod>('week');
@@ -276,7 +284,7 @@ export class Trends {
     return s.buckets.map((b, i) => ({
       key: b.start,
       axisLabel: this.axisLabel(b, i, s),
-      title: this.bucketTitle(b, s) + (s.granularity !== 'day' && b.daysLogged ? ` · ${b.daysLogged} j saisis` : ''),
+      title: this.bucketTitle(b, s) + (s.granularity !== 'day' && b.daysLogged ? ` · ${tr('{n} j saisis', { n: b.daysLogged })}` : ''),
       value: m.value(b),
       hasData: b.daysLogged > 0,
     }));
@@ -302,7 +310,8 @@ export class Trends {
     const logged = sum.daysLogged;
     const ratio = (v: number) => (logged ? v / logged : 0);
     const series = (f: (b: StatsBucket) => number) => s.buckets.map(b => (b.daysLogged ? f(b) : null));
-    const vs = PREVIOUS[s.period];
+    const vs = tr(PREVIOUS[s.period]);
+    const d = tr('j');
 
     /** Évolution par rapport à la période précédente, verte si elle va dans le bon sens. */
     const delta = (cur: number, before: number | undefined, better: 'low' | 'high'): Kpi['delta'] => {
@@ -313,37 +322,37 @@ export class Trends {
     };
 
     const items: Kpi[] = [
-      { key: 'cap', icon: 'cap', label: 'Sous le plafond', value: sum.daysUnderCalorieMax, unit: `/ ${logged} j`, hint: `≤ ${n0(g?.dailyCaloriesMax)} kcal`, ratio: ratio(sum.daysUnderCalorieMax), color: 'var(--c-calories)' },
-      { key: 'protein', icon: 'protein', label: 'Protéines atteintes', value: sum.daysProteinGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.proteinMinG)} g`, ratio: ratio(sum.daysProteinGoalMet), color: 'var(--c-protein)' },
-      { key: 'fiber', icon: 'fiber', label: 'Fibres atteintes', value: sum.daysFiberGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.fiberMinG)} g`, ratio: ratio(sum.daysFiberGoalMet), color: 'var(--c-fiber)' },
-      { key: 'burn-goal', icon: 'flame', label: 'Objectif actif', value: sum.daysBurnGoalMet, unit: `/ ${logged} j`, hint: `≥ ${n0(g?.activeCaloriesGoal)} kcal`, ratio: ratio(sum.daysBurnGoalMet), color: 'var(--c-burned)' },
-      { key: 'steps-goal', icon: 'steps', label: 'Objectif de pas', value: sum.daysStepsGoalMet, unit: `/ ${sum.daysWithSteps} j`, hint: `≥ ${n0(g?.stepsGoal)} pas`, ratio: sum.daysWithSteps ? sum.daysStepsGoalMet / sum.daysWithSteps : 0, color: 'var(--c-steps)' },
+      { key: 'cap', icon: 'cap', label: tr('Sous le plafond'), value: sum.daysUnderCalorieMax, unit: `/ ${logged} ${d}`, hint: `≤ ${n0(g?.dailyCaloriesMax)} kcal`, ratio: ratio(sum.daysUnderCalorieMax), color: 'var(--c-calories)' },
+      { key: 'protein', icon: 'protein', label: tr('Protéines atteintes'), value: sum.daysProteinGoalMet, unit: `/ ${logged} ${d}`, hint: `≥ ${n0(g?.proteinMinG)} g`, ratio: ratio(sum.daysProteinGoalMet), color: 'var(--c-protein)' },
+      { key: 'fiber', icon: 'fiber', label: tr('Fibres atteintes'), value: sum.daysFiberGoalMet, unit: `/ ${logged} ${d}`, hint: `≥ ${n0(g?.fiberMinG)} g`, ratio: ratio(sum.daysFiberGoalMet), color: 'var(--c-fiber)' },
+      { key: 'burn-goal', icon: 'flame', label: tr('Objectif actif'), value: sum.daysBurnGoalMet, unit: `/ ${logged} ${d}`, hint: `≥ ${n0(g?.activeCaloriesGoal)} kcal`, ratio: ratio(sum.daysBurnGoalMet), color: 'var(--c-burned)' },
+      { key: 'steps-goal', icon: 'steps', label: tr('Objectif de pas'), value: sum.daysStepsGoalMet, unit: `/ ${sum.daysWithSteps} ${d}`, hint: `≥ ${n0(g?.stepsGoal)} ${tr('pas')}`, ratio: sum.daysWithSteps ? sum.daysStepsGoalMet / sum.daysWithSteps : 0, color: 'var(--c-steps)' },
       // Moyennes par jour saisi (pas : par jour où ils ont été saisis) ; le total de la période passe en légende.
       {
-        key: 'avg-eaten', icon: 'fork', label: 'Moyenne mangée', value: sum.avgCaloriesEaten, unit: 'kcal/j', hint: `${n0(sum.totalCaloriesEaten)} kcal au total`, color: 'var(--c-calories)',
+        key: 'avg-eaten', icon: 'fork', label: tr('Moyenne mangée'), value: sum.avgCaloriesEaten, unit: tr('kcal/j'), hint: tr('{n} kcal au total', { n: n0(sum.totalCaloriesEaten) }), color: 'var(--c-calories)',
         spark: { values: series(b => b.caloriesEaten), goal: g?.dailyCaloriesMax ?? null, better: 'low' },
         delta: delta(sum.avgCaloriesEaten, prev?.avgCaloriesEaten, 'low'),
       },
       {
-        key: 'avg-burned', icon: 'flame', label: 'Moyenne brûlée', value: sum.avgCaloriesBurned, unit: 'kcal/j', hint: `${n0(sum.totalCaloriesBurned)} kcal au total`, color: 'var(--c-burned)',
+        key: 'avg-burned', icon: 'flame', label: tr('Moyenne brûlée'), value: sum.avgCaloriesBurned, unit: tr('kcal/j'), hint: tr('{n} kcal au total', { n: n0(sum.totalCaloriesBurned) }), color: 'var(--c-burned)',
         spark: { values: series(b => b.caloriesBurned), goal: g?.activeCaloriesGoal ?? null, better: 'high' },
         delta: delta(sum.avgCaloriesBurned, prev?.avgCaloriesBurned, 'high'),
       },
       {
-        key: 'avg-steps', icon: 'steps', label: 'Moyenne de pas', value: sum.avgSteps, unit: 'pas/j', hint: `${n0(sum.totalSteps)} pas au total`, color: 'var(--c-steps)',
+        key: 'avg-steps', icon: 'steps', label: tr('Moyenne de pas'), value: sum.avgSteps, unit: tr('pas/j'), hint: tr('{n} pas au total', { n: n0(sum.totalSteps) }), color: 'var(--c-steps)',
         spark: { values: s.buckets.map(b => b.steps || null), goal: g?.stepsGoal ?? null, better: 'high' },
         delta: delta(sum.avgSteps, prev?.avgSteps, 'high'),
       },
       {
-        key: 'net', icon: 'balance', label: 'Bilan net moyen', value: sum.avgNetCalories, unit: 'kcal', hint: 'Mangées − actives, par jour', color: 'var(--c-carbs)',
+        key: 'net', icon: 'balance', label: tr('Bilan net moyen'), value: sum.avgNetCalories, unit: 'kcal', hint: tr('Mangées − actives, par jour'), color: 'var(--c-carbs)',
         spark: { values: series(b => Math.max(0, b.netCalories)), goal: null, better: 'low' },
         delta: delta(sum.avgNetCalories, prev?.avgNetCalories, 'low'),
       },
     ];
     if (sum.estimatedDeficitKcal != null) {
-      items.push({ key: 'deficit', icon: 'down', label: 'Déficit estimé', value: sum.estimatedDeficitKcal, unit: 'kcal', signed: true, hint: `≈ ${n1(sum.estimatedFatLossKg)} kg de graisse`, color: 'var(--ok)' });
+      items.push({ key: 'deficit', icon: 'down', label: tr('Déficit estimé'), value: sum.estimatedDeficitKcal, unit: 'kcal', signed: true, hint: tr('≈ {n} kg de graisse', { n: n1(sum.estimatedFatLossKg) }), color: 'var(--ok)' });
     }
-    items.push({ key: 'streak', icon: 'streak', label: 'Série en cours', value: s.currentStreakDays, unit: 'jours', hint: "Jours saisis d'affilée", color: '#ff9f0a' });
+    items.push({ key: 'streak', icon: 'streak', label: tr('Série en cours'), value: s.currentStreakDays, unit: tr('jours'), hint: tr("Jours saisis d'affilée"), color: '#ff9f0a' });
     return items;
   });
 

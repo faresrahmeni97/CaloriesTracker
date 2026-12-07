@@ -9,6 +9,7 @@ class UserDto {
     required this.email,
     required this.displayName,
     required this.role,
+    this.language = 'fr',
     required this.onboardingCompleted,
     required this.createdAt,
   });
@@ -17,6 +18,7 @@ class UserDto {
   final String email;
   final String displayName;
   final String role;
+  final String language;
   final bool onboardingCompleted;
   final String createdAt;
 
@@ -25,6 +27,7 @@ class UserDto {
         email: j['email'] as String? ?? '',
         displayName: j['displayName'] as String? ?? '',
         role: j['role'] as String? ?? '',
+        language: j['language'] as String? ?? 'fr',
         onboardingCompleted: j['onboardingCompleted'] as bool? ?? false,
         createdAt: j['createdAt'] as String? ?? '',
       );

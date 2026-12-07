@@ -2,6 +2,7 @@ using CaloriesTracker.Application.Dtos.Entries;
 using CaloriesTracker.Application.Exceptions;
 using CaloriesTracker.Application.Interfaces.Repositories;
 using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Localization;
 using CaloriesTracker.Application.Mappings;
 using CaloriesTracker.Domain.Entities;
 
@@ -71,7 +72,7 @@ public sealed class DailyEntryService(
     public async Task DeleteAsync(Guid userId, DateOnly date, CancellationToken ct = default)
     {
         var entry = await entries.GetByDateAsync(userId, date, ct)
-                    ?? throw new NotFoundException($"Aucune saisie pour le {date:yyyy-MM-dd}.");
+                    ?? throw new NotFoundException(Lang.T($"Aucune saisie pour le {date:yyyy-MM-dd}.", $"No entry for {date:yyyy-MM-dd}."));
         entries.Remove(entry);
         await unitOfWork.SaveChangesAsync(ct);
     }
@@ -79,8 +80,8 @@ public sealed class DailyEntryService(
     internal static void EnsureRange(DateOnly from, DateOnly to)
     {
         if (from > to)
-            throw new ValidationException("from", "La date de début doit précéder la date de fin.");
+            throw new ValidationException("from", Lang.T("La date de début doit précéder la date de fin.", "The start date must precede the end date."));
         if (to.DayNumber - from.DayNumber > MaxRangeDays)
-            throw new ValidationException("to", $"Intervalle limité à {MaxRangeDays} jours.");
+            throw new ValidationException("to", Lang.T($"Intervalle limité à {MaxRangeDays} jours.", $"Range limited to {MaxRangeDays} days."));
     }
 }

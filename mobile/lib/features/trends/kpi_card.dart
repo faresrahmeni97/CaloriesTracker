@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/i18n/i18n.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/count_up.dart';
@@ -222,7 +223,7 @@ class _KpiCardState extends State<KpiCard> with SingleTickerProviderStateMixin {
   }
 
   Widget _delta(KpiDelta d, double v) {
-    final text = '${n0(d.pct.abs())} %';
+    final text = tr('{n} %', {'n': n0(d.pct.abs())});
     final arrow = d.pct > 0 ? '▲' : (d.pct < 0 ? '▼' : '=');
     final color = d.good ? C.okSoft : C.badSoft;
     return Opacity(
@@ -235,7 +236,7 @@ class _KpiCardState extends State<KpiCard> with SingleTickerProviderStateMixin {
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(color: (d.good ? C.ok : C.bad).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(999)),
             child: Semantics(
-              label: '${d.pct > 0 ? 'en hausse' : d.pct < 0 ? 'en baisse' : 'stable'} de $text ${d.label}',
+              label: tr('${d.pct > 0 ? 'en hausse' : d.pct < 0 ? 'en baisse' : 'stable'} de {n} % {vs}', {'n': n0(d.pct.abs()), 'vs': d.label}),
               child: Text.rich(
                 TextSpan(children: [
                   TextSpan(text: '$arrow $text ', style: TextStyle(fontWeight: FontWeight.w700, color: color)),

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { tr } from '../core/i18n/i18n';
 
 export interface BurnLevel {
   key: 'out' | 'ember' | 'warm' | 'fire' | 'blaze' | 'inferno';
@@ -199,7 +200,7 @@ export class Flame {
   protected readonly level = computed(() => burnLevel(this.i()));
 
   protected readonly ariaLabel = computed(
-    () => this.label() || `Flamme : ${this.level().label.toLowerCase()}, ${Math.round(this.i() * 100)} % de l'objectif actif`,
+    () => this.label() || tr("Flamme : {level}, {pct} % de l'objectif actif", { level: tr(this.level().label).toLowerCase(), pct: Math.round(this.i() * 100) }),
   );
 
   /** Plus petite tant que l'objectif n'est pas atteint, puis plus haute au-delà. */

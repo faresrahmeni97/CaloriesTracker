@@ -8,6 +8,7 @@ import { AchievementsStore } from '../../core/achievements-store';
 import { RingsStore } from '../../core/rings-store';
 import { closedGoals } from '../../shared/ring-variants';
 import { TrackingStore } from '../../core/tracking-store';
+import { TPipe, tr } from '../../core/i18n/i18n';
 import { ViewContext } from '../../core/view-context';
 import {
   addDays,
@@ -38,20 +39,20 @@ interface MacroBar {
 @Component({
   selector: 'app-summary',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActivityRings, CountUp, MealTable, RouterLink, Flame, Medal],
+  imports: [ActivityRings, CountUp, MealTable, RouterLink, Flame, Medal, TPipe],
   template: `
     <main class="page">
       <header class="top">
         <div>
           <div class="eyebrow">{{ longDate() }}</div>
-          <h1 class="large-title">Résumé</h1>
+          <h1 class="large-title">{{ 'Résumé' | t }}</h1>
         </div>
-        <a routerLink="/profile" class="avatar" aria-label="Profil">{{ initial() }}</a>
+        <a routerLink="/profile" class="avatar" [attr.aria-label]="'Profil' | t">{{ initial() }}</a>
       </header>
 
       <!-- Bande de la semaine avec mini-anneaux -->
       <section class="week">
-        <button class="icon-btn" type="button" (click)="shiftWeek(-7)" aria-label="Semaine précédente">‹</button>
+        <button class="icon-btn" type="button" (click)="shiftWeek(-7)" [attr.aria-label]="'Semaine précédente' | t">‹</button>
         <div class="days">
           @for (d of weekDays(); track d.date) {
             <button
@@ -68,7 +69,7 @@ interface MacroBar {
             </button>
           }
         </div>
-        <button class="icon-btn" type="button" (click)="shiftWeek(7)" [disabled]="isCurrentWeek()" aria-label="Semaine suivante">›</button>
+        <button class="icon-btn" type="button" (click)="shiftWeek(7)" [disabled]="isCurrentWeek()" [attr.aria-label]="'Semaine suivante' | t">›</button>
       </section>
 
       @if (loading() && !entry()) {
@@ -81,12 +82,12 @@ interface MacroBar {
               <div class="empty">
                 <app-activity-rings [data]="rings()" [size]="150" />
                 <div>
-                  <div class="value-lg">Aucune saisie</div>
+                  <div class="value-lg">{{ 'Aucune saisie' | t }}</div>
                   @if (canWrite()) {
-                    <p class="muted">Collez le résumé de Claude ou saisissez vos totaux.</p>
-                    <button class="btn" type="button">Saisir la journée</button>
+                    <p class="muted">{{ 'Collez le résumé de Claude ou saisissez vos totaux.' | t }}</p>
+                    <button class="btn" type="button">{{ 'Saisir la journée' | t }}</button>
                   } @else {
-                    <p class="muted">Rien n'a été saisi ce jour-là.</p>
+                    <p class="muted">{{ "Rien n'a été saisi ce jour-là." | t }}</p>
                   }
                 </div>
               </div>
@@ -95,7 +96,7 @@ interface MacroBar {
               <ul class="legend">
                 @for (r of ringRows(); track r.key) {
                   <li>
-                    <div class="eyebrow"><i class="swatch" [style.background]="r.color"></i>{{ r.label }}</div>
+                    <div class="eyebrow"><i class="swatch" [style.background]="r.color"></i>{{ r.label | t }}</div>
                     <div class="value-lg">
                       <app-count-up [value]="r.value" />/{{ r.goalText }}<span class="unit">{{ r.unit }}</span>
                     </div>
@@ -110,9 +111,9 @@ interface MacroBar {
                   type="button"
                   class="replay"
                   (click)="replay($event)"
-                  aria-label="Revoir l’animation des objectifs atteints"
+                  [attr.aria-label]="'Revoir l’animation des objectifs atteints' | t"
                 >
-                  <span aria-hidden="true">✦</span> Revoir l’animation
+                  <span aria-hidden="true">✦</span> {{ 'Revoir l’animation' | t }}
                 </button>
               </div>
             }
@@ -140,11 +141,11 @@ interface MacroBar {
             <div class="grid-2 kpis">
               <section class="card burn" [style.--heat]="heat()">
                 <app-flame class="burn-flame" [intensity]="burnRatio()" [size]="68" />
-                <div class="eyebrow"><i class="swatch" style="background: var(--c-burned)"></i>Actives brûlées</div>
+                <div class="eyebrow"><i class="swatch" style="background: var(--c-burned)"></i>{{ 'Actives brûlées' | t }}</div>
                 <div class="value-lg"><app-count-up [value]="e.caloriesBurned" /><span class="unit">kcal</span></div>
                 <div class="meter"><span [style.width.%]="pct(e.caloriesBurned, goals()?.activeCaloriesGoal)" style="background: var(--c-burned)"></span></div>
                 <div class="muted small">
-                  <b class="burn-level">{{ burn().label }}</b> · {{ fmt0(burnRatio() * 100) }} % de {{ fmt0(goals()?.activeCaloriesGoal) }} kcal
+                  <b class="burn-level">{{ burn().label | t }}</b> · {{ '{pct} % de {goal} kcal' | t: { pct: fmt0(burnRatio() * 100), goal: fmt0(goals()?.activeCaloriesGoal) } }}
                 </div>
               </section>
               <section class="card steps" [class.pressable]="canWrite()" (click)="edit()">
@@ -152,58 +153,58 @@ interface MacroBar {
                   <ellipse cx="8" cy="7.5" rx="2.8" ry="4" /><ellipse cx="8" cy="14.6" rx="2.2" ry="1.8" />
                   <ellipse cx="16" cy="10.5" rx="2.8" ry="4" /><ellipse cx="16" cy="17.6" rx="2.2" ry="1.8" />
                 </svg>
-                <div class="eyebrow"><i class="swatch" style="background: var(--c-steps)"></i>Pas</div>
+                <div class="eyebrow"><i class="swatch" style="background: var(--c-steps)"></i>{{ 'Pas' | t }}</div>
                 @if (e.steps != null) {
                   <div class="value-lg"><app-count-up [value]="e.steps" /><span class="unit">/ {{ fmt0(stepsGoal()) }}</span></div>
                   <div class="meter"><span [style.width.%]="pct(e.steps, stepsGoal())" style="background: var(--c-steps)"></span></div>
                   <div class="status small" [class.ok]="e.steps >= stepsGoal()">
-                    {{ e.steps >= stepsGoal() ? 'Objectif atteint' : 'Encore ' + fmt0(stepsGoal() - e.steps) + ' pas' }}
+                    {{ e.steps >= stepsGoal() ? ('Objectif atteint' | t) : ('Encore {n} pas' | t: { n: fmt0(stepsGoal() - e.steps) }) }}
                   </div>
                 } @else {
                   <div class="value-lg dim">–</div>
-                  <div class="muted small">{{ canWrite() ? 'Touchez pour saisir vos pas' : 'Pas non saisis' }}</div>
+                  <div class="muted small">{{ (canWrite() ? 'Touchez pour saisir vos pas' : 'Pas non saisis') | t }}</div>
                 }
                 <!-- Moyenne des jours de la semaine affichée où les pas ont été saisis. -->
                 @if (stats()?.summary; as w) {
                   @if (w.daysWithSteps > 0) {
-                    <div class="week-avg muted" [attr.title]="'Sur ' + w.daysWithSteps + ' jour(s) où les pas ont été saisis'">
-                      Moyenne semaine : <b [class.ok]="w.avgSteps >= stepsGoal()">{{ fmt0(w.avgSteps) }} pas/j</b>
+                    <div class="week-avg muted" [attr.title]="'Sur {n} jour(s) où les pas ont été saisis' | t: { n: w.daysWithSteps }">
+                      {{ 'Moyenne semaine :' | t }} <b [class.ok]="w.avgSteps >= stepsGoal()">{{ fmt0(w.avgSteps) }} {{ 'pas/j' | t }}</b>
                     </div>
                   }
                 }
               </section>
               <section class="card">
-                <div class="eyebrow">Bilan net</div>
+                <div class="eyebrow">{{ 'Bilan net' | t }}</div>
                 <div class="value-lg"><app-count-up [value]="e.caloriesEaten - e.caloriesBurned" /><span class="unit">kcal</span></div>
-                <div class="muted small">Mangées − actives</div>
+                <div class="muted small">{{ 'Mangées − actives' | t }}</div>
               </section>
               @if (deficit() != null) {
                 <section class="card">
-                  <div class="eyebrow">Déficit estimé</div>
+                  <div class="eyebrow">{{ 'Déficit estimé' | t }}</div>
                   <div class="value-lg"><app-count-up [value]="deficit()" [signed]="true" /><span class="unit">kcal</span></div>
-                  <div class="muted small">≈ {{ fmt1((deficit() ?? 0) / 7.7) }} g de graisse</div>
+                  <div class="muted small">{{ '≈ {n} g de graisse' | t: { n: fmt1((deficit() ?? 0) / 7.7) } }}</div>
                 </section>
               }
               <section class="card">
-                <div class="eyebrow">Série</div>
-                <div class="value-lg"><app-count-up [value]="stats()?.currentStreakDays ?? 0" /><span class="unit">jours</span></div>
-                <div class="muted small">Jours saisis d'affilée</div>
+                <div class="eyebrow">{{ 'Série' | t }}</div>
+                <div class="value-lg"><app-count-up [value]="stats()?.currentStreakDays ?? 0" /><span class="unit">{{ 'jours' | t }}</span></div>
+                <div class="muted small">{{ "Jours saisis d'affilée" | t }}</div>
               </section>
               @if (stats()?.weight; as w) {
                 <section class="card pressable" routerLink="/trends">
-                  <div class="eyebrow">Poids</div>
+                  <div class="eyebrow">{{ 'Poids' | t }}</div>
                   <div class="value-lg"><app-count-up [value]="w.currentKg" [decimals]="1" /><span class="unit">kg</span></div>
-                  <div class="muted small">{{ fmtSigned(w.changeSinceStartKg) }} kg depuis le début</div>
+                  <div class="muted small">{{ '{n} kg depuis le début' | t: { n: fmtSigned(w.changeSinceStartKg) } }}</div>
                 </section>
               }
             </div>
 
             @if (achievements(); as a) {
               <h2 class="section-title">
-                Trophées
-                <a routerLink="/awards" class="btn ghost">Tout afficher</a>
+                {{ 'Trophées' | t }}
+                <a routerLink="/awards" class="btn ghost">{{ 'Tout afficher' | t }}</a>
               </h2>
-              <a class="card trophies pressable" routerLink="/awards" [attr.aria-label]="'Trophées : ' + a.earnedCount + ' sur ' + a.totalCount">
+              <a class="card trophies pressable" routerLink="/awards" [attr.aria-label]="'Trophées : {n} sur {total}' | t: { n: a.earnedCount, total: a.totalCount }">
                 <div class="medals" aria-hidden="true">
                   @for (b of recentBadges(); track b.id) {
                     <app-medal [art]="art(b)" [size]="58" />
@@ -212,21 +213,21 @@ interface MacroBar {
                   }
                 </div>
                 <div class="trophy-text">
-                  <div><b>{{ a.earnedCount }}</b> <span class="muted">sur {{ a.totalCount }}</span></div>
+                  <div><b>{{ a.earnedCount }}</b> <span class="muted">{{ 'sur {n}' | t: { n: a.totalCount } }}</span></div>
                   @if (nextBadge(); as n) {
-                    <div class="muted small">Prochain : {{ n.title }}</div>
+                    <div class="muted small">{{ 'Prochain : {title}' | t: { title: n.title } }}</div>
                     <div class="meter"><span [style.width.%]="progressPct(n)" [style.background]="art(n).to"></span></div>
                   }
                 </div>
               </a>
             }
 
-            <h2 class="section-title">Nutriments</h2>
+            <h2 class="section-title">{{ 'Nutriments' | t }}</h2>
             <section class="card macros">
               @for (m of macros(); track m.key) {
                 <div class="macro">
                   <div class="row">
-                    <span><i class="swatch" [style.background]="m.color"></i>{{ m.label }}</span>
+                    <span><i class="swatch" [style.background]="m.color"></i>{{ m.label | t }}</span>
                     <span>
                       <b>{{ fmt1(m.value) }}</b>
                       @if (m.goal) {
@@ -244,16 +245,16 @@ interface MacroBar {
             </section>
 
             <h2 class="section-title">
-              Repas
+              {{ 'Repas' | t }}
               @if (canWrite()) {
-                <button class="btn ghost" type="button" (click)="edit()">Modifier</button>
+                <button class="btn ghost" type="button" (click)="edit()">{{ 'Modifier' | t }}</button>
               }
             </h2>
             <section class="card">
               @if (e.description) {
                 <app-meal-table [text]="e.description" />
               } @else {
-                <p class="muted">Pas de détail pour cette journée.</p>
+                <p class="muted">{{ 'Pas de détail pour cette journée.' | t }}</p>
               }
             </section>
           }
@@ -599,19 +600,19 @@ export class Summary {
       {
         key: 'kcal', label: 'Calories', color: 'var(--c-calories)', unit: 'kcal',
         value: e.caloriesEaten, goalText: n0(g.dailyCaloriesMax),
-        status: kcalLeft >= 0 ? `Reste ${n0(kcalLeft)} kcal` : `Dépassement de ${n0(-kcalLeft)} kcal`,
+        status: kcalLeft >= 0 ? tr('Reste {n} kcal', { n: n0(kcalLeft) }) : tr('Dépassement de {n} kcal', { n: n0(-kcalLeft) }),
         bad: kcalLeft < 0, ok: kcalLeft >= 0,
       },
       {
         key: 'prot', label: 'Protéines', color: 'var(--c-protein)', unit: 'g',
         value: e.proteinG, goalText: n0(g.proteinMinG),
-        status: protLeft > 0 ? `Manque ${n1(protLeft)} g` : 'Objectif atteint',
+        status: protLeft > 0 ? tr('Manque {n} g', { n: n1(protLeft) }) : tr('Objectif atteint'),
         bad: false, ok: protLeft <= 0,
       },
       {
         key: 'fib', label: 'Fibres', color: 'var(--c-fiber)', unit: 'g',
         value: e.fiberG, goalText: n0(g.fiberMinG),
-        status: fibLeft > 0 ? `Manque ${n1(fibLeft)} g` : 'Objectif atteint',
+        status: fibLeft > 0 ? tr('Manque {n} g', { n: n1(fibLeft) }) : tr('Objectif atteint'),
         bad: false, ok: fibLeft <= 0,
       },
     ];
@@ -668,24 +669,24 @@ export class Summary {
     const isToday = this.store.selectedDate() === this.today;
     if (!e) {
       return isToday
-        ? { tone: 'info', title: 'Nouvelle journée', text: 'Saisissez vos repas pour remplir les anneaux et garder votre série.' }
+        ? { tone: 'info', title: tr('Nouvelle journée'), text: tr('Saisissez vos repas pour remplir les anneaux et garder votre série.') }
         : null;
     }
     const perfect = !!g && e.caloriesEaten > 0 && e.caloriesEaten <= g.dailyCaloriesMax && e.proteinG >= g.proteinMinG && e.fiberG >= g.fiberMinG;
     const r = this.burnRatio();
-    if (perfect && r >= 1) return { tone: 'ok', title: 'Journée parfaite', text: "Les trois anneaux sont fermés et l'objectif actif est atteint." };
-    if (r >= 2) return { tone: 'fire', title: burnLevel(r).label, text: `${n0(r * 100)} % de votre objectif actif. Vous êtes en feu !` };
-    if (perfect) return { tone: 'ok', title: 'Anneaux fermés', text: 'Calories, protéines et fibres : les trois objectifs sont tenus.' };
+    if (perfect && r >= 1) return { tone: 'ok', title: tr('Journée parfaite'), text: tr("Les trois anneaux sont fermés et l'objectif actif est atteint.") };
+    if (r >= 2) return { tone: 'fire', title: tr(burnLevel(r).label), text: tr('{n} % de votre objectif actif. Vous êtes en feu !', { n: n0(r * 100) }) };
+    if (perfect) return { tone: 'ok', title: tr('Anneaux fermés'), text: tr('Calories, protéines et fibres : les trois objectifs sont tenus.') };
     const near = (a?.badges ?? []).filter(b => !b.earned && progressOf(b) >= 0.6).sort((x, y) => progressOf(y) - progressOf(x))[0];
-    if (near) return { tone: 'info', title: `Bientôt « ${near.title} »`, text: `${remainingText(near)} pour décrocher ce trophée.` };
-    if (a && a.currentStreak >= 3 && isToday) return { tone: 'fire', title: `Série de ${a.currentStreak} jours`, text: 'Revenez demain pour la prolonger.' };
+    if (near) return { tone: 'info', title: tr('Bientôt « {title} »', { title: near.title }), text: tr('{rest} pour décrocher ce trophée.', { rest: remainingText(near) }) };
+    if (a && a.currentStreak >= 3 && isToday) return { tone: 'fire', title: tr('Série de {n} jours', { n: a.currentStreak }), text: tr('Revenez demain pour la prolonger.') };
     if (g) {
       const burnLeft = g.activeCaloriesGoal - e.caloriesBurned;
-      if (burnLeft > 0) return { tone: 'info', title: 'Allumez la flamme', text: `Encore ${n0(burnLeft)} kcal actives pour atteindre votre objectif.` };
+      if (burnLeft > 0) return { tone: 'info', title: tr('Allumez la flamme'), text: tr('Encore {n} kcal actives pour atteindre votre objectif.', { n: n0(burnLeft) }) };
       const stepsLeft = g.stepsGoal - (e.steps ?? 0);
-      if (stepsLeft > 0 && isToday) return { tone: 'info', title: 'En marche', text: `Encore ${n0(stepsLeft)} pas pour atteindre vos ${n0(g.stepsGoal)} pas.` };
+      if (stepsLeft > 0 && isToday) return { tone: 'info', title: tr('En marche'), text: tr('Encore {n} pas pour atteindre vos {goal} pas.', { n: n0(stepsLeft), goal: n0(g.stepsGoal) }) };
       const protLeft = g.proteinMinG - e.proteinG;
-      if (protLeft > 0) return { tone: 'info', title: 'Presque', text: `Encore ${n1(protLeft)} g de protéines pour fermer l'anneau Protéines.` };
+      if (protLeft > 0) return { tone: 'info', title: tr('Presque'), text: tr("Encore {n} g de protéines pour fermer l'anneau Protéines.", { n: n1(protLeft) }) };
     }
     return null;
   });

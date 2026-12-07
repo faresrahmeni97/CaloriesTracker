@@ -3,6 +3,7 @@ export interface UserDto {
   email: string;
   displayName: string;
   role: string;
+  language: string;
   onboardingCompleted: boolean;
   createdAt: string;
 }

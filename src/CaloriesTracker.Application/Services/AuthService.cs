@@ -3,6 +3,7 @@ using CaloriesTracker.Application.Exceptions;
 using CaloriesTracker.Application.Interfaces.Repositories;
 using CaloriesTracker.Application.Interfaces.Security;
 using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Localization;
 using CaloriesTracker.Application.Mappings;
 using CaloriesTracker.Domain.Entities;
 
@@ -17,19 +18,18 @@ public sealed class AuthService(
     IJwtTokenService jwt,
     TimeProvider clock) : IAuthService
 {
-    private const string InvalidCredentials = "Identifiants invalides.";
-
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
     {
         var email = Normalize(request.Email);
         if (await users.EmailExistsAsync(email, ct))
-            throw new ConflictException("Un compte existe déjà avec cet email.");
+            throw new ConflictException(Lang.T("Un compte existe déjà avec cet email.", "An account already exists with this email."));
 
         var user = new User
         {
             Email = email,
             DisplayName = request.DisplayName.Trim(),
-            PasswordHash = passwordHasher.Hash(request.Password)
+            PasswordHash = passwordHasher.Hash(request.Password),
+            Language = Lang.IsSupported(request.Language) ? request.Language! : Lang.French
         };
         users.Add(user);
 
@@ -42,7 +42,7 @@ public sealed class AuthService(
     {
         var user = await users.GetByEmailAsync(Normalize(request.Email), ct);
         if (user is null || !passwordHasher.Verify(request.Password, user.PasswordHash))
-            throw new UnauthorizedException(InvalidCredentials);
+            throw new UnauthorizedException(Lang.T("Identifiants invalides.", "Invalid credentials."));
 
         var response = IssueTokens(user, await goals.ExistsAsync(user.Id, ct));
         await unitOfWork.SaveChangesAsync(ct);
@@ -54,17 +54,17 @@ public sealed class AuthService(
         var now = clock.GetUtcNow().UtcDateTime;
         var token = await refreshTokens.GetByHashAsync(jwt.HashToken(request.RefreshToken), ct);
         if (token?.User is null)
-            throw new UnauthorizedException("Refresh token invalide.");
+            throw new UnauthorizedException(Lang.T("Refresh token invalide.", "Invalid refresh token."));
 
         if (token.RevokedAt is not null)
         {
             // Rejeu d'un token déjà utilisé : on considère la session compromise.
             await refreshTokens.RevokeAllForUserAsync(token.UserId, now, ct);
-            throw new UnauthorizedException("Refresh token invalide.");
+            throw new UnauthorizedException(Lang.T("Refresh token invalide.", "Invalid refresh token."));
         }
 
         if (token.ExpiresAt <= now)
-            throw new UnauthorizedException("Refresh token expiré.");
+            throw new UnauthorizedException(Lang.T("Refresh token expiré.", "Refresh token expired."));
 
         token.RevokedAt = now;
         token.UpdatedAt = now;
@@ -88,21 +88,31 @@ public sealed class AuthService(
 
     public async Task<UserDto> GetMeAsync(Guid userId, CancellationToken ct = default)
     {
-        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException("Utilisateur introuvable.");
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(Lang.T("Utilisateur introuvable.", "User not found."));
         return user.ToDto(await goals.ExistsAsync(userId, ct));
     }
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct = default)
     {
-        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException("Utilisateur introuvable.");
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(Lang.T("Utilisateur introuvable.", "User not found."));
         if (!passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
-            throw new ValidationException(nameof(request.CurrentPassword), "Mot de passe actuel incorrect.");
+            throw new ValidationException(nameof(request.CurrentPassword), Lang.T("Mot de passe actuel incorrect.", "Current password is incorrect."));
 
         var now = clock.GetUtcNow().UtcDateTime;
         user.PasswordHash = passwordHasher.Hash(request.NewPassword);
         user.UpdatedAt = now;
         await unitOfWork.SaveChangesAsync(ct);
         await refreshTokens.RevokeAllForUserAsync(userId, now, ct);
+    }
+
+    public async Task<UserDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken ct = default)
+    {
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new NotFoundException(Lang.T("Utilisateur introuvable.", "User not found."));
+        if (request.DisplayName is { } name) user.DisplayName = name.Trim();
+        if (request.Language is { } language) user.Language = language;
+        user.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        await unitOfWork.SaveChangesAsync(ct);
+        return user.ToDto(await goals.ExistsAsync(userId, ct));
     }
 
     private AuthResponse IssueTokens(User user, bool onboardingCompleted)

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'core/api/api_client.dart';
 import 'core/auth/auth_service.dart';
+import 'core/i18n/i18n.dart';
 import 'core/stores.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_page.dart';
@@ -16,7 +17,8 @@ import 'shared/ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('fr_FR');
+  await initializeDateFormatting();
+  await I18n.instance.load();
 
   // iPhone 12 et Galaxy S23 Ultra : un téléphone se tient droit, comme sur le web.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -38,14 +40,41 @@ Future<void> main() async {
   runApp(App(auth: auth, store: store));
 }
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   const App({super.key, required this.auth, required this.store});
 
   final AuthService auth;
   final TrackingStore store;
 
   @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  final _i18n = I18n.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _i18n.addListener(_onLanguage);
+  }
+
+  @override
+  void dispose() {
+    _i18n.removeListener(_onLanguage);
+    super.dispose();
+  }
+
+  /// Nouvelle langue : locale de MaterialApp, et tous les écrans reconstruits avec leurs textes traduits.
+  void _onLanguage() {
+    setState(() {});
+    rebuildAll(context);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final auth = widget.auth;
+    final store = widget.store;
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: auth),
@@ -54,12 +83,12 @@ class App extends StatelessWidget {
         ChangeNotifierProvider.value(value: store.achievements),
       ],
       child: MaterialApp(
-        title: 'Calories',
+        title: tr('Calories'),
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         themeMode: ThemeMode.dark,
-        locale: const Locale('fr', 'FR'),
-        supportedLocales: const [Locale('fr', 'FR')],
+        locale: _i18n.flutterLocale,
+        supportedLocales: const [Locale('fr', 'FR'), Locale('en', 'US')],
         localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
         scrollBehavior: const BouncyScroll(),
         builder: (context, child) {

@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../i18n/i18n.dart';
 
 const _accessKey = 'ct.access';
 const _refreshKey = 'ct.refresh';
@@ -32,7 +33,7 @@ class AuthService extends ChangeNotifier {
     }
     if (_refreshToken == null) return;
     try {
-      _user = UserDto.fromJson(await _client.get('/api/auth/me') as Map<String, dynamic>);
+      _setUser(UserDto.fromJson(await _client.get('/api/auth/me') as Map<String, dynamic>));
     } on ApiException catch (e) {
       // Hors ligne : on garde la session pour la prochaine ouverture.
       if (e.status == 401 || e.status == 403) await _clear();
@@ -48,7 +49,7 @@ class AuthService extends ChangeNotifier {
   Future<UserDto> register(String displayName, String email, String password) async {
     final r = await _client.post(
       '/api/auth/register',
-      body: {'displayName': displayName, 'email': email, 'password': password},
+      body: {'displayName': displayName, 'email': email, 'password': password, 'language': I18n.instance.lang},
       auth: false,
     );
     return _store(AuthResponse.fromJson(r as Map<String, dynamic>));
@@ -82,6 +83,18 @@ class AuthService extends ChangeNotifier {
   Future<void> changePassword(String current, String next) =>
       _client.post('/api/auth/change-password', body: {'currentPassword': current, 'newPassword': next});
 
+  /// Modifie le nom affiché et/ou la langue (appliquée tout de suite, puis enregistrée sur le compte).
+  Future<UserDto> updateProfile({String? displayName, String? language}) async {
+    if (language != null) await I18n.instance.set(language);
+    final r = await _client.put('/api/auth/me', body: {
+      if (displayName != null) 'displayName': displayName,
+      if (language != null) 'language': language,
+    });
+    final u = _setUser(UserDto.fromJson(r as Map<String, dynamic>));
+    notifyListeners();
+    return u;
+  }
+
   void markOnboarded() {
     final u = _user;
     if (u != null && !u.onboardingCompleted) {
@@ -98,13 +111,20 @@ class AuthService extends ChangeNotifier {
   Future<UserDto> _store(AuthResponse r, {bool notify = true}) async {
     _client.accessToken = r.accessToken;
     _refreshToken = r.refreshToken;
-    _user = r.user;
+    _setUser(r.user);
     try {
       await _storage.write(key: _accessKey, value: r.accessToken);
       await _storage.write(key: _refreshKey, value: r.refreshToken);
     } catch (_) {}
     if (notify) notifyListeners();
     return r.user;
+  }
+
+  /// La langue enregistrée sur le compte suit l'utilisateur d'un appareil à l'autre.
+  UserDto _setUser(UserDto u) {
+    if (isLang(u.language)) I18n.instance.set(u.language);
+    _user = u;
+    return u;
   }
 
   Future<void> _clear() async {

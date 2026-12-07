@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:path_drawing/path_drawing.dart';
 
+import '../core/i18n/i18n.dart';
 import 'ui.dart';
 
 enum BurnKey { out, ember, warm, fire, blaze, inferno }
@@ -15,12 +16,12 @@ class BurnLevel {
 
 /// Palier de la flamme selon calories actives / objectif actif.
 BurnLevel burnLevel(double ratio) {
-  if (ratio <= 0) return const BurnLevel(BurnKey.out, 'Éteint');
-  if (ratio < 0.5) return const BurnLevel(BurnKey.ember, 'Braises');
-  if (ratio < 1) return const BurnLevel(BurnKey.warm, 'Ça chauffe');
-  if (ratio < 2) return const BurnLevel(BurnKey.fire, 'En feu');
-  if (ratio < 3) return const BurnLevel(BurnKey.blaze, 'Brasier');
-  return const BurnLevel(BurnKey.inferno, 'Incandescent');
+  if (ratio <= 0) return BurnLevel(BurnKey.out, tr('Éteint'));
+  if (ratio < 0.5) return BurnLevel(BurnKey.ember, tr('Braises'));
+  if (ratio < 1) return BurnLevel(BurnKey.warm, tr('Ça chauffe'));
+  if (ratio < 2) return BurnLevel(BurnKey.fire, tr('En feu'));
+  if (ratio < 3) return BurnLevel(BurnKey.blaze, tr('Brasier'));
+  return BurnLevel(BurnKey.inferno, tr('Incandescent'));
 }
 
 final Path _outer = parseSvgPathData(
@@ -98,7 +99,7 @@ class _FlameState extends State<Flame> with SingleTickerProviderStateMixin {
       );
     }
     return Semantics(
-      label: 'Flamme : ${level.label.toLowerCase()}, ${(i * 100).round()} % de l\'objectif actif',
+      label: tr("Flamme : {level}, {pct} % de l'objectif actif", {'level': tr(level.label).toLowerCase(), 'pct': (i * 100).round()}),
       child: SizedBox(width: w, height: h, child: paint),
     );
   }

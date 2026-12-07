@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RingsStore } from '../core/rings-store';
 import { RingFx, flashAt } from './ring-fx';
+import { TPipe } from '../core/i18n/i18n';
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -12,6 +13,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 @Component({
   selector: 'app-ring-burst',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TPipe],
   host: { '(document:keydown.escape)': 'close()' },
   template: `
     @for (s of current(); track s.id) {
@@ -30,8 +32,8 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
             <h2 id="rb-title">{{ s.title }}</h2>
             <p id="rb-desc" class="muted">{{ s.subtitle }}</p>
             <div class="actions">
-              <button type="button" class="btn secondary" (click)="again()">Revoir</button>
-              <button #ok type="button" class="btn" (click)="close()">Continuer</button>
+              <button type="button" class="btn secondary" (click)="again()">{{ 'Revoir' | t }}</button>
+              <button #ok type="button" class="btn" (click)="close()">{{ 'Continuer' | t }}</button>
             </div>
           </div>
         }

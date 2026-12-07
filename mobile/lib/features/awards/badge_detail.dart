@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
 import '../../core/api/models.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
@@ -39,7 +39,7 @@ Future<void> openBadgeDetail(BuildContext context, Achievement badge, TrackingSt
   return showGlassSheet<void>(
     context,
     title: badge.title,
-    cancelLabel: 'Fermer',
+    cancelLabel: tr('Fermer'),
     builder: (ctx) => _Detail(badge: badge, onReplay: () {
       Navigator.of(ctx).pop();
       store.achievements.replay(badge);
@@ -63,16 +63,16 @@ class _Detail extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
       child: Column(children: [
         _Coin(badge: badge, art: art),
-        const Padding(padding: EdgeInsets.only(bottom: 14), child: Text('Faites glisser la médaille pour la retourner.', style: T.small)),
-        Text(categoryLabel[badge.category]!.toUpperCase(), style: T.eyebrow),
+        Padding(padding: EdgeInsets.only(bottom: 14), child: Text(tr('Faites glisser la médaille pour la retourner.'), style: T.small)),
+        Text(tr(categoryLabel[badge.category]!).toUpperCase(), style: T.eyebrow),
         Padding(padding: const EdgeInsets.fromLTRB(0, 4, 0, 6), child: Text(badge.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700))),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
           child: Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(badge.description, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, color: C.text2))),
         ),
         if (badge.earned) ...[
-          Text('Obtenu le ${formatDayFull(badge.earnedOn ?? todayIso())}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: C.ok)),
-          if (badge.count > 1) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Gagné ${badge.count} fois', style: T.muted)),
+          Text(tr('Obtenu le {date}', {'date': formatDayFull(badge.earnedOn ?? todayIso())}), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: C.ok)),
+          if (badge.count > 1) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Gagné {n} fois', {'n': badge.count}), style: T.muted)),
         ] else ...[
           Text(progressText(badge), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: SizedBox(width: 220, child: Semantics(value: '$pct %', child: Meter(value: progressOf(badge), color: art.to)))),
@@ -87,10 +87,10 @@ class _Detail extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), gradient: LinearGradient(colors: fx.chip.length == 1 ? [fx.chip.first, fx.chip.first] : fx.chip)),
-                  child: Text('${fx.rarity} · ${fx.name}'.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.9, color: fx.dark ? const Color(0xFF1A1205) : Colors.white)),
+                  child: Text('${tr(fx.rarity)} · ${tr(fx.name)}'.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.9, color: fx.dark ? const Color(0xFF1A1205) : Colors.white)),
                 ),
               if (badge.earned) Padding(padding: const EdgeInsets.only(top: 10), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 280), child: AppButton("✦ Voir l'animation", style: BtnStyle.secondary, onPressed: onReplay)))
-              else if (fx != null) const Padding(padding: EdgeInsets.only(top: 10), child: Text('Animation rare débloquée avec ce défi', style: T.small)),
+              else if (fx != null) Padding(padding: EdgeInsets.only(top: 10), child: Text(tr('Animation rare débloquée avec ce défi'), style: T.small)),
             ]),
           ),
         ),
@@ -158,7 +158,7 @@ class _CoinState extends State<_Coin> with TickerProviderStateMixin {
       },
       child: Semantics(
         image: true,
-        label: b.earned ? 'Médaille ${b.title}, obtenue' : 'Médaille ${b.title}, à gagner : ${progressText(b)}',
+        label: b.earned ? tr('Médaille {title}, obtenue', {'title': b.title}) : tr('Médaille {title}, à gagner : {progress}', {'title': b.title, 'progress': progressText(b)}),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: AnimatedBuilder(
@@ -252,7 +252,7 @@ class _BackPainter extends CustomPainter {
 
     final title = _wrap(badge.title.toUpperCase());
     final lines = badge.earned
-        ? [...title, '', badge.earnedOn != null ? DateFormat('d MMM y', 'fr_FR').format(fromIso(badge.earnedOn!)) : '']
+        ? [...title, '', badge.earnedOn != null ? formatDayFull(badge.earnedOn!) : '']
         : [...title, '', progressText(badge)];
     final top = 50 - ((lines.length - 1) * 9) / 2 + 2;
     final color = !badge.earned ? const Color(0xFF6E6E73) : (gold ? const Color(0xFF6E4C0C) : const Color(0xFF5B5B63));

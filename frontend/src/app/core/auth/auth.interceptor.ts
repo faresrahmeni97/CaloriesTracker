@@ -3,11 +3,14 @@ import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
+import { lang } from '../i18n/i18n';
 
 const PUBLIC_AUTH = ['/api/auth/login', '/api/auth/register', '/api/auth/refresh'];
 
-/** Ajoute le Bearer et rejoue la requête après un refresh en cas de 401. */
+/** Ajoute la langue et le Bearer, et rejoue la requête après un refresh en cas de 401. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  // Messages d'erreur et trophées dans la langue de l'interface.
+  if (req.url.startsWith(environment.apiUrl)) req = req.clone({ setHeaders: { 'Accept-Language': lang() } });
   if (!req.url.startsWith(environment.apiUrl) || PUBLIC_AUTH.some(p => req.url.endsWith(p))) {
     return next(req);
   }

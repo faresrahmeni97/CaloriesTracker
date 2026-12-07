@@ -17,6 +17,7 @@ public interface IAuthService
     Task LogoutAsync(Guid userId, LogoutRequest request, CancellationToken ct = default);
     Task<UserDto> GetMeAsync(Guid userId, CancellationToken ct = default);
     Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct = default);
+    Task<UserDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken ct = default);
 }
 
 public interface IGoalsService

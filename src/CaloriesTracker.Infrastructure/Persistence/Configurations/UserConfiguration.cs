@@ -15,6 +15,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(x => x.Email).IsUnique();
         builder.Property(x => x.PasswordHash).HasMaxLength(100).IsRequired();
         builder.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.Language).HasMaxLength(5).IsRequired().HasDefaultValue("fr");
         builder.Property(x => x.Role).HasConversion<string>().HasMaxLength(20).IsRequired();
     }
 }

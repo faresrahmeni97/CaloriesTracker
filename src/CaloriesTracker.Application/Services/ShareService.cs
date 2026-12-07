@@ -2,6 +2,7 @@ using CaloriesTracker.Application.Dtos.Shares;
 using CaloriesTracker.Application.Exceptions;
 using CaloriesTracker.Application.Interfaces.Repositories;
 using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Localization;
 using CaloriesTracker.Domain.Entities;
 using CaloriesTracker.Domain.Enums;
 
@@ -26,14 +27,14 @@ public sealed class ShareService(
     public async Task<ShareDto> RequestAsync(Guid viewerId, RequestShareRequest request, CancellationToken ct = default)
     {
         var owner = await users.GetByEmailAsync(request.Email.Trim().ToLowerInvariant(), ct)
-                    ?? throw new NotFoundException("Aucun compte n'utilise cet email.");
+                    ?? throw new NotFoundException(Lang.T("Aucun compte n'utilise cet email.", "No account uses this email."));
         if (owner.Id == viewerId)
-            throw new ValidationException(nameof(request.Email), "C'est votre propre compte.");
+            throw new ValidationException(nameof(request.Email), Lang.T("C'est votre propre compte.", "This is your own account."));
 
         if (await shares.GetBetweenAsync(owner.Id, viewerId, ct) is { } existing)
             throw new ConflictException(existing.Status == ShareStatus.Accepted
-                ? $"Vous avez déjà accès au suivi de {owner.DisplayName}."
-                : $"Une demande est déjà en attente auprès de {owner.DisplayName}.");
+                ? Lang.T($"Vous avez déjà accès au suivi de {owner.DisplayName}.", $"You already have access to {owner.DisplayName}'s tracking.")
+                : Lang.T($"Une demande est déjà en attente auprès de {owner.DisplayName}.", $"A request is already pending with {owner.DisplayName}."));
 
         var share = new TrackingShare
         {
@@ -51,7 +52,7 @@ public sealed class ShareService(
     {
         var share = await GetOwnedAsync(ownerId, id, ct);
         if (share.Status == ShareStatus.Accepted)
-            throw new ConflictException("Cette demande est déjà acceptée.");
+            throw new ConflictException(Lang.T("Cette demande est déjà acceptée.", "This request is already accepted."));
 
         var now = clock.GetUtcNow().UtcDateTime;
         share.Status = ShareStatus.Accepted;
@@ -66,7 +67,7 @@ public sealed class ShareService(
     {
         var share = await GetOwnedAsync(ownerId, id, ct);
         if (share.Status != ShareStatus.Accepted)
-            throw new ConflictException("Acceptez d'abord la demande.");
+            throw new ConflictException(Lang.T("Acceptez d'abord la demande.", "Accept the request first."));
 
         share.Permission = request.Permission;
         share.UpdatedAt = clock.GetUtcNow().UtcDateTime;

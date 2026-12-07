@@ -6,6 +6,7 @@ import { ProblemDetails } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { TrackingStore } from '../../core/tracking-store';
 import { ActivityRings, Ring } from '../../shared/activity-rings';
+import { LANGUAGES, TPipe, lang, setLang, tr } from '../../core/i18n/i18n';
 
 const DEMO_RINGS: Ring[] = [
   { key: 'k', label: 'Calories', value: 0.82, goal: 1, color: '#fa114f', colorEnd: '#ff4f7e' },
@@ -16,14 +17,14 @@ const DEMO_RINGS: Ring[] = [
 @Component({
   selector: 'app-auth-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, ActivityRings],
+  imports: [FormsModule, RouterLink, ActivityRings, TPipe],
   template: `
     <main class="wrap">
       <div class="hero rise">
         <app-activity-rings [data]="rings" [size]="120" />
-        <h1 class="large-title">{{ isRegister() ? 'Créer un compte' : 'Bon retour' }}</h1>
+        <h1 class="large-title">{{ (isRegister() ? 'Créer un compte' : 'Bon retour') | t }}</h1>
         <p class="subtitle">
-          {{ isRegister() ? 'Suivez vos calories, vos macros et votre poids, jour après jour.' : 'Connectez-vous pour retrouver vos anneaux.' }}
+          {{ (isRegister() ? 'Suivez vos calories, vos macros et votre poids, jour après jour.' : 'Connectez-vous pour retrouver vos anneaux.') | t }}
         </p>
       </div>
 
@@ -33,16 +34,16 @@ const DEMO_RINGS: Ring[] = [
         }
         @if (isRegister()) {
           <label class="field">
-            <span>Prénom</span>
+            <span>{{ 'Prénom' | t }}</span>
             <input class="input" name="displayName" [(ngModel)]="displayName" required autocomplete="given-name" />
           </label>
         }
         <label class="field">
-          <span>Email</span>
+          <span>{{ 'Email' | t }}</span>
           <input class="input" type="email" name="email" [(ngModel)]="email" required autocomplete="email" />
         </label>
         <label class="field">
-          <span>Mot de passe</span>
+          <span>{{ 'Mot de passe' | t }}</span>
           <input
             class="input"
             type="password"
@@ -53,22 +54,30 @@ const DEMO_RINGS: Ring[] = [
             [autocomplete]="isRegister() ? 'new-password' : 'current-password'"
           />
           @if (isRegister()) {
-            <small class="hint">8 caractères minimum, avec au moins une lettre et un chiffre.</small>
+            <small class="hint">{{ '8 caractères minimum, avec au moins une lettre et un chiffre.' | t }}</small>
           }
         </label>
 
         <button class="btn" type="submit" [disabled]="loading() || f.invalid">
-          {{ loading() ? '…' : isRegister() ? 'Continuer' : 'Se connecter' }}
+          {{ loading() ? '…' : ((isRegister() ? 'Continuer' : 'Se connecter') | t) }}
         </button>
       </form>
 
       <p class="switch">
         @if (isRegister()) {
-          Déjà un compte ? <a routerLink="/login">Se connecter</a>
+          {{ 'Déjà un compte ?' | t }} <a routerLink="/login">{{ 'Se connecter' | t }}</a>
         } @else {
-          Pas encore de compte ? <a routerLink="/register">Créer un compte</a>
+          {{ 'Pas encore de compte ?' | t }} <a routerLink="/register">{{ 'Créer un compte' | t }}</a>
         }
       </p>
+
+      <div class="langs" role="group" [attr.aria-label]="'Langue' | t">
+        @for (l of languages; track l.value) {
+          <button type="button" [class.on]="l.value === lang()" [attr.aria-pressed]="l.value === lang()" (click)="setLang(l.value)">
+            {{ l.label }}
+          </button>
+        }
+      </div>
     </main>
   `,
   styles: `
@@ -99,6 +108,30 @@ const DEMO_RINGS: Ring[] = [
       font-size: 15px;
       margin-top: 24px;
     }
+    .langs {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 28px;
+    }
+    .langs button {
+      appearance: none;
+      border: 0.5px solid var(--hairline);
+      background: transparent;
+      color: var(--text-2);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      transition:
+        background 0.2s,
+        color 0.2s;
+    }
+    .langs button.on {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: transparent;
+    }
   `,
 })
 export class AuthPage {
@@ -110,6 +143,9 @@ export class AuthPage {
   private readonly router = inject(Router);
 
   protected readonly rings = DEMO_RINGS;
+  protected readonly languages = LANGUAGES;
+  protected readonly lang = lang;
+  protected readonly setLang = setLang;
   protected readonly isRegister = computed(() => this.mode() === 'register');
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -138,9 +174,9 @@ export class AuthPage {
 }
 
 export function describeError(err: HttpErrorResponse): string {
-  if (err.status === 0) return "Impossible de joindre le serveur. Il démarre peut-être (plan gratuit) : réessayez dans quelques secondes.";
-  if (err.status === 429) return 'Trop de tentatives. Patientez une minute.';
+  if (err.status === 0) return tr("Impossible de joindre le serveur. Il démarre peut-être (plan gratuit) : réessayez dans quelques secondes.");
+  if (err.status === 429) return tr('Trop de tentatives. Patientez une minute.');
   const p = err.error as ProblemDetails | null;
   if (p?.errors) return Object.values(p.errors).flat().join(' ');
-  return p?.detail ?? p?.title ?? 'Une erreur est survenue.';
+  return p?.detail ?? p?.title ?? tr('Une erreur est survenue.');
 }

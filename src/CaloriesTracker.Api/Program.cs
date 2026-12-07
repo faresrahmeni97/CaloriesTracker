@@ -7,6 +7,7 @@ using CaloriesTracker.Application;
 using CaloriesTracker.Infrastructure;
 using CaloriesTracker.Infrastructure.Persistence;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,6 +39,16 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+// Langue des messages et des trophées : Accept-Language envoyé par les clients, français par défaut (MCP compris).
+// Avant le gestionnaire d'exceptions : ses titres d'erreur suivent la même langue.
+app.UseRequestLocalization(options =>
+{
+    // Cultures neutres : « en-GB » ou « fr-CA » retombent sur leur parent.
+    options.SetDefaultCulture("fr").AddSupportedCultures("fr", "en").AddSupportedUICultures("fr", "en");
+    // Le serveur MCP reste en français, quel que soit l'en-tête envoyé par le client de Claude.
+    options.RequestCultureProviders.Insert(0, new CustomRequestCultureProvider(ctx =>
+        Task.FromResult(ctx.Request.Path.StartsWithSegments("/mcp") ? new ProviderCultureResult("fr") : null)));
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

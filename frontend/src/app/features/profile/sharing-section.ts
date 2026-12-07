@@ -7,6 +7,7 @@ import { Share, SharePermission, SharesOverview } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
 import { ViewContext } from '../../core/view-context';
+import { TPipe, tr } from '../../core/i18n/i18n';
 import { describeError } from '../auth/auth-page';
 
 const PERMISSIONS: { value: SharePermission; label: string }[] = [
@@ -23,13 +24,12 @@ const LABEL: Record<SharePermission, string> = { read: 'Consultation seule', rea
 @Component({
   selector: 'app-sharing-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, TPipe],
   template: `
-    <h2 class="section-title">Partage</h2>
+    <h2 class="section-title">{{ 'Partage' | t }}</h2>
     <section class="card">
       <p class="muted intro">
-        Demandez l'accès au suivi d'un proche avec l'email de son compte. La personne choisira si vous pouvez seulement consulter,
-        ou aussi saisir des journées et des pesées.
+        {{ "Demandez l'accès au suivi d'un proche avec l'email de son compte. La personne choisira si vous pouvez seulement consulter, ou aussi saisir des journées et des pesées." | t }}
       </p>
       @if (error()) {
         <div class="error-banner" role="alert">{{ error() }}</div>
@@ -39,38 +39,38 @@ const LABEL: Record<SharePermission, string> = { read: 'Consultation seule', rea
       }
       <form (ngSubmit)="request()" #rf="ngForm">
         <label class="field">
-          <span>Email du compte</span>
-          <input class="input" type="email" name="shareEmail" [(ngModel)]="email" required email autocomplete="off" placeholder="prenom@exemple.fr" />
+          <span>{{ 'Email du compte' | t }}</span>
+          <input class="input" type="email" name="shareEmail" [(ngModel)]="email" required email autocomplete="off" [placeholder]="'prenom@exemple.fr' | t" />
         </label>
         <label class="field">
-          <span>Accès souhaité</span>
+          <span>{{ 'Accès souhaité' | t }}</span>
           <select class="input" name="shareWanted" [(ngModel)]="wanted">
             @for (p of permissions; track p.value) {
-              <option [ngValue]="p.value">{{ p.label }}</option>
+              <option [ngValue]="p.value">{{ p.label | t }}</option>
             }
           </select>
         </label>
-        <button class="btn secondary" type="submit" [disabled]="rf.invalid || busy()">Envoyer la demande</button>
+        <button class="btn secondary" type="submit" [disabled]="rf.invalid || busy()">{{ 'Envoyer la demande' | t }}</button>
       </form>
     </section>
 
     @if (received().length) {
-      <h3 class="sub">Demandes reçues</h3>
+      <h3 class="sub">{{ 'Demandes reçues' | t }}</h3>
       <div class="list">
         @for (s of received(); track s.id) {
           <div class="list-row share">
             <div class="info">
               <div class="who">{{ s.viewer.displayName }}</div>
-              <div class="muted small">{{ s.viewer.email }} · souhaite : {{ label[s.permission].toLowerCase() }}</div>
-              <select class="input compact" [name]="'grant-' + s.id" [(ngModel)]="grant[s.id]" aria-label="Niveau accordé">
+              <div class="muted small">{{ s.viewer.email }} · {{ 'souhaite :' | t }} {{ (label[s.permission] | t).toLowerCase() }}</div>
+              <select class="input compact" [name]="'grant-' + s.id" [(ngModel)]="grant[s.id]" [attr.aria-label]="'Niveau accordé' | t">
                 @for (p of permissions; track p.value) {
-                  <option [ngValue]="p.value">{{ p.label }}</option>
+                  <option [ngValue]="p.value">{{ p.label | t }}</option>
                 }
               </select>
             </div>
             <div class="actions">
-              <button type="button" class="btn ghost" [disabled]="busy()" (click)="accept(s)">Accepter</button>
-              <button type="button" class="btn ghost danger-text" [disabled]="busy()" (click)="remove(s)">Refuser</button>
+              <button type="button" class="btn ghost" [disabled]="busy()" (click)="accept(s)">{{ 'Accepter' | t }}</button>
+              <button type="button" class="btn ghost danger-text" [disabled]="busy()" (click)="remove(s)">{{ 'Refuser' | t }}</button>
             </div>
           </div>
         }
@@ -78,7 +78,7 @@ const LABEL: Record<SharePermission, string> = { read: 'Consultation seule', rea
     }
 
     @if (viewers().length) {
-      <h3 class="sub">Ont accès à mon suivi</h3>
+      <h3 class="sub">{{ 'Ont accès à mon suivi' | t }}</h3>
       <div class="list">
         @for (s of viewers(); track s.id) {
           <div class="list-row share">
@@ -91,18 +91,18 @@ const LABEL: Record<SharePermission, string> = { read: 'Consultation seule', rea
                 [ngModel]="s.permission"
                 (ngModelChange)="setPermission(s, $event)"
                 [disabled]="busy()"
-                aria-label="Niveau d'accès"
+                [attr.aria-label]="accessLevelLabel | t"
               >
                 @for (p of permissions; track p.value) {
-                  <option [ngValue]="p.value">{{ p.label }}</option>
+                  <option [ngValue]="p.value">{{ p.label | t }}</option>
                 }
               </select>
             </div>
             <div class="actions">
               @if (confirmId() === s.id) {
-                <button type="button" class="btn ghost danger-text" [disabled]="busy()" (click)="remove(s)">Confirmer</button>
+                <button type="button" class="btn ghost danger-text" [disabled]="busy()" (click)="remove(s)">{{ 'Confirmer' | t }}</button>
               } @else {
-                <button type="button" class="btn ghost danger-text" (click)="confirmId.set(s.id)">Retirer</button>
+                <button type="button" class="btn ghost danger-text" (click)="confirmId.set(s.id)">{{ 'Retirer' | t }}</button>
               }
             </div>
           </div>
@@ -111,24 +111,24 @@ const LABEL: Record<SharePermission, string> = { read: 'Consultation seule', rea
     }
 
     @if (visible().length) {
-      <h3 class="sub">Suivis partagés avec moi</h3>
+      <h3 class="sub">{{ 'Suivis partagés avec moi' | t }}</h3>
       <div class="list">
         @for (s of visible(); track s.id) {
           <div class="list-row share">
             <div class="info">
               <div class="who">{{ s.owner.displayName }}</div>
-              <div class="muted small">{{ label[s.permission] }}</div>
+              <div class="muted small">{{ label[s.permission] | t }}</div>
             </div>
             <div class="actions">
               @if (view.viewed()?.ownerId === s.owner.id) {
-                <span class="muted small current">Affiché</span>
+                <span class="muted small current">{{ 'Affiché' | t }}</span>
               } @else {
-                <button type="button" class="btn ghost" (click)="open(s)">Consulter</button>
+                <button type="button" class="btn ghost" (click)="open(s)">{{ 'Consulter' | t }}</button>
               }
               @if (confirmId() === s.id) {
-                <button type="button" class="btn ghost danger-text" [disabled]="busy()" (click)="remove(s)">Confirmer</button>
+                <button type="button" class="btn ghost danger-text" [disabled]="busy()" (click)="remove(s)">{{ 'Confirmer' | t }}</button>
               } @else {
-                <button type="button" class="btn ghost danger-text" (click)="confirmId.set(s.id)">Quitter</button>
+                <button type="button" class="btn ghost danger-text" (click)="confirmId.set(s.id)">{{ 'Quitter' | t }}</button>
               }
             </div>
           </div>
@@ -137,16 +137,16 @@ const LABEL: Record<SharePermission, string> = { read: 'Consultation seule', rea
     }
 
     @if (sent().length) {
-      <h3 class="sub">Demandes envoyées</h3>
+      <h3 class="sub">{{ 'Demandes envoyées' | t }}</h3>
       <div class="list">
         @for (s of sent(); track s.id) {
           <div class="list-row share">
             <div class="info">
               <div class="who">{{ s.owner.displayName }}</div>
-              <div class="muted small">{{ s.owner.email }} · en attente</div>
+              <div class="muted small">{{ s.owner.email }} · {{ 'en attente' | t }}</div>
             </div>
             <div class="actions">
-              <button type="button" class="btn ghost danger-text" [disabled]="busy()" (click)="remove(s)">Annuler</button>
+              <button type="button" class="btn ghost danger-text" [disabled]="busy()" (click)="remove(s)">{{ 'Annuler' | t }}</button>
             </div>
           </div>
         }
@@ -232,6 +232,7 @@ export class SharingSection {
 
   protected email = '';
   protected wanted: SharePermission = 'read';
+  protected readonly accessLevelLabel = "Niveau d'accès";
   /** Niveau choisi pour chaque demande reçue, initialisé avec le niveau demandé. */
   protected grant: Record<string, SharePermission> = {};
 
@@ -241,18 +242,18 @@ export class SharingSection {
 
   protected request(): void {
     const email = this.email.trim();
-    this.run(this.api.requestShare(email, this.wanted), `Demande envoyée à ${email}. Elle apparaîtra ici une fois acceptée.`, () => {
+    this.run(this.api.requestShare(email, this.wanted), tr('Demande envoyée à {email}. Elle apparaîtra ici une fois acceptée.', { email }), () => {
       this.email = '';
       this.wanted = 'read';
     });
   }
 
   protected accept(s: Share): void {
-    this.run(this.api.acceptShare(s.id, this.grant[s.id] ?? s.permission), `${s.viewer.displayName} a maintenant accès à votre suivi.`);
+    this.run(this.api.acceptShare(s.id, this.grant[s.id] ?? s.permission), tr('{name} a maintenant accès à votre suivi.', { name: s.viewer.displayName }));
   }
 
   protected setPermission(s: Share, permission: SharePermission): void {
-    this.run(this.api.setSharePermission(s.id, permission), `Accès de ${s.viewer.displayName} : ${LABEL[permission].toLowerCase()}.`);
+    this.run(this.api.setSharePermission(s.id, permission), tr('Accès de {name} : {level}.', { name: s.viewer.displayName, level: tr(LABEL[permission]).toLowerCase() }));
   }
 
   /** Refuser, retirer, quitter ou annuler : dans tous les cas la ligne de partage disparaît. */

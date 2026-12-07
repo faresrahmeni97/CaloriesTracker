@@ -2,6 +2,7 @@ using CaloriesTracker.Application.Dtos.Weights;
 using CaloriesTracker.Application.Exceptions;
 using CaloriesTracker.Application.Interfaces.Repositories;
 using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Localization;
 using CaloriesTracker.Application.Mappings;
 using CaloriesTracker.Domain.Entities;
 
@@ -42,7 +43,7 @@ public sealed class WeightService(
     public async Task DeleteAsync(Guid userId, DateOnly date, CancellationToken ct = default)
     {
         var log = await weights.GetByDateAsync(userId, date, ct)
-                  ?? throw new NotFoundException($"Aucune pesée le {date:yyyy-MM-dd}.");
+                  ?? throw new NotFoundException(Lang.T($"Aucune pesée le {date:yyyy-MM-dd}.", $"No weigh-in on {date:yyyy-MM-dd}."));
         weights.Remove(log);
         await unitOfWork.SaveChangesAsync(ct);
     }

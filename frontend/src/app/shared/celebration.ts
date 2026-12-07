@@ -5,6 +5,7 @@ import { Achievement } from '../core/api/models';
 import { badgeArt } from './badge-art';
 import { CelebrationFx, CelebrationKind } from './celebration-fx';
 import { Medal } from './medal';
+import { TPipe } from '../core/i18n/i18n';
 
 /** Surtout des paillettes d'or, quelques éclats de couleur. */
 const CONFETTI_COLORS = ['#ffe9a3', '#ffd23f', '#e0a526', '#fff6d6', '#f5c242', '#fa114f', '#c99a2e', '#3fd0ff'];
@@ -28,7 +29,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 @Component({
   selector: 'app-celebration',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Medal],
+  imports: [Medal, TPipe],
   host: { '(document:keydown.escape)': 'next()', '(window:resize)': 'fx?.resize()' },
   template: `
     @for (b of current(); track b.id + b.count + (b.replay ? '-r' : '')) {
@@ -51,19 +52,19 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
         }
 
         <div class="content" [style.--at.s]="textAt(b)">
-          <div class="eyebrow tag">{{ b.replay ? 'Trophée' : b.count > 1 ? 'Trophée regagné' : 'Nouveau trophée' }}</div>
+          <div class="eyebrow tag">{{ (b.replay ? 'Trophée' : b.count > 1 ? 'Trophée regagné' : 'Nouveau trophée') | t }}</div>
           <div #stage class="stage">
             <div class="halo" [style.background]="halo(b)"></div>
             <app-medal class="enter" [art]="art(b)" [size]="196" [shine]="true" [tilt]="true" />
           </div>
           <h2 id="cel-title">{{ b.title }}</h2>
           @if (b.count > 1) {
-            <div class="count">Obtenu {{ b.count }} fois</div>
+            <div class="count">{{ 'Obtenu {n} fois' | t: { n: b.count } }}</div>
           }
           <p id="cel-desc" class="muted">{{ b.description }}</p>
-          <button #ok type="button" class="btn" (click)="next()">{{ remaining() > 0 ? 'Suivant' : 'Continuer' }}</button>
+          <button #ok type="button" class="btn" (click)="next()">{{ (remaining() > 0 ? 'Suivant' : 'Continuer') | t }}</button>
           @if (remaining() > 0) {
-            <p class="muted small">Encore {{ remaining() }} {{ remaining() > 1 ? 'trophées' : 'trophée' }}</p>
+            <p class="muted small">{{ (remaining() > 1 ? 'Encore {n} trophées' : 'Encore {n} trophée') | t: { n: remaining() } }}</p>
           }
         </div>
       </div>

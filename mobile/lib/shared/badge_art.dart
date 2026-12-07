@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../core/api/models.dart';
+import '../core/i18n/i18n.dart';
 import '../core/theme.dart';
+import '../core/util/dates.dart';
 import 'ring_variants.dart';
 
 enum MedalShape { circle, hexagon, shield, octagon, burst }
@@ -200,7 +202,7 @@ BadgeArt badgeArt(String id, AchievementCategory category) {
     prism: fx?.prism ?? false,
     text: spec.text ?? fam.text,
     icon: spec.icon ?? fam.icon,
-    band: spec.band ?? fam.band,
+    band: switch (spec.band ?? fam.band) { final b? => tr(b), null => null },
     chevrons: spec.chevrons ?? fam.chevrons ?? 0,
     sparkle: spec.sparkle ?? fam.sparkle ?? false,
     stars: spec.stars ?? 4,
@@ -221,9 +223,9 @@ int _hash(String text) {
 /// Avancement de 0 à 1 d'un trophée non gagné.
 double progressOf(Achievement a) => a.earned ? 1 : (a.target > 0 ? (a.current / a.target).clamp(0.0, 1.0) : 0.0);
 
-final _nf = NumberFormat('#,##0.#', 'fr_FR');
+NumberFormat get _nf => numberFormat('#,##0.#');
 
-String progressText(Achievement a) => '${_nf.format(a.current)}/${_nf.format(a.target)} ${a.unit}';
+String progressText(Achievement a) => '${_nf.format(a.current)}/${_nf.format(a.target)} ${tr(a.unit)}';
 
 /// « Plus que 3 jours », « Plus que 240 kcal »…
-String remainingText(Achievement a) => 'Plus que ${_nf.format((a.target - a.current).clamp(0, double.infinity))} ${a.unit}';
+String remainingText(Achievement a) => tr('Plus que {n} {unit}', {'n': _nf.format((a.target - a.current).clamp(0, double.infinity)), 'unit': tr(a.unit)});

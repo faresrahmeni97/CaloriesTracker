@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/api/models.dart';
+import '../core/i18n/i18n.dart';
 import '../core/theme.dart';
 import 'ui.dart';
 
@@ -133,7 +134,7 @@ class _ActivityRingsState extends State<ActivityRings> with SingleTickerProvider
     final n = widget.data.length;
     final skip = reduceMotion(context);
     return Semantics(
-      label: widget.data.map((r) => '${r.label} ${r.value.round()} sur ${r.goal.round()}').join(', '),
+      label: widget.data.map((r) => tr('{label} {value} sur {goal}', {'label': tr(r.label), 'value': r.value.round(), 'goal': r.goal.round()})).join(', '),
       child: SizedBox(
         width: widget.size,
         height: widget.size,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/i18n/i18n.dart';
 import '../core/theme.dart';
 import '../core/util/meal_parser.dart';
 import 'ui.dart';
@@ -76,7 +77,7 @@ Future<T?> showGlassSheet<T>(
   required String title,
   required Widget Function(BuildContext context) builder,
   Widget? action,
-  String cancelLabel = 'Annuler',
+  String? cancelLabel,
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -84,7 +85,7 @@ Future<T?> showGlassSheet<T>(
     barrierLabel: title,
     barrierColor: Colors.black.withValues(alpha: 0.55),
     transitionDuration: const Duration(milliseconds: 620),
-    pageBuilder: (context, _, __) => _SheetBody(title: title, cancelLabel: cancelLabel, action: action, builder: builder),
+    pageBuilder: (context, _, __) => _SheetBody(title: title, cancelLabel: cancelLabel ?? tr('Annuler'), action: action, builder: builder),
     transitionBuilder: (context, anim, sec, child) {
       // Monte, dépasse un peu en s'élargissant, puis se pose : la surface semble liquide.
       final v = anim.status == AnimationStatus.reverse

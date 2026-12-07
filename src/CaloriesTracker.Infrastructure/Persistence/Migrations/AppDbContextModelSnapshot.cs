@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201190935_AddSteps";
+    public override string LastMigrationId => "20261207090449_AddUserLanguage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -283,6 +283,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(256)
                     .HasColumnType("character varying(256)")
                     .HasColumnName("email");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(5)
+                    .HasColumnType("character varying(5)")
+                    .HasDefaultValue("fr")
+                    .HasColumnName("language");
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()

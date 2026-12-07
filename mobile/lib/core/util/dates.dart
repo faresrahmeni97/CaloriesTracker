@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../i18n/i18n.dart';
+
 /// Dates « métier » en yyyy-MM-dd, toujours dans le fuseau local de l'utilisateur.
 
 String toIso(DateTime d) =>
@@ -33,13 +35,38 @@ String startOfWeek(String iso) {
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-final _longDay = DateFormat('EEEE d MMMM', 'fr_FR');
-final _shortDay = DateFormat('d MMM', 'fr_FR');
-final _dayFull = DateFormat('d MMM y', 'fr_FR');
-final _month = DateFormat('MMMM y', 'fr_FR');
-final _monthShort = DateFormat('MMM', 'fr_FR');
-final _weekdayNarrow = DateFormat('EEEEE', 'fr_FR');
-final _longDate = DateFormat('d MMMM y', 'fr_FR');
+// Formateurs dans la langue courante, créés une fois par langue et par motif.
+final _formats = <String, DateFormat>{};
+final _numbers = <String, NumberFormat>{};
+
+/// Date au format intl [pattern] (motif français ; l'anglais a son propre ordre jour/mois).
+DateFormat dateFormat(String pattern) {
+  final loc = I18n.instance.locale;
+  final p = I18n.instance.isEnglish ? (_enPatterns[pattern] ?? pattern) : pattern;
+  return _formats.putIfAbsent('$loc|$p', () => DateFormat(p, loc));
+}
+
+/// Nombre au format intl [pattern] dans la langue courante.
+NumberFormat numberFormat(String pattern) {
+  final loc = I18n.instance.locale;
+  return _numbers.putIfAbsent('$loc|$pattern', () => NumberFormat(pattern, loc));
+}
+
+const _enPatterns = {
+  'EEEE d MMMM': 'EEEE, MMMM d',
+  'd MMM': 'MMM d',
+  'd MMM y': 'MMM d, y',
+  'd MMMM y': 'MMMM d, y',
+  'd MMMM': 'MMMM d',
+};
+
+DateFormat get _longDay => dateFormat('EEEE d MMMM');
+DateFormat get _shortDay => dateFormat('d MMM');
+DateFormat get _dayFull => dateFormat('d MMM y');
+DateFormat get _month => dateFormat('MMMM y');
+DateFormat get _monthShort => dateFormat('MMM');
+DateFormat get _weekdayNarrow => dateFormat('EEEEE');
+DateFormat get _longDate => dateFormat('d MMMM y');
 
 String formatLongDay(String iso) => _cap(_longDay.format(fromIso(iso)));
 String formatShortDay(String iso) => _shortDay.format(fromIso(iso));
@@ -50,8 +77,8 @@ String formatMonthShort(String iso) => _cap(_monthShort.format(fromIso(iso)).rep
 String formatMonthLetter(String iso) => _monthShort.format(fromIso(iso)).substring(0, 1).toUpperCase();
 String formatLongDate(DateTime d) => _longDate.format(d);
 
-final _nf0 = NumberFormat('#,##0', 'fr_FR');
-final _nf1 = NumberFormat('#,##0.#', 'fr_FR');
+NumberFormat get _nf0 => numberFormat('#,##0');
+NumberFormat get _nf1 => numberFormat('#,##0.#');
 
 String n0(num? v) => v == null ? '–' : _nf0.format(v.round() == 0 ? 0 : v);
 String n1(num? v) => v == null ? '–' : _nf1.format(v);
@@ -59,7 +86,7 @@ String signed1(num? v) => v == null ? '–' : '${v > 0 ? '+' : v < 0 ? '−' : '
 
 /// Formate pour l'animation de compteur (négatifs avec le vrai signe moins).
 String formatCount(double v, {int decimals = 0, bool signed = false}) {
-  final nf = NumberFormat(decimals > 0 ? '#,##0.${'#' * decimals}' : '#,##0', 'fr_FR');
+  final nf = numberFormat(decimals > 0 ? '#,##0.${'#' * decimals}' : '#,##0');
   final s = nf.format(v.abs());
   if (!signed) return v < 0 ? '−$s' : s;
   return v > 0 ? '+$s' : (v < 0 ? '−$s' : s);

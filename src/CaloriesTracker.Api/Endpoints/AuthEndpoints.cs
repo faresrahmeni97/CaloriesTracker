@@ -53,6 +53,14 @@ public static class AuthEndpoints
             .Produces<UserDto>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
+        group.MapPut("/me", async (UpdateProfileRequest request, IAuthService auth, ICurrentUser user, CancellationToken ct) =>
+                Results.Ok(await auth.UpdateProfileAsync(user.RequireId(), request, ct)))
+            .RequireAuthorization()
+            .WithValidation<UpdateProfileRequest>()
+            .WithName("UpdateProfile")
+            .Produces<UserDto>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+
         group.MapPost("/change-password", async (ChangePasswordRequest request, IAuthService auth, ICurrentUser user, CancellationToken ct) =>
             {
                 await auth.ChangePasswordAsync(user.RequireId(), request, ct);

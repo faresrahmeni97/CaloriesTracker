@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { TPipe } from '../core/i18n/i18n';
 import { n1 } from '../core/util/dates';
 import { observeWidth } from './chart-width';
 
@@ -16,13 +17,14 @@ const PAD = { top: 14, right: 44, bottom: 26, left: 8 };
 @Component({
   selector: 'app-line-chart',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TPipe],
   template: `
     <svg
       [attr.width]="width()"
       [attr.height]="H"
       [attr.viewBox]="'0 0 ' + width() + ' ' + H"
       role="img"
-      [attr.aria-label]="label()"
+      [attr.aria-label]="label() || ('Évolution du poids' | t)"
       (pointermove)="onMove($event)"
       (pointerdown)="onMove($event)"
       (pointerleave)="hover.set(null)"
@@ -120,7 +122,7 @@ export class LineChart {
   readonly points = input.required<LinePoint[]>();
   readonly color = input('var(--c-weight)');
   readonly target = input<number | null>(null);
-  readonly label = input('Évolution du poids');
+  readonly label = input('');
 
   protected readonly H = H;
   protected readonly PAD = PAD;

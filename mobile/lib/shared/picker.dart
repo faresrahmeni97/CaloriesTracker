@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoActionSheet, CupertinoActionSheetAction, showCupertinoModalPopup;
 import 'package:flutter/material.dart';
 
+import '../core/i18n/i18n.dart';
 import '../core/theme.dart';
 import 'ui.dart';
 
@@ -11,7 +12,7 @@ Future<T?> pickOne<T>(BuildContext context, {required String title, required Lis
     builder: (ctx) => CupertinoActionSheet(
       title: Text(title),
       actions: [for (final o in options) CupertinoActionSheetAction(onPressed: () => Navigator.of(ctx).pop(o.$1), child: Text(o.$2))],
-      cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annuler')),
+      cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr('Annuler'))),
     ),
   );
 }

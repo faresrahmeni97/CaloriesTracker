@@ -5,6 +5,8 @@ import { environment } from '../../../environments/environment';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { ApiKey, CreatedApiKey } from '../../core/api/models';
 import { describeError } from '../auth/auth-page';
+import { TPipe, tr } from '../../core/i18n/i18n';
+import { fmt } from '../../core/util/dates';
 
 const EXPIRATIONS: { label: string; days: number | null }[] = [
   { label: '30 jours', days: 30 },
@@ -13,26 +15,26 @@ const EXPIRATIONS: { label: string; days: number | null }[] = [
   { label: 'Jamais', days: null },
 ];
 
-const DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const DATE = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+const date = (iso: string) => fmt(DATE).format(new Date(iso));
 
 /** Clés d'accès personnelles pour brancher Claude (serveur MCP) sur son compte. */
 @Component({
   selector: 'app-api-keys-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, TPipe],
   template: `
-    <h2 class="section-title">Accès Claude (MCP)</h2>
+    <h2 class="section-title">{{ 'Accès Claude (MCP)' | t }}</h2>
     <section class="card">
       <p class="muted intro">
-        Une clé permet à Claude de lire et d'enregistrer vos journées, vos pesées et vos objectifs à votre place, depuis un client MCP.
-        Elle donne accès à tout votre compte : ne la partagez pas.
+        {{ "Une clé permet à Claude de lire et d'enregistrer vos journées, vos pesées et vos objectifs à votre place, depuis un client MCP. Elle donne accès à tout votre compte : ne la partagez pas." | t }}
       </p>
 
       <div class="field">
-        <span>Adresse du serveur</span>
+        <span>{{ 'Adresse du serveur' | t }}</span>
         <div class="copy-row">
           <code>{{ mcpUrl }}</code>
-          <button type="button" class="btn ghost" (click)="copy('url', mcpUrl)">{{ copied() === 'url' ? 'Copié' : 'Copier' }}</button>
+          <button type="button" class="btn ghost" (click)="copy('url', mcpUrl)">{{ (copied() === 'url' ? 'Copié' : 'Copier') | t }}</button>
         </div>
       </div>
 
@@ -42,42 +44,42 @@ const DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', 
 
       @if (created(); as c) {
         <div class="secret" role="status">
-          <strong>Clé « {{ c.key.name }} » créée</strong>
-          <p class="muted small">Copiez-la maintenant : elle ne sera plus jamais affichée.</p>
+          <strong>{{ 'Clé « {name} » créée' | t: { name: c.key.name } }}</strong>
+          <p class="muted small">{{ 'Copiez-la maintenant : elle ne sera plus jamais affichée.' | t }}</p>
           <div class="copy-row">
             <code>{{ c.secret }}</code>
-            <button type="button" class="btn ghost" (click)="copy('secret', c.secret)">{{ copied() === 'secret' ? 'Copié' : 'Copier' }}</button>
+            <button type="button" class="btn ghost" (click)="copy('secret', c.secret)">{{ (copied() === 'secret' ? 'Copié' : 'Copier') | t }}</button>
           </div>
-          <p class="muted small">Pour Claude Code :</p>
+          <p class="muted small">{{ 'Pour Claude Code :' | t }}</p>
           <div class="copy-row">
             <code>{{ command() }}</code>
-            <button type="button" class="btn ghost" (click)="copy('command', command())">{{ copied() === 'command' ? 'Copié' : 'Copier' }}</button>
+            <button type="button" class="btn ghost" (click)="copy('command', command())">{{ (copied() === 'command' ? 'Copié' : 'Copier') | t }}</button>
           </div>
-          <button type="button" class="btn secondary done" (click)="created.set(null)">J'ai copié la clé</button>
+          <button type="button" class="btn secondary done" (click)="created.set(null)">{{ "J'ai copié la clé" | t }}</button>
         </div>
       }
 
       @if (adding()) {
         <form class="new" (ngSubmit)="create()">
           <label class="field">
-            <span>Nom</span>
+            <span>{{ 'Nom' | t }}</span>
             <input class="input" name="keyName" [(ngModel)]="name" maxlength="60" placeholder="Claude Desktop" required autocomplete="off" />
           </label>
           <label class="field">
-            <span>Expiration</span>
+            <span>{{ 'Expiration' | t }}</span>
             <select class="input" name="keyExp" [(ngModel)]="expiresInDays">
               @for (e of expirations; track e.label) {
-                <option [ngValue]="e.days">{{ e.label }}</option>
+                <option [ngValue]="e.days">{{ e.label | t }}</option>
               }
             </select>
           </label>
           <div class="actions">
-            <button type="button" class="btn secondary" (click)="adding.set(false)">Annuler</button>
-            <button type="submit" class="btn" [disabled]="creating() || !name.trim()">{{ creating() ? 'Création…' : 'Créer la clé' }}</button>
+            <button type="button" class="btn secondary" (click)="adding.set(false)">{{ 'Annuler' | t }}</button>
+            <button type="submit" class="btn" [disabled]="creating() || !name.trim()">{{ (creating() ? 'Création…' : 'Créer la clé') | t }}</button>
           </div>
         </form>
       } @else if (!created()) {
-        <button type="button" class="btn secondary add" (click)="openForm()">Nouvelle clé</button>
+        <button type="button" class="btn secondary add" (click)="openForm()">{{ 'Nouvelle clé' | t }}</button>
       }
     </section>
 
@@ -91,16 +93,16 @@ const DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', 
             </div>
             @if (isActive(k)) {
               @if (confirmId() === k.id) {
-                <button type="button" class="btn ghost danger-text" [disabled]="revoking()" (click)="revoke(k)">Confirmer</button>
+                <button type="button" class="btn ghost danger-text" [disabled]="revoking()" (click)="revoke(k)">{{ 'Confirmer' | t }}</button>
               } @else {
-                <button type="button" class="btn ghost danger-text" (click)="confirmId.set(k.id)">Révoquer</button>
+                <button type="button" class="btn ghost danger-text" (click)="confirmId.set(k.id)">{{ 'Révoquer' | t }}</button>
               }
             }
           </div>
         }
       </div>
     } @else if (loaded()) {
-      <p class="muted empty">Aucune clé pour le moment.</p>
+      <p class="muted empty">{{ 'Aucune clé pour le moment.' | t }}</p>
     }
   `,
   styles: `
@@ -260,10 +262,10 @@ export class ApiKeysSection {
   }
 
   protected status(k: ApiKey): string {
-    const used = k.lastUsedAt ? `utilisée le ${DATE.format(new Date(k.lastUsedAt))}` : 'jamais utilisée';
-    if (k.revokedAt) return `${k.prefix}… · révoquée le ${DATE.format(new Date(k.revokedAt))}`;
-    if (k.expiresAt && new Date(k.expiresAt) <= new Date()) return `${k.prefix}… · expirée le ${DATE.format(new Date(k.expiresAt))}`;
-    const expiry = k.expiresAt ? `expire le ${DATE.format(new Date(k.expiresAt))}` : 'sans expiration';
+    const used = k.lastUsedAt ? tr('utilisée le {date}', { date: date(k.lastUsedAt) }) : tr('jamais utilisée');
+    if (k.revokedAt) return `${k.prefix}… · ${tr('révoquée le {date}', { date: date(k.revokedAt) })}`;
+    if (k.expiresAt && new Date(k.expiresAt) <= new Date()) return `${k.prefix}… · ${tr('expirée le {date}', { date: date(k.expiresAt) })}`;
+    const expiry = k.expiresAt ? tr('expire le {date}', { date: date(k.expiresAt) }) : tr('sans expiration');
     return `${k.prefix}… · ${used} · ${expiry}`;
   }
 

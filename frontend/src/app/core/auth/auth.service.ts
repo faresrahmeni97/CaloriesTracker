@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, catchError, finalize, firstValueFrom, map, of, shareReplay, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse, UserDto } from '../api/models';
+import { Lang, isLang, lang, setLang } from '../i18n/i18n';
 
 const ACCESS_KEY = 'ct.access';
 const REFRESH_KEY = 'ct.refresh';
@@ -33,7 +34,7 @@ export class AuthService {
     if (!this.refreshToken) return;
     try {
       const me = await firstValueFrom(this.http.get<UserDto>(`${this.base}/me`));
-      this._user.set(me);
+      this.setUser(me);
     } catch {
       this.clear();
     }
@@ -45,7 +46,7 @@ export class AuthService {
 
   register(displayName: string, email: string, password: string): Observable<UserDto> {
     return this.http
-      .post<AuthResponse>(`${this.base}/register`, { displayName, email, password })
+      .post<AuthResponse>(`${this.base}/register`, { displayName, email, password, language: lang() })
       .pipe(map(r => this.store(r)));
   }
 
@@ -86,6 +87,12 @@ export class AuthService {
     return this.http.post<void>(`${this.base}/change-password`, { currentPassword, newPassword });
   }
 
+  /** Modifie le nom affiché et/ou la langue (appliquée tout de suite, puis enregistrée sur le compte). */
+  updateProfile(changes: { displayName?: string; language?: Lang }): Observable<UserDto> {
+    if (changes.language) setLang(changes.language);
+    return this.http.put<UserDto>(`${this.base}/me`, changes).pipe(map(u => this.setUser(u)));
+  }
+
   markOnboarded(): void {
     const u = this._user();
     if (u && !u.onboardingCompleted) this._user.set({ ...u, onboardingCompleted: true });
@@ -100,8 +107,14 @@ export class AuthService {
   private store(r: AuthResponse): UserDto {
     localStorage.setItem(ACCESS_KEY, r.accessToken);
     localStorage.setItem(REFRESH_KEY, r.refreshToken);
-    this._user.set(r.user);
-    return r.user;
+    return this.setUser(r.user);
+  }
+
+  /** La langue enregistrée sur le compte suit l'utilisateur d'un appareil à l'autre. */
+  private setUser(u: UserDto): UserDto {
+    if (isLang(u.language) && u.language !== lang()) setLang(u.language);
+    this._user.set(u);
+    return u;
   }
 
   private clear(): void {

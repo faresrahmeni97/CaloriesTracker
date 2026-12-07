@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../shared/activity_rings.dart';
@@ -100,7 +101,7 @@ class _AuthPageState extends State<AuthPage> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        _register ? 'Suivez vos calories, vos macros et votre poids, jour après jour.' : 'Connectez-vous pour retrouver vos anneaux.',
+                        _register ? tr('Suivez vos calories, vos macros et votre poids, jour après jour.') : tr('Connectez-vous pour retrouver vos anneaux.'),
                         textAlign: TextAlign.center,
                         style: T.subtitle,
                       ),
@@ -118,12 +119,12 @@ class _AuthPageState extends State<AuthPage> {
                           curve: Ease.spring,
                           alignment: Alignment.topCenter,
                           child: _register
-                              ? Field(label: 'Prénom', controller: _name, autofill: const [AutofillHints.givenName], onChanged: (_) => setState(() {}), textInputAction: TextInputAction.next)
+                              ? Field(label: tr('Prénom'), controller: _name, autofill: const [AutofillHints.givenName], onChanged: (_) => setState(() {}), textInputAction: TextInputAction.next)
                               : const SizedBox(width: double.infinity),
                         ),
-                        Field(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email], onChanged: (_) => setState(() {}), textInputAction: TextInputAction.next),
+                        Field(label: tr('Email'), controller: _email, keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email], onChanged: (_) => setState(() {}), textInputAction: TextInputAction.next),
                         Field(
-                          label: 'Mot de passe',
+                          label: tr('Mot de passe'),
                           controller: _password,
                           obscure: true,
                           autofill: [_register ? AutofillHints.newPassword : AutofillHints.password],
@@ -132,12 +133,12 @@ class _AuthPageState extends State<AuthPage> {
                           onSubmitted: (_) => _submit(),
                         ),
                         if (_register)
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(4, 0, 4, 6),
-                            child: Text('8 caractères minimum, avec au moins une lettre et un chiffre.', style: TextStyle(fontSize: 12, color: C.text3)),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                            child: Text(tr('8 caractères minimum, avec au moins une lettre et un chiffre.'), style: const TextStyle(fontSize: 12, color: C.text3)),
                           ),
                         const SizedBox(height: 8),
-                        AppButton(_register ? 'Continuer' : 'Se connecter', loading: _loading, onPressed: _valid ? _submit : null),
+                        AppButton(_register ? tr('Continuer') : tr('Se connecter'), loading: _loading, onPressed: _valid ? _submit : null),
                       ],
                     ),
                   ),
@@ -146,11 +147,32 @@ class _AuthPageState extends State<AuthPage> {
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(_register ? 'Déjà un compte ? ' : 'Pas encore de compte ? ', style: const TextStyle(fontSize: 15, color: C.text2)),
-                        Pressable(onTap: _toggle, child: Text(_register ? 'Se connecter' : 'Créer un compte', style: const TextStyle(fontSize: 15, color: C.accent))),
+                        Text('${_register ? tr('Déjà un compte ?') : tr('Pas encore de compte ?')} ', style: const TextStyle(fontSize: 15, color: C.text2)),
+                        Pressable(onTap: _toggle, child: Text(_register ? tr('Se connecter') : tr('Créer un compte'), style: const TextStyle(fontSize: 15, color: C.accent))),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 28),
+                  // Langue de l'interface avant connexion ; ensuite, celle du compte prend le relais.
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    for (final l in languages)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Pressable(
+                          onTap: () => I18n.instance.set(l.value),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: l.value == I18n.instance.lang ? C.surface2 : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: l.value == I18n.instance.lang ? Colors.transparent : C.separator, width: 0.5),
+                            ),
+                            child: Text(l.label, style: TextStyle(fontSize: 14, color: l.value == I18n.instance.lang ? C.text : C.text2)),
+                          ),
+                        ),
+                      ),
+                  ]),
                 ],
               ),
             ),

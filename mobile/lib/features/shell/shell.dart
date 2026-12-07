@@ -5,6 +5,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../shared/celebration.dart';
@@ -213,8 +214,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                           child: Row(children: [
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text('Suivi de ${viewed.displayName}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                                Text(viewed.permission.name == 'readWrite' ? 'Consultation et saisie' : 'Consultation seule', style: const TextStyle(fontSize: 12, color: C.text2)),
+                                Text(tr('Suivi de {name}', {'name': viewed.displayName}), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                                Text(viewed.permission.name == 'readWrite' ? tr('Consultation et saisie') : tr('Consultation seule'), style: const TextStyle(fontSize: 12, color: C.text2)),
                               ]),
                             ),
                             const SizedBox(width: 12),
@@ -229,7 +230,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                                 padding: const EdgeInsets.symmetric(horizontal: 16),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(color: C.accent, borderRadius: BorderRadius.circular(22)),
-                                child: const Text('Mon suivi', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
+                                child: Text(tr('Mon suivi'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
                               ),
                             ),
                           ]),
@@ -484,7 +485,7 @@ class _TabItemState extends State<_TabItem> with SingleTickerProviderStateMixin 
     return Semantics(
       button: true,
       selected: widget.active,
-      label: widget.tab.label + (widget.badge > 0 ? ', ${widget.badge} demande(s) de partage' : ''),
+      label: tr(widget.tab.label) + (widget.badge > 0 ? ', ${tr('{n} demande(s) de partage', {'n': widget.badge})}' : ''),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (_) => setState(() => _down = true),
@@ -537,7 +538,7 @@ class _TabItemState extends State<_TabItem> with SingleTickerProviderStateMixin 
                   child: AnimatedDefaultTextStyle(
                     duration: const Duration(milliseconds: 300),
                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color, height: 1.4),
-                    child: Text(widget.tab.label, maxLines: 1, overflow: TextOverflow.clip),
+                    child: Text(tr(widget.tab.label), maxLines: 1, overflow: TextOverflow.clip),
                   ),
                 ),
               ),

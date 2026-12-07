@@ -1,3 +1,4 @@
+using CaloriesTracker.Application.Localization;
 using FluentValidation;
 
 namespace CaloriesTracker.Api.Filters;
@@ -9,7 +10,7 @@ public sealed class ValidationFilter<T>(IValidator<T> validator) : IEndpointFilt
     {
         var argument = context.Arguments.OfType<T>().FirstOrDefault();
         if (argument is null)
-            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Corps de requête manquant.");
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: Lang.T("Corps de requête manquant.", "Missing request body."));
 
         var result = await validator.ValidateAsync(argument, context.HttpContext.RequestAborted);
         if (!result.IsValid)

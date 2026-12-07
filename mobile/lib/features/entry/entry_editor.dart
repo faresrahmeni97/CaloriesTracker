@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/models.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
@@ -126,24 +127,24 @@ class _EditorBodyState extends State<_EditorBody> {
       }
     }
 
-    apply(_eaten, t.caloriesEaten, 'calories');
-    apply(_prot, t.proteinG, 'protéines');
-    apply(_carbs, t.carbsG, 'glucides');
-    apply(_fat, t.fatG, 'lipides');
-    apply(_fiber, t.fiberG, 'fibres');
-    apply(_burned, t.caloriesBurned, 'actives brûlées');
-    apply(_steps, t.steps, 'pas');
+    apply(_eaten, t.caloriesEaten, tr('calories'));
+    apply(_prot, t.proteinG, tr('protéines'));
+    apply(_carbs, t.carbsG, tr('glucides'));
+    apply(_fat, t.fatG, tr('lipides'));
+    apply(_fiber, t.fiberG, tr('fibres'));
+    apply(_burned, t.caloriesBurned, tr('actives brûlées'));
+    apply(_steps, t.steps, tr('pas'));
     HapticFeedback.selectionClick();
     setState(() => _info = found.isNotEmpty
-        ? "Rempli : ${found.join(', ')}. Vérifiez avant d'enregistrer."
-        : 'Aucun total reconnu. Le texte doit contenir un tableau avec une ligne « Total ».');
+        ? tr("Rempli : {list}. Vérifiez avant d'enregistrer.", {'list': found.join(', ')})
+        : tr('Aucun total reconnu. Le texte doit contenir un tableau avec une ligne « Total ».'));
   }
 
   Future<void> _save() async {
     if (_saving || _loading) return;
     // Les pas peuvent être saisis seuls, avant les repas.
     if (_num(_eaten) == null && _num(_steps) == null) {
-      setState(() => _error = 'Indiquez au moins les calories mangées ou les pas.');
+      setState(() => _error = tr('Indiquez au moins les calories mangées ou les pas.'));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -184,11 +185,11 @@ class _EditorBodyState extends State<_EditorBody> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: C.surface2,
-        title: const Text('Supprimer cette journée ?'),
-        content: const Text('La saisie de cette journée sera supprimée.', style: TextStyle(color: C.text2)),
+        title: Text(tr('Supprimer cette journée ?')),
+        content: Text(tr('La saisie de cette journée sera supprimée.'), style: TextStyle(color: C.text2)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer', style: TextStyle(color: C.bad))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Supprimer'), style: const TextStyle(color: C.bad))),
         ],
       ),
     );
@@ -221,37 +222,37 @@ class _EditorBodyState extends State<_EditorBody> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (_error != null) ErrorBanner(_error!),
         Field(
-          label: 'Description de la journée',
+          label: tr('Description de la journée'),
           controller: _desc,
           maxLines: 6,
-          hint: 'Collez ici le tableau renvoyé par Claude (Aliment | kcal | Prot | Gluc | Lip …) ou décrivez vos repas.',
+          hint: tr('Collez ici le tableau renvoyé par Claude (Aliment | kcal | Prot | Gluc | Lip …) ou décrivez vos repas.'),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             ListenableBuilder(
               listenable: _desc,
-              builder: (_, __) => AppButton('Analyser le texte et remplir les totaux', style: BtnStyle.secondary, onPressed: _desc.text.trim().isEmpty ? null : _analyse),
+              builder: (_, __) => AppButton(tr('Analyser le texte et remplir les totaux'), style: BtnStyle.secondary, onPressed: _desc.text.trim().isEmpty ? null : _analyse),
             ),
             if (_info != null) Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(_info!, style: T.small)),
           ]),
         ),
         pair(
-          Field(label: 'Mangées', controller: _eaten, unit: 'kcal', swatch: C.calories, number: true),
-          Field(label: 'Actives brûlées', controller: _burned, unit: 'kcal', swatch: C.burned, number: true),
+          Field(label: tr('Mangées'), controller: _eaten, unit: 'kcal', swatch: C.calories, number: true),
+          Field(label: tr('Actives brûlées'), controller: _burned, unit: 'kcal', swatch: C.burned, number: true),
         ),
         pair(
-          Field(label: 'Protéines', controller: _prot, unit: 'g', swatch: C.protein, number: true, decimal: true),
-          Field(label: 'Glucides', controller: _carbs, unit: 'g', swatch: C.carbs, number: true, decimal: true),
+          Field(label: tr('Protéines'), controller: _prot, unit: 'g', swatch: C.protein, number: true, decimal: true),
+          Field(label: tr('Glucides'), controller: _carbs, unit: 'g', swatch: C.carbs, number: true, decimal: true),
         ),
         pair(
-          Field(label: 'Lipides', controller: _fat, unit: 'g', swatch: C.fat, number: true, decimal: true),
-          Field(label: 'Fibres', controller: _fiber, unit: 'g', swatch: C.fiber, number: true, decimal: true),
+          Field(label: tr('Lipides'), controller: _fat, unit: 'g', swatch: C.fat, number: true, decimal: true),
+          Field(label: tr('Fibres'), controller: _fiber, unit: 'g', swatch: C.fiber, number: true, decimal: true),
         ),
-        Field(label: 'Pas', controller: _steps, unit: 'pas', swatch: C.steps, number: true, hint: '—'),
-        Field(label: 'Poids du jour (optionnel)', controller: _weight, unit: 'kg', number: true, decimal: true),
-        AppButton('Enregistrer', loading: _saving, onPressed: _loading ? null : _save),
-        if (_exists) Padding(padding: const EdgeInsets.only(top: 8), child: AppButton('Supprimer cette journée', style: BtnStyle.danger, onPressed: _saving ? null : _remove)),
+        Field(label: tr('Pas'), controller: _steps, unit: tr('pas'), swatch: C.steps, number: true, hint: '—'),
+        Field(label: tr('Poids du jour (optionnel)'), controller: _weight, unit: 'kg', number: true, decimal: true),
+        AppButton(tr('Enregistrer'), loading: _saving, onPressed: _loading ? null : _save),
+        if (_exists) Padding(padding: EdgeInsets.only(top: 8), child: AppButton(tr('Supprimer cette journée'), style: BtnStyle.danger, onPressed: _saving ? null : _remove)),
       ]),
     );
   }

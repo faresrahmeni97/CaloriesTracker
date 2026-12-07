@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { n0, n1 } from '../core/util/dates';
 import { niceMax, observeWidth } from './chart-width';
+import { TPipe, tr } from '../core/i18n/i18n';
 
 export interface BarPoint {
   key: string;
@@ -24,10 +25,11 @@ const PAD = { top: 16, right: 44, bottom: 26, left: 4 };
 @Component({
   selector: 'app-bar-chart',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TPipe],
   template: `
     <div class="readout" aria-live="polite">
       @if (active(); as a) {
-        <div class="eyebrow">{{ a.hasData ? valueLabel() : 'Aucune saisie' }}</div>
+        <div class="eyebrow">{{ a.hasData ? valueText() : ('Aucune saisie' | t) }}</div>
         <div class="value-xl">
           @if (a.hasData) {
             {{ fmt(a.value) }}<span class="unit">{{ unit() }}</span>
@@ -37,7 +39,7 @@ const PAD = { top: 16, right: 44, bottom: 26, left: 4 };
         </div>
         <div class="muted range">{{ a.title }}</div>
       } @else {
-        <div class="eyebrow">{{ summaryLabel() }}</div>
+        <div class="eyebrow">{{ summaryText() }}</div>
         <div class="value-xl">
           @if (summaryValue() != null) {
             {{ fmt(summaryValue()!) }}<span class="unit">{{ unit() }}</span>
@@ -97,17 +99,17 @@ const PAD = { top: 16, right: 44, bottom: 26, left: 4 };
 
     @if (goal() != null) {
       <div class="legend muted">
-        <span class="dash"></span>{{ goalLabel() }} : {{ fmt(goal()!) }} {{ unit() }}
+        <span class="dash"></span>{{ '{label} : {value}' | t: { label: goalText(), value: fmt(goal()!) + ' ' + unit() } }}
       </div>
     }
 
     <button type="button" class="btn ghost toggle" (click)="showTable.set(!showTable())" [attr.aria-expanded]="showTable()">
-      {{ showTable() ? 'Masquer les données' : 'Afficher les données' }}
+      {{ (showTable() ? 'Masquer les données' : 'Afficher les données') | t }}
     </button>
     @if (showTable()) {
       <table class="data-table">
         <thead>
-          <tr><th>Période</th><th>{{ valueLabel() }} ({{ unit() }})</th></tr>
+          <tr><th>{{ 'Période' | t }}</th><th>{{ valueText() }} ({{ unit() }})</th></tr>
         </thead>
         <tbody>
           @for (p of points(); track p.key) {
@@ -206,9 +208,13 @@ export class BarChart {
   readonly unit = input('');
   readonly decimals = input(0);
   readonly goal = input<number | null>(null);
-  readonly goalLabel = input('Objectif');
-  readonly valueLabel = input('Valeur');
-  readonly summaryLabel = input('Moyenne');
+  /** Libellés déjà traduits ; à défaut, « Objectif », « Valeur », « Moyenne » dans la langue courante. */
+  readonly goalLabel = input('');
+  readonly valueLabel = input('');
+  readonly summaryLabel = input('');
+  protected readonly goalText = computed(() => this.goalLabel() || tr('Objectif'));
+  protected readonly valueText = computed(() => this.valueLabel() || tr('Valeur'));
+  protected readonly summaryText = computed(() => this.summaryLabel() || tr('Moyenne'));
   readonly summaryValue = input<number | null>(null);
   readonly rangeLabel = input('');
 
@@ -271,7 +277,7 @@ export class BarChart {
   });
 
   protected readonly ariaLabel = computed(
-    () => `${this.valueLabel()}, ${this.rangeLabel()}. ${this.summaryLabel()} ${this.fmt(this.summaryValue() ?? 0)} ${this.unit()}.`,
+    () => `${this.valueText()}, ${this.rangeLabel()}. ${this.summaryText()} ${this.fmt(this.summaryValue() ?? 0)} ${this.unit()}.`,
   );
 
   protected fmt = (v: number) => (this.decimals() > 0 ? n1(v) : n0(v));

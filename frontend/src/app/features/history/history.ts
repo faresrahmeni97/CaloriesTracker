@@ -4,6 +4,7 @@ import { DailyEntry } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
 import { ViewContext } from '../../core/view-context';
+import { TPipe } from '../../core/i18n/i18n';
 import { addDays, addMonths, formatLongDay, formatMonth, n0, toIso, todayIso, fromIso } from '../../core/util/dates';
 import { ActivityRings } from '../../shared/activity-rings';
 import { dayRings } from '../../shared/day-rings';
@@ -12,24 +13,24 @@ import { dayRings } from '../../shared/day-rings';
 @Component({
   selector: 'app-history',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActivityRings],
+  imports: [ActivityRings, TPipe],
   template: `
     <main class="page">
-      <h1 class="large-title">Journal</h1>
+      <h1 class="large-title">{{ 'Journal' | t }}</h1>
 
       <div class="nav">
-        <button class="icon-btn" type="button" (click)="move(-1)" aria-label="Mois précédent">‹</button>
+        <button class="icon-btn" type="button" (click)="move(-1)" [attr.aria-label]="'Mois précédent' | t">‹</button>
         <span class="month">{{ monthLabel() }}</span>
-        <button class="icon-btn" type="button" (click)="move(1)" [disabled]="isCurrentMonth()" aria-label="Mois suivant">›</button>
+        <button class="icon-btn" type="button" (click)="move(1)" [disabled]="isCurrentMonth()" [attr.aria-label]="'Mois suivant' | t">›</button>
       </div>
 
       <div class="grid-2 summary">
         <section class="card">
-          <div class="eyebrow">Jours saisis</div>
+          <div class="eyebrow">{{ 'Jours saisis' | t }}</div>
           <div class="value-lg">{{ entries().length }}<span class="unit">/ {{ days().length }}</span></div>
         </section>
         <section class="card">
-          <div class="eyebrow">Moyenne</div>
+          <div class="eyebrow">{{ 'Moyenne' | t }}</div>
           <div class="value-lg">{{ avg() }}<span class="unit">kcal</span></div>
         </section>
       </div>
@@ -42,14 +43,14 @@ import { dayRings } from '../../shared/day-rings';
               <div class="date">{{ d.label }}</div>
               @if (d.entry; as e) {
                 <div class="muted line">
-                  <b class="kcal" [class.over]="d.over">{{ fmt(e.caloriesEaten) }}</b> kcal · {{ fmt(e.caloriesBurned) }} actives ·
-                  {{ fmt(e.proteinG) }} g prot.
+                  <b class="kcal" [class.over]="d.over">{{ fmt(e.caloriesEaten) }}</b> kcal · {{ fmt(e.caloriesBurned) }} {{ 'actives' | t }} ·
+                  {{ fmt(e.proteinG) }} {{ 'g prot.' | t }}
                   @if (e.steps != null) {
-                    · {{ fmt(e.steps) }} pas
+                    · {{ fmt(e.steps) }} {{ 'pas' | t }}
                   }
                 </div>
               } @else {
-                <div class="muted line">Aucune saisie</div>
+                <div class="muted line">{{ 'Aucune saisie' | t }}</div>
               }
             </div>
             <span class="chev" aria-hidden="true">›</span>

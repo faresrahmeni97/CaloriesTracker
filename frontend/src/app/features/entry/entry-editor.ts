@@ -7,6 +7,7 @@ import { TrackingStore } from '../../core/tracking-store';
 import { formatLongDay } from '../../core/util/dates';
 import { extractTotals } from '../../core/util/meal-parser';
 import { Sheet } from '../../shared/sheet';
+import { TPipe, tr } from '../../core/i18n/i18n';
 import { describeError } from '../auth/auth-page';
 
 interface Draft {
@@ -36,7 +37,7 @@ const EMPTY: Draft = {
 @Component({
   selector: 'app-entry-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Sheet],
+  imports: [FormsModule, Sheet, TPipe],
   template: `
     <app-sheet [title]="title()" (closed)="close()">
       <button sheet-action type="button" class="btn ghost save" [disabled]="saving() || loading()" (click)="save()">OK</button>
@@ -46,18 +47,18 @@ const EMPTY: Draft = {
       }
 
       <label class="field">
-        <span>Description de la journée</span>
+        <span>{{ 'Description de la journée' | t }}</span>
         <textarea
           class="textarea"
           name="description"
           [(ngModel)]="d.description"
-          placeholder="Collez ici le tableau renvoyé par Claude (Aliment | kcal | Prot | Gluc | Lip …) ou décrivez vos repas."
+          [placeholder]="'Collez ici le tableau renvoyé par Claude (Aliment | kcal | Prot | Gluc | Lip …) ou décrivez vos repas.' | t"
           rows="6"
         ></textarea>
       </label>
       <div class="parse">
         <button type="button" class="btn secondary" (click)="analyse()" [disabled]="!d.description.trim()">
-          Analyser le texte et remplir les totaux
+          {{ 'Analyser le texte et remplir les totaux' | t }}
         </button>
         @if (parseInfo()) {
           <p class="muted info" aria-live="polite">{{ parseInfo() }}</p>
@@ -66,42 +67,42 @@ const EMPTY: Draft = {
 
       <div class="grid-2">
         <label class="field">
-          <span><i class="swatch" style="background: var(--c-calories)"></i>Mangées</span>
+          <span><i class="swatch" style="background: var(--c-calories)"></i>{{ 'Mangées' | t }}</span>
           <div class="input-suffix">
             <input class="input" type="number" inputmode="numeric" name="ce" [(ngModel)]="d.caloriesEaten" required />
             <em>kcal</em>
           </div>
         </label>
         <label class="field">
-          <span><i class="swatch" style="background: var(--c-burned)"></i>Actives brûlées</span>
+          <span><i class="swatch" style="background: var(--c-burned)"></i>{{ 'Actives brûlées' | t }}</span>
           <div class="input-suffix">
             <input class="input" type="number" inputmode="numeric" name="cb" [(ngModel)]="d.caloriesBurned" />
             <em>kcal</em>
           </div>
         </label>
         <label class="field">
-          <span><i class="swatch" style="background: var(--c-protein)"></i>Protéines</span>
+          <span><i class="swatch" style="background: var(--c-protein)"></i>{{ 'Protéines' | t }}</span>
           <div class="input-suffix">
             <input class="input" type="number" inputmode="decimal" step="0.1" name="p" [(ngModel)]="d.proteinG" />
             <em>g</em>
           </div>
         </label>
         <label class="field">
-          <span><i class="swatch" style="background: var(--c-carbs)"></i>Glucides</span>
+          <span><i class="swatch" style="background: var(--c-carbs)"></i>{{ 'Glucides' | t }}</span>
           <div class="input-suffix">
             <input class="input" type="number" inputmode="decimal" step="0.1" name="c" [(ngModel)]="d.carbsG" />
             <em>g</em>
           </div>
         </label>
         <label class="field">
-          <span><i class="swatch" style="background: var(--c-fat)"></i>Lipides</span>
+          <span><i class="swatch" style="background: var(--c-fat)"></i>{{ 'Lipides' | t }}</span>
           <div class="input-suffix">
             <input class="input" type="number" inputmode="decimal" step="0.1" name="l" [(ngModel)]="d.fatG" />
             <em>g</em>
           </div>
         </label>
         <label class="field">
-          <span><i class="swatch" style="background: var(--c-fiber)"></i>Fibres</span>
+          <span><i class="swatch" style="background: var(--c-fiber)"></i>{{ 'Fibres' | t }}</span>
           <div class="input-suffix">
             <input class="input" type="number" inputmode="decimal" step="0.1" name="f" [(ngModel)]="d.fiberG" />
             <em>g</em>
@@ -110,15 +111,15 @@ const EMPTY: Draft = {
       </div>
 
       <label class="field">
-        <span><i class="swatch" style="background: var(--c-steps)"></i>Pas</span>
+        <span><i class="swatch" style="background: var(--c-steps)"></i>{{ 'Pas' | t }}</span>
         <div class="input-suffix">
           <input class="input" type="number" inputmode="numeric" name="s" [(ngModel)]="d.steps" placeholder="—" />
-          <em>pas</em>
+          <em>{{ 'pas' | t }}</em>
         </div>
       </label>
 
       <label class="field">
-        <span>Poids du jour (optionnel)</span>
+        <span>{{ 'Poids du jour (optionnel)' | t }}</span>
         <div class="input-suffix">
           <input class="input" type="number" inputmode="decimal" step="0.1" name="w" [(ngModel)]="d.weightKg" />
           <em>kg</em>
@@ -126,10 +127,10 @@ const EMPTY: Draft = {
       </label>
 
       <button type="button" class="btn" [disabled]="saving() || loading()" (click)="save()">
-        {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+        {{ (saving() ? 'Enregistrement…' : 'Enregistrer') | t }}
       </button>
       @if (exists()) {
-        <button type="button" class="btn danger" [disabled]="saving()" (click)="remove()">Supprimer cette journée</button>
+        <button type="button" class="btn danger" [disabled]="saving()" (click)="remove()">{{ 'Supprimer cette journée' | t }}</button>
       }
     </app-sheet>
   `,
@@ -207,17 +208,17 @@ export class EntryEditor implements OnInit {
         found.push(label);
       }
     };
-    apply('caloriesEaten', t.caloriesEaten, 'calories');
-    apply('proteinG', t.proteinG, 'protéines');
-    apply('carbsG', t.carbsG, 'glucides');
-    apply('fatG', t.fatG, 'lipides');
-    apply('fiberG', t.fiberG, 'fibres');
-    apply('caloriesBurned', t.caloriesBurned, 'actives brûlées');
-    apply('steps', t.steps, 'pas');
+    apply('caloriesEaten', t.caloriesEaten, tr('calories'));
+    apply('proteinG', t.proteinG, tr('protéines'));
+    apply('carbsG', t.carbsG, tr('glucides'));
+    apply('fatG', t.fatG, tr('lipides'));
+    apply('fiberG', t.fiberG, tr('fibres'));
+    apply('caloriesBurned', t.caloriesBurned, tr('actives brûlées'));
+    apply('steps', t.steps, tr('pas'));
     this.parseInfo.set(
       found.length
-        ? `Rempli : ${found.join(', ')}. Vérifiez avant d'enregistrer.`
-        : "Aucun total reconnu. Le texte doit contenir un tableau avec une ligne « Total ».",
+        ? tr("Rempli : {list}. Vérifiez avant d'enregistrer.", { list: found.join(', ') })
+        : tr('Aucun total reconnu. Le texte doit contenir un tableau avec une ligne « Total ».'),
     );
   }
 
@@ -226,7 +227,7 @@ export class EntryEditor implements OnInit {
     const empty = (v: number | null) => v == null || (v as unknown) === '';
     // Les pas peuvent être saisis seuls, avant les repas.
     if (empty(d.caloriesEaten) && empty(d.steps)) {
-      this.error.set('Indiquez au moins les calories mangées ou les pas.');
+      this.error.set(tr('Indiquez au moins les calories mangées ou les pas.'));
       return;
     }
     const num = (v: number | null) => (empty(v) ? 0 : +v!);
@@ -261,7 +262,7 @@ export class EntryEditor implements OnInit {
   }
 
   protected remove(): void {
-    if (!confirm('Supprimer la saisie de cette journée ?')) return;
+    if (!confirm(tr('Supprimer la saisie de cette journée ?'))) return;
     this.saving.set(true);
     this.api.deleteEntry(this.date()).subscribe({
       next: () => this.done(),

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/models.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
@@ -59,7 +60,7 @@ class AwardsPage extends StatelessWidget {
       },
       topExtra: store.isOther ? 56 : 0,
       children: [
-        const LargeTitle('Trophées'),
+        LargeTitle(tr('Trophées')),
         if (a == null)
           const Padding(padding: EdgeInsets.only(top: 8), child: Skeleton(height: 160))
         else
@@ -105,7 +106,7 @@ class AwardsPage extends StatelessWidget {
                   TextSpan(text: '${a.earnedCount}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
                   TextSpan(text: ' / ${a.totalCount}', style: T.unit.copyWith(fontSize: 19)),
                 ])),
-                const Text('trophées gagnés', style: T.muted),
+                Text(tr('trophées gagnés'), style: T.muted),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Meter(
@@ -115,8 +116,8 @@ class AwardsPage extends StatelessWidget {
                   ),
                 ),
                 Wrap(spacing: 6, runSpacing: 6, children: [
-                  _Chip('${a.currentStreak}', 'j de série'),
-                  _Chip('${a.perfectDays}', 'j parfaits'),
+                  _Chip('${a.currentStreak}', tr('j de série')),
+                  _Chip('${a.perfectDays}', tr('j parfaits')),
                 ]),
               ]);
               return narrow
@@ -128,7 +129,7 @@ class AwardsPage extends StatelessWidget {
       ),
 
       if (next.isNotEmpty) ...[
-        const SectionTitle('À portée de main'),
+        SectionTitle(tr('À portée de main')),
         ListGroup(children: [
           for (final b in next.take(3))
             ListRow(
@@ -149,7 +150,7 @@ class AwardsPage extends StatelessWidget {
         ]),
       ],
 
-      const SectionTitle('Records personnels'),
+      SectionTitle(tr('Records personnels')),
       SizedBox(
         height: 150,
         child: ListView.separated(
@@ -170,7 +171,7 @@ class AwardsPage extends StatelessWidget {
   List<Widget> _group(BuildContext context, AchievementCategory cat, List<Achievement> list, void Function(Achievement) open) {
     final earned = list.where((b) => b.earned).length;
     return [
-      SectionTitle(categoryLabel[cat]!, small: '$earned sur ${list.length}'),
+      SectionTitle(tr(categoryLabel[cat]!), small: tr('{n} sur {total}', {'n': earned, 'total': list.length})),
       LayoutBuilder(builder: (context, box) {
         final cols = box.maxWidth < 330 ? 2 : 3;
         final cell = (box.maxWidth - (cols - 1) * 10) / cols;
@@ -272,10 +273,10 @@ class _Record extends StatelessWidget {
             Opacity(opacity: empty ? 0.6 : 1, child: Text(r.title.toUpperCase(), style: T.eyebrow, maxLines: 2, overflow: TextOverflow.ellipsis)),
             if (!empty) ...[
               ValueUnit(r.unit == 'kg' ? n1(r.value) : n0(r.value), r.unit, style: T.valueLg.copyWith(fontSize: 28)),
-              Text(r.date == null ? '' : (r.id.startsWith('best-week') ? 'Semaine du ${formatShortDay(r.date!)}' : formatShortDay(r.date!)), style: T.small),
+              Text(r.date == null ? '' : (r.id.startsWith('best-week') ? tr('Semaine du {date}', {'date': formatShortDay(r.date!)}) : formatShortDay(r.date!)), style: T.small),
             ] else ...[
               Text('–', style: T.valueLg.copyWith(fontSize: 28, color: C.text3)),
-              const Text('Pas encore de record', style: T.small),
+              Text(tr('Pas encore de record'), style: T.small),
             ],
           ]),
         ),
@@ -292,7 +293,9 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final art = artOf(b);
-    final label = b.earned ? '${b.title}, obtenu le ${formatShortDay(b.earnedOn!)}${b.count > 1 ? ', ${b.count} fois' : ''}' : '${b.title}, à gagner, ${progressText(b)}';
+    final label = b.earned
+        ? tr('{title}, obtenu le {date}', {'title': b.title, 'date': formatShortDay(b.earnedOn!)}) + (b.count > 1 ? tr(', {n} fois', {'n': b.count}) : '')
+        : tr('{title}, à gagner, {progress}', {'title': b.title, 'progress': progressText(b)});
     return Semantics(
       button: true,
       label: label,
