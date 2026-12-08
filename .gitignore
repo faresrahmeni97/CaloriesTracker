@@ -503,3 +503,6 @@ scripts/*.sql
 appsettings.Production.json
 secrets.json
 .claude/
+
+.vercel
+.env*
