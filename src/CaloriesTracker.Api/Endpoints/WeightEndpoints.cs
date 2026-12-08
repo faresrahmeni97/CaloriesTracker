@@ -2,6 +2,7 @@ using CaloriesTracker.Api.Filters;
 using CaloriesTracker.Application.Dtos.Weights;
 using CaloriesTracker.Application.Interfaces.Security;
 using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Parsing;
 
 namespace CaloriesTracker.Api.Endpoints;
 
@@ -29,6 +30,12 @@ public static class WeightEndpoints
             .WithName("UpsertWeight")
             .Produces<WeightLogDto>()
             .Produces<WeightLogDto>(StatusCodes.Status201Created);
+
+        group.MapPost("/parse", (ParseWeightTextRequest request) => Results.Ok(WeighInTextParser.Extract(request.Text)))
+            .WithValidation<ParseWeightTextRequest>()
+            .WithName("ParseWeightText")
+            .WithSummary("Lit un relevé de balance (texte) sans rien enregistrer ; null = mesure non trouvée.")
+            .Produces<ParsedWeighIn>();
 
         group.MapDelete("/{date}", async (DateOnly date, Guid? ownerId, IWeightService weights, ITrackingAccess access, CancellationToken ct) =>
             {

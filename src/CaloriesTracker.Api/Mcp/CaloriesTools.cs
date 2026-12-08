@@ -218,7 +218,7 @@ public sealed class CaloriesTools(
     // ── Poids ──────────────────────────────────────────────────────────────
 
     [McpServerTool(Name = "list_weights", ReadOnly = true)]
-    [Description("Pesées entre deux dates incluses.")]
+    [Description("Pesées entre deux dates incluses, avec leur composition corporelle éventuelle (IMC, masse grasse, muscle, etc.).")]
     public Task<IReadOnlyList<WeightLogDto>> ListWeights(
         [Description("Début, " + DateHelp)] DateOnly from,
         [Description("Fin incluse, " + DateHelp)] DateOnly to,
@@ -227,16 +227,71 @@ public sealed class CaloriesTools(
         Run(async () => await weights.GetRangeAsync(await access.ReadAsync(ownerId, ct), from, to, ct));
 
     [McpServerTool(Name = "log_weight", Idempotent = true)]
-    [Description("Enregistre ou remplace la pesée d'une date.")]
+    [Description("Enregistre ou remplace la pesée d'une date, avec si possible la composition corporelle d'une balance " +
+                 "impédancemètre (Huawei Scale, Withings…). Si l'utilisateur envoie une capture d'écran de son relevé, lisez " +
+                 "chaque mesure dans l'image et passez-la ici (date du relevé, pas celle d'aujourd'hui). Une mesure absente " +
+                 "garde la valeur déjà enregistrée ce jour-là. Ignorez la section « Body composition » en kg (eau, protéines, " +
+                 "graisse) : seules les mesures ci-dessous sont stockées.")]
     public Task<object> LogWeight(
         [Description(DateHelp)] DateOnly date,
         [Description("Poids en kg (25-400).")] decimal weightKg,
+        [Description("IMC / BMI.")] decimal? bmi = null,
+        [Description("Masse grasse en % (« Body fat percentage »).")] decimal? bodyFatPct = null,
+        [Description("Muscle squelettique en kg (« Skeletal muscle »).")] decimal? skeletalMuscleKg = null,
+        [Description("Graisse viscérale, niveau (« Visceral fat »).")] decimal? visceralFat = null,
+        [Description("Métabolisme de base en kcal/jour (« Basal metabolism »).")] int? basalMetabolismKcal = null,
+        [Description("Eau corporelle en % (« Body water »).")] decimal? bodyWaterPct = null,
+        [Description("Masse osseuse / minéraux osseux en kg (« Bone mineral content »).")] decimal? boneMassKg = null,
+        [Description("Protéines en % (« Protein »).")] decimal? proteinPct = null,
+        [Description("Masse non grasse en kg (« Fat-free mass »).")] decimal? fatFreeMassKg = null,
+        [Description("Fréquence cardiaque en bpm (« Heart rate »).")] int? heartRateBpm = null,
         [Description(OwnerHelp)] Guid? ownerId = null,
         CancellationToken ct = default) =>
         Run<object>(async () =>
         {
-            var (log, created) = await weights.UpsertAsync(await access.WriteAsync(ownerId, ct), date, Validated(new UpsertWeightRequest(weightKg)), ct);
+            var request = Validated(new UpsertWeightRequest(weightKg, bmi, bodyFatPct, skeletalMuscleKg, visceralFat,
+                basalMetabolismKcal, bodyWaterPct, boneMassKg, proteinPct, fatFreeMassKg, heartRateBpm));
+            var (log, created) = await weights.UpsertAsync(await access.WriteAsync(ownerId, ct), date, request, ct);
             return new { created, weight = log };
+        });
+
+    [McpServerTool(Name = "parse_weight_text", ReadOnly = true)]
+    [Description("Lit un relevé de balance collé en texte (« BMI 30.2 », « Body fat percentage 42.2% », « Basal metabolism " +
+                 "1,434 kcal/d »…, en français ou en anglais) et renvoie les mesures trouvées, sans rien enregistrer. " +
+                 "Les mesures absentes valent null.")]
+    public ParsedWeighIn ParseWeightText([Description("Texte du relevé.")] string text) =>
+        WeighInTextParser.Extract(text);
+
+    [McpServerTool(Name = "log_weight_from_text", Idempotent = true)]
+    [Description("Enregistre la pesée d'une date à partir d'un relevé de balance en texte (voir parse_weight_text). " +
+                 "Le poids est obligatoire : dans le texte ou en paramètre. Les mesures non trouvées gardent la valeur déjà " +
+                 "enregistrée ce jour-là et sont listées dans notFound.")]
+    public Task<object> LogWeightFromText(
+        [Description(DateHelp)] DateOnly date,
+        [Description("Texte du relevé.")] string text,
+        [Description("Poids en kg, s'il est absent du texte.")] decimal? weightKg = null,
+        [Description(OwnerHelp)] Guid? ownerId = null,
+        CancellationToken ct = default) =>
+        Run<object>(async () =>
+        {
+            var p = WeighInTextParser.Extract(text);
+            var weight = p.WeightKg ?? weightKg
+                         ?? throw new AppValidationException(nameof(weightKg), "Poids introuvable dans le texte : passez weightKg.");
+
+            var notFound = new List<string>();
+            T? Track<T>(string field, T? value) where T : struct
+            {
+                if (value is null) notFound.Add(field);
+                return value;
+            }
+
+            var request = Validated(new UpsertWeightRequest(weight,
+                Track("bmi", p.Bmi), Track("bodyFatPct", p.BodyFatPct), Track("skeletalMuscleKg", p.SkeletalMuscleKg),
+                Track("visceralFat", p.VisceralFat), Track("basalMetabolismKcal", p.BasalMetabolismKcal),
+                Track("bodyWaterPct", p.BodyWaterPct), Track("boneMassKg", p.BoneMassKg), Track("proteinPct", p.ProteinPct),
+                Track("fatFreeMassKg", p.FatFreeMassKg), Track("heartRateBpm", p.HeartRateBpm)));
+            var (log, created) = await weights.UpsertAsync(await access.WriteAsync(ownerId, ct), date, request, ct);
+            return new { created, notFound, weight = log };
         });
 
     [McpServerTool(Name = "delete_weight", Destructive = true, Idempotent = true)]

@@ -53,8 +53,15 @@ class TrackingApi {
     return j.map((e) => WeightLog.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<void> saveWeight(String date, double kg) =>
-      _c.put('/api/weights/$date', body: {'weightKg': kg}, query: _owner());
+  /// Poids seul : la composition corporelle déjà enregistrée ce jour-là est conservée.
+  Future<void> saveWeight(String date, double kg) => saveWeighIn(date, {'weightKg': kg});
+
+  /// Pesée avec composition corporelle ; une mesure absente (null) garde la valeur déjà enregistrée.
+  Future<void> saveWeighIn(String date, Map<String, Object?> body) => _c.put('/api/weights/$date', body: body, query: _owner());
+
+  /// Lit un relevé de balance collé en texte, sans rien enregistrer.
+  Future<ParsedWeighIn> parseWeightText(String text) async =>
+      ParsedWeighIn.fromJson(await _c.post('/api/weights/parse', body: {'text': text}) as Map<String, dynamic>);
 
   Future<void> deleteWeight(String date) => _c.delete('/api/weights/$date', query: _owner());
 

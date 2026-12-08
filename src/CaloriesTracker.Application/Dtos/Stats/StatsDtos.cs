@@ -1,3 +1,5 @@
+using CaloriesTracker.Application.Dtos.Weights;
+
 namespace CaloriesTracker.Application.Dtos.Stats;
 
 public enum StatsPeriod
@@ -65,7 +67,9 @@ public sealed record WeightSummaryDto(
     decimal? PeriodStartKg,
     decimal? PeriodEndKg,
     decimal? PeriodChangeKg,
-    double? ProgressToTargetPct);
+    double? ProgressToTargetPct,
+    // Dernière pesée, avec sa composition corporelle éventuelle.
+    WeightLogDto? Latest = null);
 
 public sealed record StatsDto(
     StatsPeriod Period,

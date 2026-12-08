@@ -9,6 +9,7 @@ import '../../core/util/dates.dart';
 import '../../shared/charts.dart';
 import '../../shared/count_up.dart';
 import '../../shared/ui.dart';
+import 'body_composition.dart';
 
 double _seg(double t, double start, double dur, [Curve curve = Ease.spring]) => curve.transform(((t - start) / dur).clamp(0.0, 1.0));
 
@@ -92,6 +93,9 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
       final bmi = _w.currentKg! / math.pow(h / 100, 2);
       final (hint, tone) = bmi < 18.5 ? (tr('maigreur'), 'warn') : (bmi < 25 ? (tr('poids normal'), 'ok') : (bmi < 30 ? (tr('surpoids'), 'warn') : (tr('obésité'), 'bad')));
       facts.add(_Fact(tr('IMC'), n1(bmi), '', hint, tone));
+    } else if (_w.latest?.composition['bmi'] case final bmi?) {
+      final tone = bmi < 18.5 ? 'warn' : (bmi < 25 ? 'ok' : (bmi < 30 ? 'warn' : 'bad'));
+      facts.add(_Fact(tr('IMC'), n1(bmi), '', tr('mesuré par la balance'), tone));
     } else {
       facts.add(_Fact(tr('IMC'), '—', '', tr('taille à renseigner'), 'none'));
     }
@@ -172,6 +176,14 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
             ],
           ]),
         ),
+
+        if (w.latest != null && w.latest!.composition.isNotEmpty) _fadeUp(t, 0.5, _composition(w.latest!)),
+
+        if (hasPoints && widget.onAddWeight != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: AppButton(tr('Saisir une pesée'), style: BtnStyle.secondary, onPressed: widget.onAddWeight),
+          ),
 
         if (eta != null)
           _fadeUp(
@@ -255,6 +267,45 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
         ),
         const SizedBox(height: 2),
         Text(f.hint, style: const TextStyle(fontSize: 11, color: C.text2), maxLines: 1, overflow: TextOverflow.ellipsis),
+      ]),
+    );
+  }
+
+  /// Mesures de la balance à la dernière pesée (les absentes sont omises).
+  Widget _composition(WeightLog latest) {
+    final items = compositionFields.where((f) => latest.composition[f.key] != null).toList();
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: Eyebrow(tr('Composition corporelle'), style: T.eyebrow.copyWith(fontSize: 12))),
+          Text(tr('Pesée du {date}', {'date': dateFormat('d MMM').format(fromIso(latest.date))}), style: const TextStyle(fontSize: 12, color: C.text2)),
+        ]),
+        const SizedBox(height: 10),
+        LayoutBuilder(builder: (context, box) {
+          final cols = (box.maxWidth / 104).floor().clamp(2, 5);
+          final width = (box.maxWidth - (cols - 1) * 12) / cols;
+          return Wrap(spacing: 12, runSpacing: 10, children: [
+            for (final f in items)
+              SizedBox(
+                width: width,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr(f.label), style: const TextStyle(fontSize: 11, color: C.text2), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text.rich(TextSpan(children: [
+                      TextSpan(text: f.format(latest.composition[f.key]!)),
+                      if (f.unitLabel.isNotEmpty)
+                        TextSpan(text: f.unit == '%' ? '%' : ' ${f.unitLabel}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: C.text2)),
+                    ]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+              ),
+          ]);
+        }),
       ]),
     );
   }

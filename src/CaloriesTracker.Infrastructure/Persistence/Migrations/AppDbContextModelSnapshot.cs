@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207090449_AddUserLanguage";
+    public override string LastMigrationId => "20261208210536_AddBodyComposition";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -406,6 +406,30 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<int?>("BasalMetabolismKcal")
+                    .HasColumnType("integer")
+                    .HasColumnName("basal_metabolism_kcal");
+
+                b.Property<decimal?>("Bmi")
+                    .HasPrecision(4, 1)
+                    .HasColumnType("numeric(4,1)")
+                    .HasColumnName("bmi");
+
+                b.Property<decimal?>("BodyFatPct")
+                    .HasPrecision(4, 1)
+                    .HasColumnType("numeric(4,1)")
+                    .HasColumnName("body_fat_pct");
+
+                b.Property<decimal?>("BodyWaterPct")
+                    .HasPrecision(4, 1)
+                    .HasColumnType("numeric(4,1)")
+                    .HasColumnName("body_water_pct");
+
+                b.Property<decimal?>("BoneMassKg")
+                    .HasPrecision(4, 2)
+                    .HasColumnType("numeric(4,2)")
+                    .HasColumnName("bone_mass_kg");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -414,6 +438,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("date");
 
+                b.Property<decimal?>("FatFreeMassKg")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("fat_free_mass_kg");
+
+                b.Property<int?>("HeartRateBpm")
+                    .HasColumnType("integer")
+                    .HasColumnName("heart_rate_bpm");
+
+                b.Property<decimal?>("ProteinPct")
+                    .HasPrecision(4, 1)
+                    .HasColumnType("numeric(4,1)")
+                    .HasColumnName("protein_pct");
+
+                b.Property<decimal?>("SkeletalMuscleKg")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("skeletal_muscle_kg");
+
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
@@ -421,6 +464,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
+
+                b.Property<decimal?>("VisceralFat")
+                    .HasPrecision(4, 1)
+                    .HasColumnType("numeric(4,1)")
+                    .HasColumnName("visceral_fat");
 
                 b.Property<decimal>("WeightKg")
                     .HasPrecision(5, 2)
