@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { TPipe } from '../core/i18n/i18n';
+import { TPipe, locale } from '../core/i18n/i18n';
 import { n1 } from '../core/util/dates';
 import { observeWidth } from './chart-width';
 
@@ -47,7 +47,7 @@ const PAD = { top: 14, right: 44, bottom: 26, left: 8 };
         <circle [attr.cx]="h.x" [attr.cy]="h.y" r="6" [attr.fill]="color()" class="dot active" />
         <g [attr.transform]="'translate(' + tipX(h.x) + ',' + 0 + ')'">
           <rect x="0" y="-2" width="112" height="38" rx="8" class="tip" />
-          <text x="10" y="14" class="tip-v">{{ fmt(h.value) }} kg</text>
+          <text x="10" y="14" class="tip-v">{{ fmt(h.value) }} {{ unit() }}</text>
           <text x="10" y="29" class="tip-d">{{ h.title }}</text>
         </g>
       }
@@ -123,6 +123,8 @@ export class LineChart {
   readonly color = input('var(--c-weight)');
   readonly target = input<number | null>(null);
   readonly label = input('');
+  readonly unit = input('kg');
+  readonly decimals = input(1);
 
   protected readonly H = H;
   protected readonly PAD = PAD;
@@ -136,9 +138,16 @@ export class LineChart {
     const t = this.target();
     if (t != null) vals.push(t);
     if (!vals.length) return { min: 0, max: 1 };
-    const min = Math.floor(Math.min(...vals) - 1);
-    const max = Math.ceil(Math.max(...vals) + 1);
-    return { min, max: max === min ? min + 1 : max };
+    // Marge d'une unité pour le poids (1 décimale) ; 0,1 pour 2 décimales (masse osseuse) ;
+    // proportionnelle à l'écart pour les grandes valeurs entières (métabolisme en kcal).
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    const d = this.decimals();
+    const step = d >= 2 ? 0.1 : d === 1 ? 1 : Math.max(1, Math.ceil((hi - lo) * 0.2));
+    const snap = (v: number) => Math.round(v / step) * step;
+    const min = snap(Math.floor((lo - step) / step) * step);
+    const max = snap(Math.ceil((hi + step) / step) * step);
+    return { min, max: max <= min ? min + step : max };
   });
 
   private x(i: number): number {
@@ -154,8 +163,10 @@ export class LineChart {
 
   protected readonly ticks = computed(() => {
     const { min, max } = this.domain();
-    const mid = Math.round((min + max) / 2);
-    return [min, mid, max].map(v => ({ v, y: this.y(v), label: `${v}` }));
+    // Graduations entières, sauf pour les petites valeurs à 2 décimales.
+    const d = this.decimals() >= 2 ? 1 : 0;
+    const mid = Math.round(((min + max) / 2) * 10 ** d) / 10 ** d;
+    return [min, mid, max].map(v => ({ v, y: this.y(v), label: `${+v.toFixed(d)}` }));
   });
 
   protected readonly targetY = computed(() => {
@@ -191,7 +202,8 @@ export class LineChart {
   });
 
   protected tipX = (x: number) => Math.min(Math.max(PAD.left, x - 56), this.width() - PAD.right - 112 + 40);
-  protected fmt = (v: number) => n1(v);
+  protected fmt = (v: number) =>
+    this.decimals() === 1 ? n1(v) : new Intl.NumberFormat(locale(), { minimumFractionDigits: this.decimals(), maximumFractionDigits: this.decimals() }).format(v);
 
   protected onMove(ev: PointerEvent): void {
     const svg = ev.currentTarget as SVGSVGElement;

@@ -12,6 +12,7 @@ import '../../shared/charts.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/ui.dart';
 import '../../shared/widgets.dart';
+import 'composition_card.dart';
 import 'kpi_card.dart';
 import 'macro_card.dart';
 import 'weigh_in_sheet.dart';
@@ -76,6 +77,9 @@ class _TrendsPageState extends State<TrendsPage> {
   String _metricKey = 'eaten';
   Stats? _stats;
   Stats? _prev;
+
+  /// Pesées de la période (et du mois d'avant, pour la référence) ; key = période à laquelle elles correspondent.
+  ({String key, List<WeightLog> logs})? _weighIns;
   bool _loading = false;
   int _rev = -1;
   int _req = 0;
@@ -118,6 +122,10 @@ class _TrendsPageState extends State<TrendsPage> {
         _stats = cur;
         _loading = false;
       });
+      // 30 jours avant la période : de quoi trouver un relevé de référence (400 jours max par requête).
+      final key = '${cur.from}${cur.period.name}';
+      final logs = await api.getWeights(addDays(cur.from, -30), cur.to).catchError((_) => <WeightLog>[]);
+      if (mounted && id == _req) setState(() => _weighIns = (key: key, logs: logs));
     } on ApiException {
       if (mounted && id == _req) setState(() => _loading = false);
     }
@@ -327,6 +335,18 @@ class _TrendsPageState extends State<TrendsPage> {
               ],
               onAddWeight: _store.canWrite ? () => openWeighInSheet(context, todayIso()) : null,
             ),
+            SectionTitle(tr('Composition corporelle')),
+            // Recréée à chaque période (animations rejouées), une fois ses pesées chargées.
+            if (_weighIns case final w? when w.key == '${s.from}${s.period.name}')
+              CompositionCard(
+                key: ValueKey('composition${w.key}'),
+                logs: w.logs,
+                from: s.from,
+                losing: s.weight!.targetKg == null || s.weight!.targetKg! <= s.weight!.initialKg,
+                onAdd: _store.canWrite ? () => openWeighInSheet(context, todayIso()) : null,
+              )
+            else
+              const Skeleton(height: 260),
           ],
         ],
       ],

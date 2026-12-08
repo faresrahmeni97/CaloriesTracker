@@ -341,11 +341,14 @@ const _linePad = (top: 14.0, right: 44.0, bottom: 26.0, left: 8.0);
 
 /// Courbe de poids : trait 2 px qui se dessine, marqueurs avec anneau de fond, réticule + lecture au toucher.
 class LineChart extends StatefulWidget {
-  const LineChart({super.key, required this.points, this.color = C.weight, this.target});
+  const LineChart({super.key, required this.points, this.color = C.weight, this.target, this.unit = 'kg', this.decimals = 1, this.label});
 
   final List<LinePoint> points;
   final Color color;
   final double? target;
+  final String unit;
+  final int decimals;
+  final String? label;
 
   @override
   State<LineChart> createState() => _LineChartState();
@@ -396,13 +399,13 @@ class _LineChartState extends State<LineChart> with SingleTickerProviderStateMix
         onHorizontalDragEnd: (_) => setState(() => _hover = null),
         onHorizontalDragCancel: () => setState(() => _hover = null),
         child: Semantics(
-          label: tr('Évolution du poids'),
+          label: widget.label ?? tr('Évolution du poids'),
           child: RepaintBoundary(
             child: AnimatedBuilder(
               animation: _draw,
               builder: (_, __) => CustomPaint(
                 size: Size(box.maxWidth, _lineH),
-                painter: _LinePainter(widget.points, widget.color, widget.target, _hover, reduceMotion(context) ? 1 : Ease.spring.transform(_draw.value)),
+                painter: _LinePainter(widget.points, widget.color, widget.target, _hover, reduceMotion(context) ? 1 : Ease.spring.transform(_draw.value), widget.unit, widget.decimals),
               ),
             ),
           ),
@@ -413,13 +416,15 @@ class _LineChartState extends State<LineChart> with SingleTickerProviderStateMix
 }
 
 class _LinePainter extends CustomPainter {
-  _LinePainter(this.points, this.color, this.target, this.hover, this.draw);
+  _LinePainter(this.points, this.color, this.target, this.hover, this.draw, this.unit, this.decimals);
 
   final List<LinePoint> points;
   final Color color;
   final double? target;
   final int? hover;
   final double draw;
+  final String unit;
+  final int decimals;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -428,18 +433,25 @@ class _LinePainter extends CustomPainter {
     if (target != null) vals.add(target!);
     var minV = 0.0, maxV = 1.0;
     if (vals.isNotEmpty) {
-      minV = (vals.reduce(math.min) - 1).floorToDouble();
-      maxV = (vals.reduce(math.max) + 1).ceilToDouble();
-      if (maxV == minV) maxV = minV + 1;
+      // Marge d'une unité pour le poids (1 décimale) ; 0,1 pour 2 décimales (masse osseuse) ;
+      // proportionnelle à l'écart pour les grandes valeurs entières (métabolisme en kcal).
+      final lo = vals.reduce(math.min), hi = vals.reduce(math.max);
+      final step = decimals >= 2 ? 0.1 : (decimals == 1 ? 1.0 : math.max(1.0, ((hi - lo) * 0.2).ceilToDouble()));
+      double snap(double v) => (v / step).roundToDouble() * step;
+      minV = snap(((lo - step) / step).floorToDouble() * step);
+      maxV = snap(((hi + step) / step).ceilToDouble() * step);
+      if (maxV <= minV) maxV = minV + step;
     }
     double x(int i) => _linePad.left + ((w - _linePad.left - _linePad.right) / math.max(1, points.length)) * (i + 0.5);
     double y(double v) => _linePad.top + (1 - (v - minV) / (maxV - minV)) * (_lineH - _linePad.top - _linePad.bottom);
 
     final grid = Paint()..color = C.hairline..strokeWidth = 1;
-    final mid = ((minV + maxV) / 2).roundToDouble();
+    // Graduations entières, sauf pour les petites valeurs à 2 décimales.
+    final tickDigits = decimals >= 2 ? 1 : 0;
+    final mid = tickDigits == 0 ? ((minV + maxV) / 2).roundToDouble() : (((minV + maxV) / 2) * 10).roundToDouble() / 10;
     for (final v in [minV, mid, maxV]) {
       canvas.drawLine(Offset(_linePad.left, y(v)), Offset(w - _linePad.right, y(v)), grid);
-      _text(canvas, '${v.round()}', Offset(w - _linePad.right + 6, y(v) + 4));
+      _text(canvas, tickDigits == 0 ? '${v.round()}' : v.toStringAsFixed(1), Offset(w - _linePad.right + 6, y(v) + 4));
     }
     if (target != null) {
       _dashed(canvas, Offset(_linePad.left, y(target!)), Offset(w - _linePad.right, y(target!)), Paint()..color = C.text.withValues(alpha: 0.6)..strokeWidth = 1.5);
@@ -487,7 +499,8 @@ class _LinePainter extends CustomPainter {
       canvas.drawCircle(dot.p, 7, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = C.surface);
       final tipX = math.min(math.max(_linePad.left, dot.p.dx - 56), w - _linePad.right - 112 + 40);
       canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(tipX, -2, 112, 38), const Radius.circular(8)), Paint()..color = C.surface3);
-      _text(canvas, '${n1(dot.v)} kg', Offset(tipX + 10, 14), size: 13, color: C.text, weight: FontWeight.w700);
+      final shown = decimals == 1 ? n1(dot.v) : numberFormat(decimals == 0 ? '#,##0' : '#,##0.${'0' * decimals}').format(dot.v);
+      _text(canvas, '$shown $unit', Offset(tipX + 10, 14), size: 13, color: C.text, weight: FontWeight.w700);
       _text(canvas, dot.title, Offset(tipX + 10, 29));
     }
 

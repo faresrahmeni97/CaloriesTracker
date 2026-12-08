@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Goals, Stats, StatsBucket, StatsPeriod } from '../../core/api/models';
+import { Goals, Stats, StatsBucket, StatsPeriod, WeightLog } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
 import { TPipe, lang, tr } from '../../core/i18n/i18n';
@@ -23,6 +23,8 @@ import { BarChart, BarPoint } from '../../shared/bar-chart';
 import { Kpi, KpiCard } from './kpi-card';
 import { MacroCard } from './macro-card';
 import { WeightCard } from './weight-card';
+import { CompositionCard } from './composition-card';
+import { ViewContext } from '../../core/view-context';
 import { LinePoint } from '../../shared/line-chart';
 import { SegmentOption, SegmentedControl } from '../../shared/segmented-control';
 
@@ -88,7 +90,7 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
 @Component({
   selector: 'app-trends',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, WeightCard, TPipe],
+  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, WeightCard, CompositionCard, TPipe],
   template: `
     <main class="page">
       <h1 class="large-title">{{ 'Tendances' | t }}</h1>
@@ -150,6 +152,22 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
         @if (s.weight; as w) {
           <h2 class="section-title">{{ 'Poids' | t }}</h2>
           <app-weight-card [weight]="w" [goals]="goals()" [points]="weightPoints()" />
+
+          <h2 class="section-title">{{ 'Composition corporelle' | t }}</h2>
+          <!-- Recréée à chaque période (animations rejouées), une fois ses pesées chargées. -->
+          @if (composition(); as c) {
+            @for (round of [c.key]; track round) {
+              <app-composition-card
+                [logs]="c.logs"
+                [from]="s.from"
+                [losing]="w.targetKg == null || w.targetKg <= w.initialKg"
+                [canWrite]="canWrite()"
+                (add)="addWeighIn()"
+              />
+            }
+          } @else {
+            <section class="card skeleton"></section>
+          }
         }
       } @else {
         <section class="card skeleton"></section>
@@ -228,6 +246,14 @@ export class Trends {
   /** Période précédente, pour l'évolution des moyennes. */
   protected readonly previous = signal<Stats | null>(null);
   protected readonly loading = signal(false);
+  protected readonly canWrite = inject(ViewContext).canWrite;
+  /** Pesées de la période (et du mois d'avant, pour la référence) ; key = période à laquelle elles correspondent. */
+  private readonly weighIns = signal<{ key: string; logs: WeightLog[] } | null>(null);
+  protected readonly composition = computed(() => {
+    const s = this.stats();
+    const w = this.weighIns();
+    return s && w && w.key === s.from + s.period ? w : null;
+  });
 
   protected readonly goals = this.store.goals;
   protected readonly metric = computed(() => METRICS.find(m => m.key === this.metricKey())!);
@@ -357,6 +383,10 @@ export class Trends {
   });
 
 
+  protected addWeighIn(): void {
+    this.store.openWeighIn(this.today);
+  }
+
   constructor() {
     this.store.loadGoals();
     effect(onCleanup => {
@@ -364,6 +394,7 @@ export class Trends {
       const anchor = this.anchor();
       this.store.revision();
       this.loading.set(true);
+      let weights: { unsubscribe(): void } | null = null;
       const sub = forkJoin({
         current: this.api.getStats(period, anchor, this.today),
         previous: this.api.getStats(period, shift(anchor, period, -1), this.today).pipe(catchError(() => of(null))),
@@ -372,10 +403,19 @@ export class Trends {
           this.previous.set(previous);
           this.stats.set(current);
           this.loading.set(false);
+          const key = current.from + current.period;
+          // 30 jours avant la période : de quoi trouver un relevé de référence (400 jours max par requête).
+          weights = this.api.getWeights(addDays(current.from, -30), current.to).subscribe({
+            next: logs => this.weighIns.set({ key, logs }),
+            error: () => this.weighIns.set({ key, logs: [] }),
+          });
         },
         error: () => this.loading.set(false),
       });
-      onCleanup(() => sub.unsubscribe());
+      onCleanup(() => {
+        sub.unsubscribe();
+        weights?.unsubscribe();
+      });
     });
   }
 

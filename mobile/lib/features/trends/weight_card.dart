@@ -9,7 +9,6 @@ import '../../core/util/dates.dart';
 import '../../shared/charts.dart';
 import '../../shared/count_up.dart';
 import '../../shared/ui.dart';
-import 'body_composition.dart';
 
 double _seg(double t, double start, double dur, [Curve curve = Ease.spring]) => curve.transform(((t - start) / dur).clamp(0.0, 1.0));
 
@@ -177,8 +176,6 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
           ]),
         ),
 
-        if (w.latest != null && w.latest!.composition.isNotEmpty) _fadeUp(t, 0.5, _composition(w.latest!, w.previous)),
-
         if (hasPoints && widget.onAddWeight != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -267,68 +264,6 @@ class _WeightCardState extends State<WeightCard> with SingleTickerProviderStateM
         ),
         const SizedBox(height: 2),
         Text(f.hint, style: const TextStyle(fontSize: 11, color: C.text2), maxLines: 1, overflow: TextOverflow.ellipsis),
-      ]),
-    );
-  }
-
-  /// Évolution d'une mesure depuis le relevé précédent : (texte, couleur), null sans relevé précédent.
-  (String, Color)? _delta(double now, double? before, int decimals, String unit, String better) {
-    if (before == null) return null;
-    final p = math.pow(10, decimals);
-    final d = ((now - before) * p).round() / p;
-    if (d == 0) return ('=', C.text2);
-    final up = better == 'up' || (better == 'goal' && !_losing);
-    final text = numberFormat(decimals == 0 ? '#,##0' : '#,##0.${'0' * decimals}').format(d.abs());
-    return ('${d > 0 ? '+' : '−'}$text$unit', (d > 0) == up ? C.okSoft : C.badSoft);
-  }
-
-  /// Mesures de la balance à la dernière pesée (les absentes sont omises), avec l'évolution depuis
-  /// le relevé précédent : vert si elle va dans le bon sens, rouge sinon.
-  Widget _composition(WeightLog latest, WeightLog? previous) {
-    String unitOf(CompositionField f) => f.unitLabel.isEmpty ? '' : (f.unit == '%' ? '%' : ' ${f.unitLabel}');
-    final items = <(String, String, String, (String, Color)?)>[
-      if (previous != null) (tr('Poids'), n1(latest.weightKg), ' kg', _delta(latest.weightKg, previous.weightKg, 1, ' kg', 'goal')),
-      for (final f in compositionFields)
-        if (latest.composition[f.key] case final v?)
-          // Écart en points pour les pourcentages.
-          (tr(f.label), f.format(v), unitOf(f), _delta(v, previous?.composition[f.key], f.decimals, f.unit == '%' ? ' pt' : unitOf(f), f.better)),
-    ];
-    final short = dateFormat('d MMM');
-    var subtitle = tr('Pesée du {date}', {'date': short.format(fromIso(latest.date))});
-    if (previous != null) subtitle += ' · ${tr('vs {date}', {'date': short.format(fromIso(previous.date))})}';
-
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: Eyebrow(tr('Composition corporelle'), style: T.eyebrow.copyWith(fontSize: 12))),
-          Flexible(child: Text(subtitle, style: const TextStyle(fontSize: 12, color: C.text2), textAlign: TextAlign.right)),
-        ]),
-        const SizedBox(height: 10),
-        LayoutBuilder(builder: (context, box) {
-          final cols = (box.maxWidth / 104).floor().clamp(2, 5);
-          final width = (box.maxWidth - (cols - 1) * 12) / cols;
-          return Wrap(spacing: 12, runSpacing: 10, children: [
-            for (final (label, value, unit, delta) in items)
-              SizedBox(
-                width: width,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, style: const TextStyle(fontSize: 11, color: C.text2), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text.rich(TextSpan(children: [
-                      TextSpan(text: value),
-                      if (unit.isNotEmpty) TextSpan(text: unit, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: C.text2)),
-                    ]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                  ),
-                  if (delta != null) Text(delta.$1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: delta.$2)),
-                ]),
-              ),
-          ]);
-        }),
       ]),
     );
   }
