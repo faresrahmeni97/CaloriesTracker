@@ -22,6 +22,15 @@ public sealed class WeightLogRepository(AppDbContext db) : IWeightLogRepository
             .OrderByDescending(w => w.Date)
             .FirstOrDefaultAsync(ct);
 
+    public Task<WeightLog?> GetLatestWithCompositionBeforeAsync(Guid userId, DateOnly date, CancellationToken ct = default) =>
+        db.WeightLogs.AsNoTracking()
+            .Where(w => w.UserId == userId && w.Date < date)
+            .Where(w => w.Bmi != null || w.BodyFatPct != null || w.SkeletalMuscleKg != null || w.VisceralFat != null ||
+                        w.BasalMetabolismKcal != null || w.BodyWaterPct != null || w.BoneMassKg != null ||
+                        w.ProteinPct != null || w.FatFreeMassKg != null || w.HeartRateBpm != null)
+            .OrderByDescending(w => w.Date)
+            .FirstOrDefaultAsync(ct);
+
     public void Add(WeightLog log) => db.WeightLogs.Add(log);
 
     public void Remove(WeightLog log) => db.WeightLogs.Remove(log);

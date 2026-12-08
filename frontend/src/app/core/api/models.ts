@@ -136,6 +136,8 @@ export interface WeightSummary {
   progressToTargetPct: number | null;
   /** Dernière pesée, avec sa composition corporelle éventuelle. */
   latest: WeightLog | null;
+  /** Pesée précédente avec composition corporelle, pour l'évolution entre deux relevés. */
+  previous: WeightLog | null;
 }
 
 export interface Stats {

@@ -428,4 +428,5 @@ export const EN: Record<string, string> = {
   'Indiquez le poids.': 'Enter the weight.',
   'Saisir une pesée': 'Log a weigh-in',
   'mesuré par la balance': 'measured by the scale',
+  'vs {date}': 'vs {date}',
 };

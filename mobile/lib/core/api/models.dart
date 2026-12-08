@@ -323,6 +323,7 @@ class WeightSummary {
     this.periodChangeKg,
     this.progressToTargetPct,
     this.latest,
+    this.previous,
   });
 
   final double initialKg;
@@ -338,6 +339,9 @@ class WeightSummary {
   /// Dernière pesée, avec sa composition corporelle éventuelle.
   final WeightLog? latest;
 
+  /// Pesée précédente avec composition corporelle, pour l'évolution entre deux relevés.
+  final WeightLog? previous;
+
   factory WeightSummary.fromJson(Map<String, dynamic> j) => WeightSummary(
         initialKg: _d(j['initialKg']),
         targetKg: _dn(j['targetKg']),
@@ -349,6 +353,7 @@ class WeightSummary {
         periodChangeKg: _dn(j['periodChangeKg']),
         progressToTargetPct: _dn(j['progressToTargetPct']),
         latest: j['latest'] == null ? null : WeightLog.fromJson(j['latest'] as Map<String, dynamic>),
+        previous: j['previous'] == null ? null : WeightLog.fromJson(j['previous'] as Map<String, dynamic>),
       );
 }
 

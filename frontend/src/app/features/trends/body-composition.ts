@@ -8,20 +8,22 @@ export interface CompositionField {
   label: string;
   unit: string;
   decimals: number;
+  /** Sens d'une bonne évolution ; « goal » : comme le poids (baisse si on vise une perte). */
+  better: 'up' | 'down' | 'goal';
 }
 
 /** Mesures d'une balance impédancemètre, dans l'ordre du relevé Huawei Health. */
 export const COMPOSITION_FIELDS: CompositionField[] = [
-  { key: 'bmi', label: 'IMC', unit: '', decimals: 1 },
-  { key: 'bodyFatPct', label: 'Masse grasse', unit: '%', decimals: 1 },
-  { key: 'skeletalMuscleKg', label: 'Muscle squelettique', unit: 'kg', decimals: 1 },
-  { key: 'visceralFat', label: 'Graisse viscérale', unit: 'niv.', decimals: 1 },
-  { key: 'basalMetabolismKcal', label: 'Métabolisme de base', unit: 'kcal/j', decimals: 0 },
-  { key: 'bodyWaterPct', label: 'Eau corporelle', unit: '%', decimals: 1 },
-  { key: 'boneMassKg', label: 'Masse osseuse', unit: 'kg', decimals: 2 },
-  { key: 'proteinPct', label: 'Protéines', unit: '%', decimals: 1 },
-  { key: 'fatFreeMassKg', label: 'Masse non grasse', unit: 'kg', decimals: 1 },
-  { key: 'heartRateBpm', label: 'Fréquence cardiaque', unit: 'bpm', decimals: 0 },
+  { key: 'bmi', label: 'IMC', unit: '', decimals: 1, better: 'goal' },
+  { key: 'bodyFatPct', label: 'Masse grasse', unit: '%', decimals: 1, better: 'down' },
+  { key: 'skeletalMuscleKg', label: 'Muscle squelettique', unit: 'kg', decimals: 1, better: 'up' },
+  { key: 'visceralFat', label: 'Graisse viscérale', unit: 'niv.', decimals: 1, better: 'down' },
+  { key: 'basalMetabolismKcal', label: 'Métabolisme de base', unit: 'kcal/j', decimals: 0, better: 'up' },
+  { key: 'bodyWaterPct', label: 'Eau corporelle', unit: '%', decimals: 1, better: 'up' },
+  { key: 'boneMassKg', label: 'Masse osseuse', unit: 'kg', decimals: 2, better: 'up' },
+  { key: 'proteinPct', label: 'Protéines', unit: '%', decimals: 1, better: 'up' },
+  { key: 'fatFreeMassKg', label: 'Masse non grasse', unit: 'kg', decimals: 1, better: 'up' },
+  { key: 'heartRateBpm', label: 'Fréquence cardiaque', unit: 'bpm', decimals: 0, better: 'down' },
 ];
 
 export const hasComposition = (c: Partial<BodyComposition> | null | undefined): boolean =>

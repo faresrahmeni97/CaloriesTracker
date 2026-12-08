@@ -103,13 +103,21 @@ interface Fact {
         <div class="composition">
           <div class="comp-head">
             <span class="eyebrow">{{ 'Composition corporelle' | t }}</span>
-            <span class="muted">{{ 'Pesée du {date}' | t: { date: shortDate(c.date) } }}</span>
+            <span class="muted">
+              {{ 'Pesée du {date}' | t: { date: shortDate(c.date) } }}
+              @if (c.previousDate) {
+                · {{ 'vs {date}' | t: { date: shortDate(c.previousDate) } }}
+              }
+            </span>
           </div>
           <div class="comp-grid">
             @for (m of c.items; track m.key; let i = $index) {
               <div class="comp" [style.animation-delay.ms]="500 + i * 50">
                 <span class="muted">{{ m.label }}</span>
                 <b>{{ m.value }}<small>{{ m.unit }}</small></b>
+                @if (m.delta) {
+                  <span class="delta" [class]="'delta ' + m.delta.tone">{{ m.delta.text }}</span>
+                }
               </div>
             }
           </div>
@@ -425,6 +433,17 @@ interface Fact {
       margin-left: 2px;
       color: var(--text-2);
     }
+    .comp .delta {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-2);
+    }
+    .comp .delta.ok {
+      color: #7ee2a0;
+    }
+    .comp .delta.bad {
+      color: #ff8a80;
+    }
     .add-weigh {
       margin-top: 12px;
       font-size: 15px;
@@ -611,17 +630,42 @@ export class WeightCard {
     return facts;
   });
 
-  /** Mesures de la balance à la dernière pesée (les absentes sont omises). */
+  /**
+   * Mesures de la balance à la dernière pesée (les absentes sont omises), avec l'évolution depuis
+   * le relevé précédent : vert si elle va dans le bon sens, rouge sinon.
+   */
   protected readonly composition = computed(() => {
-    const latest = this.weight().latest;
+    const { latest, previous } = this.weight();
     if (!latest || !hasComposition(latest)) return null;
+    const losing = this.losing();
+    const delta = (now: number, before: number | null | undefined, decimals: number, unit: string, better: 'up' | 'down' | 'goal') => {
+      if (before == null) return null;
+      const d = Math.round((now - before) * 10 ** decimals) / 10 ** decimals;
+      if (d === 0) return { text: '=', tone: 'none' };
+      const up = better === 'up' || (better === 'goal' && !losing);
+      const sign = d > 0 ? '+' : '−';
+      return { text: `${sign}${formatNumber(Math.abs(d), decimals)}${unit}`, tone: d > 0 === up ? 'ok' : 'bad' };
+    };
+    const unitOf = (unit: string) => (unit ? (unit === '%' ? '%' : ' ' + tr(unit)) : '');
+
     const items = COMPOSITION_FIELDS.filter(f => latest[f.key] != null).map(f => ({
-      key: f.key,
+      key: f.key as string,
       label: tr(f.label),
       value: formatNumber(latest[f.key]!, f.decimals),
-      unit: f.unit ? (f.unit === '%' ? '%' : ' ' + tr(f.unit)) : '',
+      unit: unitOf(f.unit),
+      // Écart en points pour les pourcentages.
+      delta: delta(latest[f.key]!, previous?.[f.key], f.decimals, f.unit === '%' ? ' pt' : unitOf(f.unit), f.better),
     }));
-    return { date: latest.date, items };
+    if (previous) {
+      items.unshift({
+        key: 'weightKg',
+        label: tr('Poids'),
+        value: formatNumber(latest.weightKg, 1),
+        unit: ' kg',
+        delta: delta(latest.weightKg, previous.weightKg, 1, ' kg', 'goal'),
+      });
+    }
+    return { date: latest.date, previousDate: previous?.date ?? null, items };
   });
 
   protected readonly journeyLabel = computed(() => {

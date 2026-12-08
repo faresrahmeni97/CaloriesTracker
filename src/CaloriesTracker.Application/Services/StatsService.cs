@@ -132,6 +132,9 @@ public sealed class StatsService(
     private async Task<WeightSummaryDto> WeightSummaryAsync(Guid userId, UserGoals goals, IReadOnlyList<WeightLog> periodWeights, DateOnly today, CancellationToken ct)
     {
         var current = await weights.GetLatestOnOrBeforeAsync(userId, today, ct);
+        var previous = current is not null && HasComposition(current)
+            ? await weights.GetLatestWithCompositionBeforeAsync(userId, current.Date, ct)
+            : null;
         var ordered = periodWeights.OrderBy(w => w.Date).ToList();
         decimal? periodStart = ordered.FirstOrDefault()?.WeightKg;
         decimal? periodEnd = ordered.LastOrDefault()?.WeightKg;
@@ -153,8 +156,14 @@ public sealed class StatsService(
             periodEnd,
             periodStart is null || periodEnd is null ? null : periodEnd - periodStart,
             progress,
-            current?.ToDto());
+            current?.ToDto(),
+            previous?.ToDto());
     }
+
+    private static bool HasComposition(WeightLog w) =>
+        w.Bmi is not null || w.BodyFatPct is not null || w.SkeletalMuscleKg is not null || w.VisceralFat is not null ||
+        w.BasalMetabolismKcal is not null || w.BodyWaterPct is not null || w.BoneMassKg is not null ||
+        w.ProteinPct is not null || w.FatFreeMassKg is not null || w.HeartRateBpm is not null;
 
     /// <summary>Jours consécutifs saisis jusqu'à aujourd'hui (ou hier si aujourd'hui n'est pas encore saisi).</summary>
     private async Task<int> StreakAsync(Guid userId, DateOnly today, CancellationToken ct)

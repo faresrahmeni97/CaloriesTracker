@@ -69,7 +69,9 @@ public sealed record WeightSummaryDto(
     decimal? PeriodChangeKg,
     double? ProgressToTargetPct,
     // Dernière pesée, avec sa composition corporelle éventuelle.
-    WeightLogDto? Latest = null);
+    WeightLogDto? Latest = null,
+    // Pesée précédente avec composition corporelle (null si la dernière n'en a pas) : de quoi afficher l'évolution entre deux relevés.
+    WeightLogDto? Previous = null);
 
 public sealed record StatsDto(
     StatsPeriod Period,
