@@ -3,10 +3,11 @@ import { Goals, WeightSummary } from '../../core/api/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { addDays, fmt, fromIso, n1, todayIso } from '../../core/util/dates';
 import { ViewContext } from '../../core/view-context';
-import { TPipe, tr } from '../../core/i18n/i18n';
+import { TPipe, locale, tr } from '../../core/i18n/i18n';
 import { CountUp } from '../../shared/count-up';
 import { inViewOnce } from '../../shared/in-view';
 import { LineChart, LinePoint } from '../../shared/line-chart';
+import { COMPOSITION_FIELDS, hasComposition } from './body-composition';
 
 const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' } as const;
 const SHORT_DATE = { day: 'numeric', month: 'short' } as const;
@@ -97,6 +98,27 @@ interface Fact {
           </div>
         }
       </div>
+
+      @if (composition(); as c) {
+        <div class="composition">
+          <div class="comp-head">
+            <span class="eyebrow">{{ 'Composition corporelle' | t }}</span>
+            <span class="muted">{{ 'Pesée du {date}' | t: { date: shortDate(c.date) } }}</span>
+          </div>
+          <div class="comp-grid">
+            @for (m of c.items; track m.key; let i = $index) {
+              <div class="comp" [style.animation-delay.ms]="500 + i * 50">
+                <span class="muted">{{ m.label }}</span>
+                <b>{{ m.value }}<small>{{ m.unit }}</small></b>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      @if (canWrite() && hasPoints()) {
+        <button type="button" class="btn secondary add-weigh" (click)="addWeight()">{{ 'Saisir une pesée' | t }}</button>
+      }
 
       @if (eta(); as e) {
         <div class="eta">
@@ -359,6 +381,55 @@ interface Fact {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .composition {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      animation: fade-up 0.5s var(--spring) 0.5s both;
+    }
+    .comp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    .comp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      gap: 10px 12px;
+    }
+    .comp {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+      animation: fade-up 0.45s var(--spring) both;
+    }
+    .comp .muted {
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .comp b {
+      font-family: var(--font-rounded);
+      font-size: 17px;
+      white-space: nowrap;
+    }
+    .comp small {
+      font-size: 11px;
+      font-weight: 600;
+      margin-left: 2px;
+      color: var(--text-2);
+    }
+    .add-weigh {
+      margin-top: 12px;
+      font-size: 15px;
+      padding: 10px 14px;
+    }
     .eta {
       display: flex;
       align-items: center;
@@ -532,10 +603,25 @@ export class WeightCard {
       const [hint, tone]: [string, Fact['tone']] =
         bmi < 18.5 ? [tr('maigreur'), 'warn'] : bmi < 25 ? [tr('poids normal'), 'ok'] : bmi < 30 ? [tr('surpoids'), 'warn'] : [tr('obésité'), 'bad'];
       facts.push({ key: 'bmi', label: tr('IMC'), value: n1(bmi), unit: '', hint, tone });
+    } else if (w.latest?.bmi != null) {
+      facts.push({ key: 'bmi', label: tr('IMC'), value: n1(w.latest.bmi), unit: '', hint: tr('mesuré par la balance'), tone: bmiTone(w.latest.bmi) });
     } else {
       facts.push({ key: 'bmi', label: tr('IMC'), value: '—', unit: '', hint: tr('taille à renseigner'), tone: 'none' });
     }
     return facts;
+  });
+
+  /** Mesures de la balance à la dernière pesée (les absentes sont omises). */
+  protected readonly composition = computed(() => {
+    const latest = this.weight().latest;
+    if (!latest || !hasComposition(latest)) return null;
+    const items = COMPOSITION_FIELDS.filter(f => latest[f.key] != null).map(f => ({
+      key: f.key,
+      label: tr(f.label),
+      value: formatNumber(latest[f.key]!, f.decimals),
+      unit: f.unit ? (f.unit === '%' ? '%' : ' ' + tr(f.unit)) : '',
+    }));
+    return { date: latest.date, items };
   });
 
   protected readonly journeyLabel = computed(() => {
@@ -554,13 +640,21 @@ export class WeightCard {
   }
 
   protected addWeight(): void {
-    this.store.openEditor(todayIso());
+    this.store.openWeighIn(todayIso());
   }
 
   protected abs = (v: number) => n1(Math.abs(v));
   protected round = Math.round;
   protected shortDate = (iso: string) => fmt(SHORT_DATE).format(fromIso(iso));
   protected fmt1 = n1;
+}
+
+function bmiTone(bmi: number): 'ok' | 'warn' | 'bad' {
+  return bmi < 18.5 ? 'warn' : bmi < 25 ? 'ok' : bmi < 30 ? 'warn' : 'bad';
+}
+
+function formatNumber(v: number, decimals: number): string {
+  return new Intl.NumberFormat(locale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
 }
 
 function signedKg(v: number): string {

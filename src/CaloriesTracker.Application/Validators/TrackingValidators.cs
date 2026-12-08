@@ -48,7 +48,25 @@ public sealed class UpdateStepsRequestValidator : AbstractValidator<UpdateStepsR
 
 public sealed class UpsertWeightRequestValidator : AbstractValidator<UpsertWeightRequest>
 {
-    public UpsertWeightRequestValidator() => RuleFor(x => x.WeightKg).InclusiveBetween(25m, 400m);
+    public UpsertWeightRequestValidator()
+    {
+        RuleFor(x => x.WeightKg).InclusiveBetween(25m, 400m);
+        RuleFor(x => x.Bmi).InclusiveBetween(8m, 100m).When(x => x.Bmi.HasValue);
+        RuleFor(x => x.BodyFatPct).InclusiveBetween(1m, 80m).When(x => x.BodyFatPct.HasValue);
+        RuleFor(x => x.SkeletalMuscleKg).InclusiveBetween(5m, 150m).When(x => x.SkeletalMuscleKg.HasValue);
+        RuleFor(x => x.VisceralFat).InclusiveBetween(1m, 60m).When(x => x.VisceralFat.HasValue);
+        RuleFor(x => x.BasalMetabolismKcal).InclusiveBetween(500, 5000).When(x => x.BasalMetabolismKcal.HasValue);
+        RuleFor(x => x.BodyWaterPct).InclusiveBetween(10m, 90m).When(x => x.BodyWaterPct.HasValue);
+        RuleFor(x => x.BoneMassKg).InclusiveBetween(0.5m, 10m).When(x => x.BoneMassKg.HasValue);
+        RuleFor(x => x.ProteinPct).InclusiveBetween(1m, 50m).When(x => x.ProteinPct.HasValue);
+        RuleFor(x => x.FatFreeMassKg).InclusiveBetween(10m, 200m).When(x => x.FatFreeMassKg.HasValue);
+        RuleFor(x => x.HeartRateBpm).InclusiveBetween(25, 250).When(x => x.HeartRateBpm.HasValue);
+    }
+}
+
+public sealed class ParseWeightTextRequestValidator : AbstractValidator<ParseWeightTextRequest>
+{
+    public ParseWeightTextRequestValidator() => RuleFor(x => x.Text).NotEmpty().MaximumLength(20000);
 }
 
 public sealed class RequestShareRequestValidator : AbstractValidator<RequestShareRequest>

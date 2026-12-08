@@ -35,7 +35,7 @@ public sealed class WeightService(
             log.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         }
 
-        log.WeightKg = request.WeightKg;
+        log.Apply(request);
         await unitOfWork.SaveChangesAsync(ct);
         return (log.ToDto(), created);
     }

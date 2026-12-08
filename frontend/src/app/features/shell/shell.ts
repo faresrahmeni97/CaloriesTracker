@@ -10,6 +10,7 @@ import { ViewContext } from '../../core/view-context';
 import { Celebration } from '../../shared/celebration';
 import { RingBurst } from '../../shared/ring-burst';
 import { EntryEditor } from '../entry/entry-editor';
+import { WeighInSheet } from '../trends/weigh-in-sheet';
 
 type TabIcon = 'summary' | 'trends' | 'journal' | 'awards' | 'profile';
 
@@ -32,7 +33,7 @@ const COMPACT_AFTER = 120;
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, EntryEditor, Celebration, RingBurst, TPipe],
+  imports: [RouterOutlet, RouterLink, EntryEditor, WeighInSheet, Celebration, RingBurst, TPipe],
   host: { '(window:scroll)': 'onScroll()' },
   template: `
     <div class="edge top" aria-hidden="true"></div>
@@ -112,6 +113,9 @@ const COMPACT_AFTER = 120;
 
     @if (store.editorDate(); as date) {
       <app-entry-editor [date]="date" />
+    }
+    @if (store.weighInDate(); as date) {
+      <app-weigh-in-sheet [initialDate]="date" />
     }
 
     <app-ring-burst />

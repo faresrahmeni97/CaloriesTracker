@@ -21,6 +21,8 @@ export class TrackingStore {
   readonly goals = signal<Goals | null>(null);
   readonly selectedDate = signal(todayIso());
   readonly editorDate = signal<string | null>(null);
+  /** Feuille « Pesée » (poids et composition corporelle) ouverte à cette date. */
+  readonly weighInDate = signal<string | null>(null);
   readonly revision = signal(0);
   /** Demandes d'accès à mon suivi en attente de réponse (badge de l'onglet Profil). */
   readonly pendingShareRequests = signal(0);
@@ -50,6 +52,7 @@ export class TrackingStore {
     this.view.viewed.set(profile);
     this.goals.set(null);
     this.editorDate.set(null);
+    this.weighInDate.set(null);
     this.selectedDate.set(todayIso());
     this.loadGoals(true).catch(() => undefined);
     this.bump();
@@ -63,6 +66,14 @@ export class TrackingStore {
     this.editorDate.set(null);
   }
 
+  openWeighIn(date: string): void {
+    if (this.view.canWrite()) this.weighInDate.set(date);
+  }
+
+  closeWeighIn(): void {
+    this.weighInDate.set(null);
+  }
+
   bump(): void {
     this.revision.update(v => v + 1);
   }
@@ -71,6 +82,7 @@ export class TrackingStore {
     this.view.viewed.set(null);
     this.goals.set(null);
     this.editorDate.set(null);
+    this.weighInDate.set(null);
     this.selectedDate.set(todayIso());
     this.pendingShareRequests.set(0);
     this.achievements.reset();

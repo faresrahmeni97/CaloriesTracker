@@ -55,11 +55,31 @@ export type UpsertEntry = Pick<
   'caloriesEaten' | 'caloriesBurned' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG' | 'steps' | 'description'
 >;
 
-export interface WeightLog {
+/** Mesures de composition corporelle d'une balance impédancemètre ; null = non mesurée. */
+export interface BodyComposition {
+  bmi: number | null;
+  bodyFatPct: number | null;
+  skeletalMuscleKg: number | null;
+  visceralFat: number | null;
+  basalMetabolismKcal: number | null;
+  bodyWaterPct: number | null;
+  boneMassKg: number | null;
+  proteinPct: number | null;
+  fatFreeMassKg: number | null;
+  heartRateBpm: number | null;
+}
+
+export interface WeightLog extends BodyComposition {
   id: string;
   date: string;
   weightKg: number;
 }
+
+/** Une mesure absente (null) garde la valeur déjà enregistrée ce jour-là. */
+export type UpsertWeight = { weightKg: number } & Partial<BodyComposition>;
+
+/** Relevé de balance lu dans un texte ; null = non trouvé. */
+export type ParsedWeighIn = { weightKg: number | null } & BodyComposition;
 
 export type StatsPeriod = 'week' | 'month' | 'sixMonths' | 'year';
 export type StatsGranularity = 'day' | 'week' | 'month';
@@ -114,6 +134,8 @@ export interface WeightSummary {
   periodEndKg: number | null;
   periodChangeKg: number | null;
   progressToTargetPct: number | null;
+  /** Dernière pesée, avec sa composition corporelle éventuelle. */
+  latest: WeightLog | null;
 }
 
 export interface Stats {

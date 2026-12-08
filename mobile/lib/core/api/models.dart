@@ -142,14 +142,50 @@ class DailyEntry {
       );
 }
 
+/// Clés JSON des mesures de composition corporelle (balance impédancemètre), dans l'ordre du relevé.
+const bodyCompositionKeys = [
+  'bmi',
+  'bodyFatPct',
+  'skeletalMuscleKg',
+  'visceralFat',
+  'basalMetabolismKcal',
+  'bodyWaterPct',
+  'boneMassKg',
+  'proteinPct',
+  'fatFreeMassKg',
+  'heartRateBpm',
+];
+
+/// Mesures présentes dans un JSON de pesée ; les absentes (null) sont omises.
+Map<String, double> _composition(Map<String, dynamic> j) => {
+      for (final k in bodyCompositionKeys)
+        if (j[k] != null) k: _d(j[k]),
+    };
+
 class WeightLog {
-  WeightLog({required this.date, required this.weightKg});
+  WeightLog({required this.date, required this.weightKg, this.composition = const {}});
 
   final String date;
   final double weightKg;
 
-  factory WeightLog.fromJson(Map<String, dynamic> j) =>
-      WeightLog(date: (j['date'] as String).substring(0, 10), weightKg: _d(j['weightKg']));
+  /// Composition corporelle mesurée, par clé de [bodyCompositionKeys].
+  final Map<String, double> composition;
+
+  factory WeightLog.fromJson(Map<String, dynamic> j) => WeightLog(
+        date: (j['date'] as String).substring(0, 10),
+        weightKg: _d(j['weightKg']),
+        composition: _composition(j),
+      );
+}
+
+/// Relevé de balance lu dans un texte : null / absent = non trouvé.
+class ParsedWeighIn {
+  ParsedWeighIn({this.weightKg, this.composition = const {}});
+
+  final double? weightKg;
+  final Map<String, double> composition;
+
+  factory ParsedWeighIn.fromJson(Map<String, dynamic> j) => ParsedWeighIn(weightKg: _dn(j['weightKg']), composition: _composition(j));
 }
 
 enum StatsPeriod { week, month, sixMonths, year }
@@ -286,6 +322,7 @@ class WeightSummary {
     this.periodEndKg,
     this.periodChangeKg,
     this.progressToTargetPct,
+    this.latest,
   });
 
   final double initialKg;
@@ -298,6 +335,9 @@ class WeightSummary {
   final double? periodChangeKg;
   final double? progressToTargetPct;
 
+  /// Dernière pesée, avec sa composition corporelle éventuelle.
+  final WeightLog? latest;
+
   factory WeightSummary.fromJson(Map<String, dynamic> j) => WeightSummary(
         initialKg: _d(j['initialKg']),
         targetKg: _dn(j['targetKg']),
@@ -308,6 +348,7 @@ class WeightSummary {
         periodEndKg: _dn(j['periodEndKg']),
         periodChangeKg: _dn(j['periodChangeKg']),
         progressToTargetPct: _dn(j['progressToTargetPct']),
+        latest: j['latest'] == null ? null : WeightLog.fromJson(j['latest'] as Map<String, dynamic>),
       );
 }
 

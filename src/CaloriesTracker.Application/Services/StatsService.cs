@@ -1,6 +1,7 @@
 using CaloriesTracker.Application.Dtos.Stats;
 using CaloriesTracker.Application.Interfaces.Repositories;
 using CaloriesTracker.Application.Interfaces.Services;
+using CaloriesTracker.Application.Mappings;
 using CaloriesTracker.Domain.Entities;
 
 namespace CaloriesTracker.Application.Services;
@@ -151,7 +152,8 @@ public sealed class StatsService(
             periodStart,
             periodEnd,
             periodStart is null || periodEnd is null ? null : periodEnd - periodStart,
-            progress);
+            progress,
+            current?.ToDto());
     }
 
     /// <summary>Jours consécutifs saisis jusqu'à aujourd'hui (ou hier si aujourd'hui n'est pas encore saisi).</summary>

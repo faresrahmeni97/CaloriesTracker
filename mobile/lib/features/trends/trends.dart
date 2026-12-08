@@ -12,9 +12,9 @@ import '../../shared/charts.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/ui.dart';
 import '../../shared/widgets.dart';
-import '../entry/entry_editor.dart';
 import 'kpi_card.dart';
 import 'macro_card.dart';
+import 'weigh_in_sheet.dart';
 import 'weight_card.dart';
 
 class _Metric {
@@ -325,7 +325,7 @@ class _TrendsPageState extends State<TrendsPage> {
                 for (var i = 0; i < s.buckets.length; i++)
                   LinePoint(key: s.buckets[i].start, axisLabel: _axisLabel(s.buckets[i], i, s), title: _bucketTitle(s.buckets[i], s), value: s.buckets[i].weightKg),
               ],
-              onAddWeight: _store.canWrite ? () => openEntryEditor(context, todayIso()) : null,
+              onAddWeight: _store.canWrite ? () => openWeighInSheet(context, todayIso()) : null,
             ),
           ],
         ],

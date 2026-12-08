@@ -30,7 +30,8 @@ frontend/                          application Angular
 | `GET/PUT /api/goals` | Objectifs : création à l'onboarding, puis modification |
 | `GET /api/entries?from&to`, `GET/PUT/DELETE /api/entries/{yyyy-MM-dd}` | Une ligne par jour : totaux, pas et description |
 | `PUT /api/entries/{yyyy-MM-dd}/steps` | Pas de la journée seuls (crée la journée au besoin, sans toucher aux repas) |
-| `GET /api/weights?from&to`, `PUT/DELETE /api/weights/{date}` | Pesées |
+| `GET /api/weights?from&to`, `PUT/DELETE /api/weights/{date}` | Pesées, avec la composition corporelle facultative (IMC, masse grasse, muscle squelettique, graisse viscérale, métabolisme de base, eau, masse osseuse, protéines, masse non grasse, fréquence cardiaque). Une mesure absente du `PUT` garde la valeur déjà enregistrée |
+| `POST /api/weights/parse` | Lit un relevé de balance collé en texte (Huawei Health, Zepp…, FR/EN) sans rien enregistrer |
 | `GET /api/stats?period=week\|month\|sixMonths\|year&date=&today=` | KPIs et séries pour les graphiques |
 | `GET /api/shares`, `POST /api/shares/requests`, `POST /api/shares/{id}/accept`, `PUT/DELETE /api/shares/{id}` | Partage du suivi entre comptes (voir plus bas) |
 | `GET/POST /api/api-keys`, `DELETE /api/api-keys/{id}` | Clés d'accès du serveur MCP (JWT uniquement) |
@@ -80,7 +81,8 @@ L'API expose un serveur MCP (transport HTTP, sans session) sur `/mcp`. Il fait p
 | `list_days`, `get_day`, `save_day`, `delete_day` | Journal et feuille de saisie d'une journée |
 | `log_steps` | Pas de la journée seuls |
 | `parse_meal_text`, `save_day_from_text` | « Analyser le texte » : lit le tableau de Claude et enregistre la journée |
-| `list_weights`, `log_weight`, `delete_weight` | Pesées |
+| `list_weights`, `log_weight`, `delete_weight` | Pesées. `log_weight` accepte la composition corporelle : envoyez à Claude la capture d'écran de votre balance, il lit les mesures et les enregistre |
+| `parse_weight_text`, `log_weight_from_text` | Tendances → Poids → « Saisir une pesée » : lit un relevé de balance en texte et enregistre la pesée |
 | `get_stats` | Résumé et Tendances (`week`, `month`, `sixMonths`, `year`) |
 | `list_shared_profiles` | Suivis partagés avec moi. Leur `ownerId` se passe aux autres outils pour lire ou saisir chez l'autre |
 

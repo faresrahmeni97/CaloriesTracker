@@ -19,7 +19,25 @@ public static class MappingExtensions
         new(e.Id, e.Date, e.CaloriesEaten, e.CaloriesBurned, e.ProteinG, e.CarbsG, e.FatG, e.FiberG,
             e.Steps, e.Description, e.CreatedAt, e.UpdatedAt);
 
-    public static WeightLogDto ToDto(this WeightLog w) => new(w.Id, w.Date, w.WeightKg);
+    public static WeightLogDto ToDto(this WeightLog w) =>
+        new(w.Id, w.Date, w.WeightKg, w.Bmi, w.BodyFatPct, w.SkeletalMuscleKg, w.VisceralFat, w.BasalMetabolismKcal,
+            w.BodyWaterPct, w.BoneMassKg, w.ProteinPct, w.FatFreeMassKg, w.HeartRateBpm);
+
+    /// <summary>Le poids est toujours réécrit ; une mesure de composition absente garde l'ancienne valeur.</summary>
+    public static void Apply(this WeightLog w, UpsertWeightRequest r)
+    {
+        w.WeightKg = r.WeightKg;
+        w.Bmi = r.Bmi ?? w.Bmi;
+        w.BodyFatPct = r.BodyFatPct ?? w.BodyFatPct;
+        w.SkeletalMuscleKg = r.SkeletalMuscleKg ?? w.SkeletalMuscleKg;
+        w.VisceralFat = r.VisceralFat ?? w.VisceralFat;
+        w.BasalMetabolismKcal = r.BasalMetabolismKcal ?? w.BasalMetabolismKcal;
+        w.BodyWaterPct = r.BodyWaterPct ?? w.BodyWaterPct;
+        w.BoneMassKg = r.BoneMassKg ?? w.BoneMassKg;
+        w.ProteinPct = r.ProteinPct ?? w.ProteinPct;
+        w.FatFreeMassKg = r.FatFreeMassKg ?? w.FatFreeMassKg;
+        w.HeartRateBpm = r.HeartRateBpm ?? w.HeartRateBpm;
+    }
 
     public static void Apply(this UserGoals g, UpsertGoalsRequest r, DateOnly defaultStart)
     {

@@ -10,6 +10,7 @@ import {
   CreatedApiKey,
   DailyEntry,
   Goals,
+  ParsedWeighIn,
   Share,
   SharePermission,
   SharesOverview,
@@ -17,6 +18,7 @@ import {
   StatsPeriod,
   UpsertEntry,
   UpsertGoals,
+  UpsertWeight,
   WeightLog,
 } from './models';
 
@@ -59,8 +61,18 @@ export class TrackingApi {
     return this.http.get<WeightLog[]>(`${this.base}/api/weights`, { params: this.owner({ from, to }) });
   }
 
+  /** Poids seul : la composition corporelle déjà enregistrée ce jour-là est conservée. */
   saveWeight(date: string, weightKg: number): Observable<WeightLog> {
-    return this.http.put<WeightLog>(`${this.base}/api/weights/${date}`, { weightKg }, { params: this.owner() });
+    return this.saveWeighIn(date, { weightKg });
+  }
+
+  saveWeighIn(date: string, body: UpsertWeight): Observable<WeightLog> {
+    return this.http.put<WeightLog>(`${this.base}/api/weights/${date}`, body, { params: this.owner() });
+  }
+
+  /** Lit un relevé de balance collé en texte, sans rien enregistrer. */
+  parseWeightText(text: string): Observable<ParsedWeighIn> {
+    return this.http.post<ParsedWeighIn>(`${this.base}/api/weights/parse`, { text });
   }
 
   deleteWeight(date: string): Observable<void> {
