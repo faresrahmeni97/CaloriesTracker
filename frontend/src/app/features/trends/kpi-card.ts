@@ -5,7 +5,20 @@ import { CountUp } from '../../shared/count-up';
 import { Flame } from '../../shared/flame';
 import { inViewOnce } from '../../shared/in-view';
 
-export type KpiIcon = 'cap' | 'protein' | 'fiber' | 'flame' | 'steps' | 'fork' | 'balance' | 'down' | 'streak';
+export type KpiIcon =
+  | 'cap'
+  | 'protein'
+  | 'fiber'
+  | 'flame'
+  | 'steps'
+  | 'fork'
+  | 'balance'
+  | 'down'
+  | 'up'
+  | 'streak'
+  | 'scale'
+  | 'drop'
+  | 'target';
 
 /** Un point clé de la période : une valeur, et selon le cas un anneau d'objectif, un mini-graphique, une évolution. */
 export interface Kpi {
@@ -20,6 +33,8 @@ export interface Kpi {
   signed?: boolean;
   /** Part des jours où l'objectif est tenu (0–1) : dessinée en anneau. */
   ratio?: number | null;
+  /** Lecture de l'anneau pour les lecteurs d'écran ; par défaut « n % des jours ». */
+  ratioLabel?: string;
   /** Valeurs de la période, une par barre ; goal = ligne d'objectif ; better = sens dans lequel c'est mieux. */
   spark?: { values: (number | null)[]; goal: number | null; better: 'low' | 'high' };
   /** Évolution en % par rapport à la période précédente. */
@@ -37,7 +52,11 @@ const RING = 100.53;
   selector: 'app-kpi-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CountUp, Flame, TPipe],
-  host: { '[style.--accent]': 'kpi().color', '[class.done]': 'done()', '[class.in-view]': 'inView()' },
+  host: {
+    '[style.--accent]': 'kpi().color',
+    '[class.done]': 'done()',
+    '[class.in-view]': 'inView()',
+  },
   template: `
     <section class="card kpi">
       <div class="glow" aria-hidden="true"></div>
@@ -49,28 +68,83 @@ const RING = 100.53;
               <app-flame [intensity]="flame()" [size]="20" label="" />
             }
             @case ('cap') {
-              <svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0" /><path d="M12 16l4.5-5" /><circle cx="12" cy="16" r="1.4" /></svg>
+              <svg viewBox="0 0 24 24">
+                <path d="M4 16a8 8 0 0 1 16 0" />
+                <path d="M12 16l4.5-5" />
+                <circle cx="12" cy="16" r="1.4" />
+              </svg>
             }
             @case ('protein') {
-              <svg viewBox="0 0 24 24"><path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11" /></svg>
+              <svg viewBox="0 0 24 24">
+                <path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11" />
+              </svg>
             }
             @case ('fiber') {
-              <svg viewBox="0 0 24 24"><path d="M5 19C5 11 11 5 19 5c0 8-6 14-14 14Z" /><path d="M5 19l8.5-8.5" /></svg>
+              <svg viewBox="0 0 24 24">
+                <path d="M5 19C5 11 11 5 19 5c0 8-6 14-14 14Z" />
+                <path d="M5 19l8.5-8.5" />
+              </svg>
             }
             @case ('flame') {
-              <svg viewBox="0 0 24 24"><path d="M12 3c3 4 5.5 6 5.5 10a5.5 5.5 0 0 1-11 0c0-2.2 1-3.9 2.6-5.4 0 2 1 3.2 2.2 3.2-1-3-.4-5.6.7-7.8Z" /></svg>
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 3c3 4 5.5 6 5.5 10a5.5 5.5 0 0 1-11 0c0-2.2 1-3.9 2.6-5.4 0 2 1 3.2 2.2 3.2-1-3-.4-5.6.7-7.8Z"
+                />
+              </svg>
             }
             @case ('steps') {
-              <svg viewBox="0 0 24 24"><ellipse cx="8.5" cy="7.5" rx="2.6" ry="3.8" /><ellipse cx="8.5" cy="14.3" rx="2" ry="1.7" /><ellipse cx="15.5" cy="10.5" rx="2.6" ry="3.8" /><ellipse cx="15.5" cy="17.3" rx="2" ry="1.7" /></svg>
+              <svg viewBox="0 0 24 24">
+                <ellipse cx="8.5" cy="7.5" rx="2.6" ry="3.8" />
+                <ellipse cx="8.5" cy="14.3" rx="2" ry="1.7" />
+                <ellipse cx="15.5" cy="10.5" rx="2.6" ry="3.8" />
+                <ellipse cx="15.5" cy="17.3" rx="2" ry="1.7" />
+              </svg>
             }
             @case ('fork') {
-              <svg viewBox="0 0 24 24"><path d="M7 3v7M5 3v5a2 2 0 0 0 4 0V3M7 10v11M17 3c-2.2 1.2-3 3.6-3 6.5 0 2 1 3.5 3 3.5v8" /></svg>
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M7 3v7M5 3v5a2 2 0 0 0 4 0V3M7 10v11M17 3c-2.2 1.2-3 3.6-3 6.5 0 2 1 3.5 3 3.5v8"
+                />
+              </svg>
             }
             @case ('balance') {
-              <svg viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0L5 8M19 8l-2.5 6a3 3 0 0 0 5 0L19 8" /></svg>
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0L5 8M19 8l-2.5 6a3 3 0 0 0 5 0L19 8"
+                />
+              </svg>
             }
             @case ('down') {
-              <svg viewBox="0 0 24 24"><path d="M3 7l7 7 4-4 7 7" /><path d="M21 12v5h-5" /></svg>
+              <svg viewBox="0 0 24 24">
+                <path d="M3 7l7 7 4-4 7 7" />
+                <path d="M21 12v5h-5" />
+              </svg>
+            }
+            @case ('up') {
+              <svg viewBox="0 0 24 24">
+                <path d="M3 17l7-7 4 4 7-7" />
+                <path d="M21 12V7h-5" />
+              </svg>
+            }
+            @case ('scale') {
+              <svg viewBox="0 0 24 24">
+                <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+                <path d="M8.5 9.5a5 5 0 0 1 7 0L12 13z" />
+              </svg>
+            }
+            @case ('drop') {
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 3.5c3.4 4.2 5.8 7.3 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-6 5.8-10.2Z"
+                />
+              </svg>
+            }
+            @case ('target') {
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="8.5" />
+                <circle cx="12" cy="12" r="4.5" />
+                <circle cx="12" cy="12" r="0.8" />
+              </svg>
             }
           }
         </span>
@@ -79,11 +153,20 @@ const RING = 100.53;
       <div class="body">
         <div class="main">
           <div class="value-lg">
-            <app-count-up [value]="inView() ? kpi().value : 0" [decimals]="kpi().decimals ?? 0" [signed]="kpi().signed ?? false" />
+            <app-count-up
+              [value]="inView() ? kpi().value : 0"
+              [decimals]="kpi().decimals ?? 0"
+              [signed]="kpi().signed ?? false"
+            />
             <span class="unit">{{ kpi().unit }}</span>
           </div>
           @if (kpi().delta; as d) {
-            <span class="delta" [class.good]="d.good" [class.bad]="!d.good" [attr.aria-label]="deltaLabel()">
+            <span
+              class="delta"
+              [class.good]="d.good"
+              [class.bad]="!d.good"
+              [attr.aria-label]="deltaLabel()"
+            >
               <span aria-hidden="true">{{ d.pct > 0 ? '▲' : d.pct < 0 ? '▼' : '=' }}</span>
               {{ deltaText() }}
               <span class="vs">{{ d.label }}</span>
@@ -92,7 +175,12 @@ const RING = 100.53;
         </div>
 
         @if (kpi().ratio != null) {
-          <svg class="ring" viewBox="0 0 40 40" role="img" [attr.aria-label]="'{n} % des jours' | t: { n: pct() }">
+          <svg
+            class="ring"
+            viewBox="0 0 40 40"
+            role="img"
+            [attr.aria-label]="kpi().ratioLabel ?? ('{n} % des jours' | t: { n: pct() })"
+          >
             <circle cx="20" cy="20" r="16" class="track" />
             <circle
               cx="20"
@@ -106,12 +194,20 @@ const RING = 100.53;
             @if (done()) {
               <path d="M14 20.5l4 4 8-8.5" class="check" />
             } @else {
-              <text x="20" y="20.5" text-anchor="middle" dominant-baseline="central">{{ pct() }}</text>
+              <text x="20" y="20.5" text-anchor="middle" dominant-baseline="central">
+                {{ pct() }}
+              </text>
             }
           </svg>
           @if (done()) {
             @for (s of sparkles; track $index) {
-              <i class="sparkle" [style.top.px]="s[0]" [style.right.px]="s[1]" [style.animation-delay.s]="s[2]" aria-hidden="true"></i>
+              <i
+                class="sparkle"
+                [style.top.px]="s[0]"
+                [style.right.px]="s[1]"
+                [style.animation-delay.s]="s[2]"
+                aria-hidden="true"
+              ></i>
             }
           }
         }
@@ -166,7 +262,11 @@ const RING = 100.53;
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%);
+      background: radial-gradient(
+        circle at 100% 0%,
+        color-mix(in srgb, var(--accent) 24%, transparent),
+        transparent 62%
+      );
       opacity: 0.8;
     }
     :host(.done) .glow {
@@ -413,7 +513,9 @@ export class KpiCard {
 
   protected readonly pct = computed(() => Math.round((this.kpi().ratio ?? 0) * 100));
   /** Objectif tenu tous les jours de la période. */
-  protected readonly done = computed(() => (this.kpi().ratio ?? 0) >= 1 && (this.kpi().value ?? 0) > 0);
+  protected readonly done = computed(
+    () => (this.kpi().ratio ?? 0) >= 1 && (this.kpi().value ?? 0) > 0,
+  );
   /** La flamme de la série grandit avec elle : pleine à trois semaines. */
   protected readonly flame = computed(() => Math.min(3, (this.kpi().value ?? 0) / 7));
 
@@ -432,7 +534,7 @@ export class KpiCard {
   protected readonly bars = computed(() => {
     const spark = this.kpi().spark;
     if (!spark || spark.values.length < 2) return null;
-    const max = Math.max(spark.goal ?? 0, ...spark.values.map(v => v ?? 0)) * 1.1 || 1;
+    const max = Math.max(spark.goal ?? 0, ...spark.values.map((v) => v ?? 0)) * 1.1 || 1;
     const n = spark.values.length;
     const gap = n > 20 ? 0.8 : 2;
     const width = (100 - gap * (n - 1)) / n;
@@ -443,8 +545,16 @@ export class KpiCard {
       goalY: spark.goal ? 30 - (spark.goal / max) * 30 : null,
       bars: spark.values.map((v, i) => {
         const empty = v == null || v === 0;
-        const met = !empty && spark.goal != null && (spark.better === 'low' ? v! <= spark.goal : v! >= spark.goal);
-        return { x: i * (width + gap), h: empty ? 1.5 : Math.max(1.5, (v! / max) * 30), met, empty };
+        const met =
+          !empty &&
+          spark.goal != null &&
+          (spark.better === 'low' ? v! <= spark.goal : v! >= spark.goal);
+        return {
+          x: i * (width + gap),
+          h: empty ? 1.5 : Math.max(1.5, (v! / max) * 30),
+          met,
+          empty,
+        };
       }),
     };
   });

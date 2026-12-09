@@ -1,11 +1,30 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { WeightLog } from '../../core/api/models';
 import { TPipe, tr } from '../../core/i18n/i18n';
 import { fmt, fromIso } from '../../core/util/dates';
 import { CountUp } from '../../shared/count-up';
 import { inViewOnce } from '../../shared/in-view';
 import { LineChart, LinePoint } from '../../shared/line-chart';
-import { COMPOSITION_FIELDS, CompositionField, CompositionKey, formatMeasure, hasComposition, unitSuffix } from './body-composition';
+import {
+  COMPOSITION_FIELDS,
+  CompositionField,
+  CompositionKey,
+  DeltaTone,
+  fatMassKg,
+  formatMeasure,
+  hasComposition,
+  measureDelta,
+  unitSuffix,
+} from './body-composition';
 
 const SHORT_DATE = { day: 'numeric', month: 'short' } as const;
 const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' } as const;
@@ -55,13 +74,12 @@ const VISCERAL_ZONES: Zone[] = [
 ];
 
 type Mode = 'previous' | 'period';
-type Tone = 'ok' | 'bad' | 'none';
 
 interface Tile {
   field: CompositionField;
   value: number;
   unit: string;
-  delta: { text: string; tone: Tone; up: boolean } | null;
+  delta: { text: string; tone: DeltaTone; up: boolean } | null;
   spark: { line: string; area: string; end: { x: number; y: number } } | null;
 }
 
@@ -98,7 +116,12 @@ interface Tile {
               </g>
             </svg>
             <div class="ring-center">
-              <span class="ring-value"><app-count-up [value]="inView() ? last.weightKg : 0" [decimals]="1" [duration]="1400" /></span>
+              <span class="ring-value"
+                ><app-count-up
+                  [value]="inView() ? last.weightKg : 0"
+                  [decimals]="1"
+                  [duration]="1400"
+              /></span>
               <span class="muted">kg</span>
             </div>
             <span class="halo" aria-hidden="true"></span>
@@ -110,14 +133,25 @@ interface Tile {
                 <i class="dot" [style.background]="m.color"></i>
                 <span class="legend-label">{{ m.label | t }}</span>
                 <b>{{ m.kg }}<small> kg</small></b>
-                <span class="share"><span class="share-fill" [style.background]="m.color" [style.width.%]="inView() ? m.pct : 0" [style.transition-delay.ms]="600 + i * 120"></span></span>
+                <span class="share"
+                  ><span
+                    class="share-fill"
+                    [style.background]="m.color"
+                    [style.width.%]="inView() ? m.pct : 0"
+                    [style.transition-delay.ms]="600 + i * 120"
+                  ></span
+                ></span>
                 @if (m.delta) {
-                  <em class="mini-delta" [class]="'mini-delta ' + m.delta.tone">{{ m.delta.text }}</em>
+                  <em class="mini-delta" [class]="'mini-delta ' + m.delta.tone">{{
+                    m.delta.text
+                  }}</em>
                 }
               </li>
             }
             @if (!masses().length) {
-              <li class="legend-empty muted">{{ 'La répartition apparaît avec la masse grasse, l’eau et les protéines.' | t }}</li>
+              <li class="legend-empty muted">
+                {{ 'La répartition apparaît avec la masse grasse, l’eau et les protéines.' | t }}
+              </li>
             }
           </ul>
         </div>
@@ -134,7 +168,13 @@ interface Tile {
             </div>
             @if (v.kind === 'recomp') {
               @for (s of sparkles; track $index) {
-                <i class="sparkle" [style.left.%]="s[0]" [style.top.%]="s[1]" [style.animation-delay.s]="s[2]" aria-hidden="true"></i>
+                <i
+                  class="sparkle"
+                  [style.left.%]="s[0]"
+                  [style.top.%]="s[1]"
+                  [style.animation-delay.s]="s[2]"
+                  aria-hidden="true"
+                ></i>
               }
             }
           </div>
@@ -145,11 +185,24 @@ interface Tile {
           <div class="gauges">
             @for (g of gauges(); track g.key; let i = $index) {
               <figure class="gauge" [style.--i]="i">
-                <svg viewBox="0 0 120 70" role="img" [attr.aria-label]="g.label + ' ' + g.valueText + ', ' + g.zoneLabel">
+                <svg
+                  viewBox="0 0 120 70"
+                  role="img"
+                  [attr.aria-label]="g.label + ' ' + g.valueText + ', ' + g.zoneLabel"
+                >
                   @for (z of g.arcs; track $index) {
-                    <path [attr.d]="z.d" [attr.stroke]="z.color" class="gauge-arc" [class.dim]="!z.active" />
+                    <path
+                      [attr.d]="z.d"
+                      [attr.stroke]="z.color"
+                      class="gauge-arc"
+                      [class.dim]="!z.active"
+                    />
                   }
-                  <g class="needle" [style.transform]="'rotate(' + (inView() ? g.angle : 0) + 'deg)'" [style.transition-delay.ms]="700 + i * 200">
+                  <g
+                    class="needle"
+                    [style.transform]="'rotate(' + (inView() ? g.angle : 0) + 'deg)'"
+                    [style.transition-delay.ms]="700 + i * 200"
+                  >
                     <line x1="60" y1="62" x2="18" y2="62" />
                   </g>
                   <circle cx="60" cy="62" r="4.5" class="hub" />
@@ -169,18 +222,34 @@ interface Tile {
           <span class="eyebrow">{{ 'Mesures' | t }}</span>
           <div class="mode" role="radiogroup" [attr.aria-label]="'Comparer' | t">
             <span class="mode-pill" [class.right]="mode() === 'period'" aria-hidden="true"></span>
-            <button type="button" role="radio" [attr.aria-checked]="mode() === 'previous'" [class.on]="mode() === 'previous'" (click)="mode.set('previous')">
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="mode() === 'previous'"
+              [class.on]="mode() === 'previous'"
+              (click)="mode.set('previous')"
+            >
               {{ 'vs relevé précédent' | t }}
             </button>
-            <button type="button" role="radio" [attr.aria-checked]="mode() === 'period'" [class.on]="mode() === 'period'" (click)="mode.set('period')">
-              {{ 'sur la période' | t }}
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="mode() === 'period'"
+              [class.on]="mode() === 'period'"
+              (click)="mode.set('period')"
+            >
+              {{ periodLabel() | t }}
             </button>
           </div>
         </div>
         @if (reference(); as ref) {
-          <p class="ref muted">{{ 'Comparé au relevé du {date}' | t: { date: shortDate(ref.date) } }}</p>
+          <p class="ref muted">
+            {{ 'Comparé au relevé du {date}' | t: { date: shortDate(ref.date) } }}
+          </p>
         } @else {
-          <p class="ref muted">{{ 'Pas encore de relevé à comparer : la prochaine pesée montrera l’évolution.' | t }}</p>
+          <p class="ref muted">
+            {{ 'Pas encore de relevé à comparer : la prochaine pesée montrera l’évolution.' | t }}
+          </p>
         }
 
         <div class="tiles">
@@ -194,14 +263,22 @@ interface Tile {
               [attr.aria-pressed]="t.field.key === selectedKey()"
               (click)="select(t.field.key)"
             >
-              <span class="tile-label"><i class="dot" [style.background]="t.field.color"></i>{{ t.field.label | t }}</span>
+              <span class="tile-label"
+                ><i class="dot" [style.background]="t.field.color"></i>{{ t.field.label | t }}</span
+              >
               <span class="tile-value">
-                <app-count-up [value]="inView() ? t.value : 0" [decimals]="t.field.decimals" [duration]="1100" /><small>{{ t.unit }}</small>
+                <app-count-up
+                  [value]="inView() ? t.value : 0"
+                  [decimals]="t.field.decimals"
+                  [duration]="1100"
+                /><small>{{ t.unit }}</small>
               </span>
               @if (t.delta) {
                 <span class="badge" [class]="'badge ' + t.delta.tone">
                   @if (t.delta.text !== '=') {
-                    <svg viewBox="0 0 12 12" [class.down]="!t.delta.up" aria-hidden="true"><path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" /></svg>
+                    <svg viewBox="0 0 12 12" [class.down]="!t.delta.up" aria-hidden="true">
+                      <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" />
+                    </svg>
                   }
                   {{ t.delta.text }}
                 </span>
@@ -209,17 +286,39 @@ interface Tile {
                 <span class="badge none">—</span>
               }
               @if (t.spark; as s) {
-                <svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+                <svg
+                  class="spark"
+                  viewBox="0 0 100 34"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
                   <defs>
                     <linearGradient [attr.id]="'g-' + t.field.key" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0" [attr.stop-color]="t.field.color" stop-opacity="0.35" />
                       <stop offset="1" [attr.stop-color]="t.field.color" stop-opacity="0" />
                     </linearGradient>
                   </defs>
-                  <path [attr.d]="s.area" [attr.fill]="'url(#g-' + t.field.key + ')'" class="spark-area" [style.animation-delay.ms]="700 + i * 60" />
-                  <path [attr.d]="s.line" [attr.stroke]="t.field.color" pathLength="1" class="spark-line" [style.animation-delay.ms]="400 + i * 60" />
+                  <path
+                    [attr.d]="s.area"
+                    [attr.fill]="'url(#g-' + t.field.key + ')'"
+                    class="spark-area"
+                    [style.animation-delay.ms]="700 + i * 60"
+                  />
+                  <path
+                    [attr.d]="s.line"
+                    [attr.stroke]="t.field.color"
+                    pathLength="1"
+                    class="spark-line"
+                    [style.animation-delay.ms]="400 + i * 60"
+                  />
                 </svg>
-                <span class="spark-end" [style.left.%]="s.end.x" [style.bottom.px]="34 - s.end.y" [style.animation-delay.ms]="1300 + i * 60" aria-hidden="true"></span>
+                <span
+                  class="spark-end"
+                  [style.left.%]="s.end.x"
+                  [style.bottom.px]="34 - s.end.y"
+                  [style.animation-delay.ms]="1300 + i * 60"
+                  aria-hidden="true"
+                ></span>
               }
             </button>
           }
@@ -234,19 +333,36 @@ interface Tile {
                 <span class="muted">{{ '{n} relevés' | t: { n: d.count } }}</span>
               </div>
               @if (d.count > 1) {
-                <app-line-chart [points]="d.points" [color]="d.field.color" [unit]="d.unit.trim()" [decimals]="d.field.decimals" [label]="d.field.label | t" />
+                <app-line-chart
+                  [points]="d.points"
+                  [color]="d.field.color"
+                  [unit]="d.unit.trim()"
+                  [decimals]="d.field.decimals"
+                  [label]="d.field.label | t"
+                />
               }
               <div class="stats">
-                <div><span class="muted">{{ 'Plus bas' | t }}</span><b>{{ d.min }}</b></div>
-                <div><span class="muted">{{ 'Moyenne' | t }}</span><b>{{ d.avg }}</b></div>
-                <div><span class="muted">{{ 'Plus haut' | t }}</span><b>{{ d.max }}</b></div>
+                <div>
+                  <span class="muted">{{ 'Plus bas' | t }}</span
+                  ><b>{{ d.min }}</b>
+                </div>
+                <div>
+                  <span class="muted">{{ 'Moyenne' | t }}</span
+                  ><b>{{ d.avg }}</b>
+                </div>
+                <div>
+                  <span class="muted">{{ 'Plus haut' | t }}</span
+                  ><b>{{ d.max }}</b>
+                </div>
               </div>
             </div>
           }
         }
 
         @if (canWrite()) {
-          <button type="button" class="btn secondary add" (click)="add.emit()">{{ 'Saisir une pesée' | t }}</button>
+          <button type="button" class="btn secondary add" (click)="add.emit()">
+            {{ 'Saisir une pesée' | t }}
+          </button>
         }
       </section>
     } @else {
@@ -263,10 +379,15 @@ interface Tile {
         </div>
         <b>{{ 'Suivez votre composition corporelle' | t }}</b>
         <p class="muted">
-          {{ 'Masse grasse, muscle, eau, graisse viscérale… Collez le relevé de votre balance ou envoyez sa capture d’écran à Claude.' | t }}
+          {{
+            'Masse grasse, muscle, eau, graisse viscérale… Collez le relevé de votre balance ou envoyez sa capture d’écran à Claude.'
+              | t
+          }}
         </p>
         @if (canWrite()) {
-          <button type="button" class="btn secondary add" (click)="add.emit()">{{ 'Saisir une pesée' | t }}</button>
+          <button type="button" class="btn secondary add" (click)="add.emit()">
+            {{ 'Saisir une pesée' | t }}
+          </button>
         }
       </section>
     }
@@ -297,7 +418,7 @@ interface Tile {
       align-items: center;
       gap: 18px;
     }
-    @media (max-width: 380px) {
+    @media (max-width: 430px) {
       .hero {
         grid-template-columns: 1fr;
         justify-items: center;
@@ -472,7 +593,12 @@ interface Tile {
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(100deg, transparent 30%, rgba(255, 241, 184, 0.28) 50%, transparent 70%);
+      background: linear-gradient(
+        100deg,
+        transparent 30%,
+        rgba(255, 241, 184, 0.28) 50%,
+        transparent 70%
+      );
       transform: translateX(-120%);
       animation: shimmer 3.6s ease-in-out 1.9s infinite;
     }
@@ -656,7 +782,9 @@ interface Tile {
     }
     .tile.selected {
       border-color: var(--c);
-      box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 18%, transparent), 0 8px 24px color-mix(in srgb, var(--c) 22%, transparent);
+      box-shadow:
+        0 0 0 4px color-mix(in srgb, var(--c) 18%, transparent),
+        0 8px 24px color-mix(in srgb, var(--c) 22%, transparent);
     }
     .tile-label {
       display: flex;
@@ -755,7 +883,11 @@ interface Tile {
       margin-top: 12px;
       padding: 12px;
       border-radius: 16px;
-      background: linear-gradient(180deg, color-mix(in srgb, var(--c) 10%, var(--surface-2)), var(--surface-2));
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--c) 10%, var(--surface-2)),
+        var(--surface-2)
+      );
       animation: unfold 0.55s var(--spring) both;
       transform-origin: top center;
     }
@@ -967,6 +1099,8 @@ export class CompositionCard {
   /** Objectif de perte (cible sous le départ) : l'IMC et le poids qui baissent sont alors une bonne nouvelle. */
   readonly losing = input(true);
   readonly canWrite = input(false);
+  /** Libellé (français) de la comparaison avec le début : « sur la période », « depuis le début »… */
+  readonly periodLabel = input('sur la période');
   readonly add = output<void>();
 
   protected readonly R = R;
@@ -986,15 +1120,15 @@ export class CompositionCard {
   ];
 
   /** Relevés de balance (pesées avec composition), dans l'ordre chronologique. */
-  private readonly scaleLogs = computed(() => this.logs().filter(l => hasComposition(l)));
-  private readonly inPeriod = computed(() => this.scaleLogs().filter(l => l.date >= this.from()));
+  private readonly scaleLogs = computed(() => this.logs().filter((l) => hasComposition(l)));
+  private readonly inPeriod = computed(() => this.scaleLogs().filter((l) => l.date >= this.from()));
 
   protected readonly latest = computed(() => this.inPeriod().at(-1) ?? null);
 
   /** Relevé précédent : l'avant-dernier, éventuellement antérieur à la période. */
   private readonly previous = computed(() => {
     const all = this.scaleLogs();
-    const i = all.findIndex(l => l === this.latest());
+    const i = all.findIndex((l) => l === this.latest());
     return i > 0 ? all[i - 1] : null;
   });
 
@@ -1005,38 +1139,53 @@ export class CompositionCard {
     return this.previous();
   });
 
-  protected readonly reference = computed(() => (this.mode() === 'previous' ? this.previous() : this.periodStart()));
+  protected readonly reference = computed(() =>
+    this.mode() === 'previous' ? this.previous() : this.periodStart(),
+  );
 
   // ── Anneau ──
 
   private massesOf(l: WeightLog | null): Partial<Record<MassKey, number>> {
     if (!l) return {};
     const pct = (v: number | null) => (v == null ? undefined : (l.weightKg * v) / 100);
-    return { water: pct(l.bodyWaterPct), protein: pct(l.proteinPct), fat: pct(l.bodyFatPct), bone: l.boneMassKg ?? undefined };
+    return {
+      water: pct(l.bodyWaterPct),
+      protein: pct(l.proteinPct),
+      fat: pct(l.bodyFatPct),
+      bone: l.boneMassKg ?? undefined,
+    };
   }
 
   protected readonly masses = computed(() => {
     const now = this.massesOf(this.latest());
     const before = this.massesOf(this.reference());
-    const present = MASSES.filter(m => now[m.key] != null);
+    const present = MASSES.filter((m) => now[m.key] != null);
     if (present.length < 2) return [];
     const total = present.reduce((s, m) => s + now[m.key]!, 0);
-    return present.map(m => {
+    return present.map((m) => {
       const kg = now[m.key]!;
       const b = before[m.key];
       // Moins de graisse, c'est mieux ; plus d'eau, de protéines ou d'os aussi.
-      const delta = b == null ? null : this.delta(kg, b, m.key === 'bone' ? 2 : 1, ' kg', m.key === 'fat' ? 'down' : 'up');
-      return { ...m, kg: formatMeasure(kg, m.key === 'bone' ? 2 : 1), pct: (kg / total) * 100, delta };
+      const delta =
+        b == null
+          ? null
+          : this.delta(kg, b, m.key === 'bone' ? 2 : 1, ' kg', m.key === 'fat' ? 'down' : 'up');
+      return {
+        ...m,
+        kg: formatMeasure(kg, m.key === 'bone' ? 2 : 1),
+        pct: (kg / total) * 100,
+        delta,
+      };
     });
   });
 
   protected readonly ring = computed(() => {
     const now = this.massesOf(this.latest());
-    const present = MASSES.filter(m => now[m.key] != null);
+    const present = MASSES.filter((m) => now[m.key] != null);
     if (present.length < 2) return [];
     const total = present.reduce((s, m) => s + now[m.key]!, 0);
     let start = 0;
-    return present.map(m => {
+    return present.map((m) => {
       const full = (now[m.key]! / total) * CIRC;
       // Les bouts arrondis débordent : on retire l'écart et l'épaisseur du trait.
       const len = Math.max(0.5, full - GAP - 14);
@@ -1048,7 +1197,7 @@ export class CompositionCard {
 
   protected readonly ringLabel = computed(() =>
     this.masses()
-      .map(m => `${tr(m.label)} ${m.kg} kg`)
+      .map((m) => `${tr(m.label)} ${m.kg} kg`)
       .join(', '),
   );
 
@@ -1066,7 +1215,7 @@ export class CompositionCard {
         text: tr('Le prochain montrera comment votre corps évolue.'),
       };
     }
-    const fat = (l: WeightLog) => (l.bodyFatPct == null ? null : (l.weightKg * l.bodyFatPct) / 100);
+    const fat = fatMassKg;
     const muscle = (l: WeightLog) => l.skeletalMuscleKg ?? l.fatFreeMassKg;
     const f0 = fat(ref);
     const f1 = fat(last);
@@ -1075,7 +1224,12 @@ export class CompositionCard {
     const since = fmt(SHORT_DATE).format(fromIso(ref.date));
     const kg = (v: number) => `${v > 0 ? '+' : '−'}${formatMeasure(Math.abs(v), 1)} kg`;
     if (f0 == null || f1 == null) {
-      return { kind: 'stable', icon: 'M4 12h16M4 7h10M4 17h7', title: tr('Évolution en cours'), text: tr('Ajoutez la masse grasse pour voir la recomposition.') };
+      return {
+        kind: 'stable',
+        icon: 'M4 12h16M4 7h10M4 17h7',
+        title: tr('Évolution en cours'),
+        text: tr('Ajoutez la masse grasse pour voir la recomposition.'),
+      };
     }
     const df = f1 - f0;
     const dm = m0 != null && m1 != null ? m1 - m0 : null;
@@ -1084,16 +1238,39 @@ export class CompositionCard {
     const text = tr('{list} depuis le {date}.', { list: parts.join(', '), date: since });
 
     if (df <= -0.1 && dm != null && dm >= 0.05) {
-      return { kind: 'recomp', icon: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z', title: tr('Recomposition en cours'), text };
+      return {
+        kind: 'recomp',
+        icon: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z',
+        title: tr('Recomposition en cours'),
+        text,
+      };
     }
     if (df <= -0.1) {
-      const hint = dm != null && dm <= -0.1 ? ' ' + tr('Protéines et renforcement aident à garder le muscle.') : '';
-      return { kind: 'down', icon: 'M12 4v14M6 12l6 6 6-6', title: tr('La graisse fond'), text: text + hint };
+      const hint =
+        dm != null && dm <= -0.1
+          ? ' ' + tr('Protéines et renforcement aident à garder le muscle.')
+          : '';
+      return {
+        kind: 'down',
+        icon: 'M12 4v14M6 12l6 6 6-6',
+        title: tr('La graisse fond'),
+        text: text + hint,
+      };
     }
     if (df >= 0.1) {
-      return { kind: 'up', icon: 'M12 20V6M6 12l6-6 6 6', title: tr('Graisse en hausse'), text: text + ' ' + tr('Un relevé ne fait pas une tendance.') };
+      return {
+        kind: 'up',
+        icon: 'M12 20V6M6 12l6-6 6 6',
+        title: tr('Graisse en hausse'),
+        text: text + ' ' + tr('Un relevé ne fait pas une tendance.'),
+      };
     }
-    return { kind: 'stable', icon: 'M4 12h16M4 7h16M4 17h16', title: tr('Composition stable'), text };
+    return {
+      kind: 'stable',
+      icon: 'M4 12h16M4 7h16M4 17h16',
+      title: tr('Composition stable'),
+      text,
+    };
   });
 
   // ── Jauges ──
@@ -1102,13 +1279,31 @@ export class CompositionCard {
     const last = this.latest();
     if (!last) return [];
     const list: Gauge[] = [];
-    if (last.bmi != null) list.push({ key: 'bmi', label: tr('IMC'), value: last.bmi, decimals: 1, min: 15, max: 40, zones: BMI_ZONES });
-    if (last.visceralFat != null) list.push({ key: 'visceral', label: tr('Graisse viscérale'), value: last.visceralFat, decimals: 1, min: 1, max: 30, zones: VISCERAL_ZONES });
-    return list.map(g => {
+    if (last.bmi != null)
+      list.push({
+        key: 'bmi',
+        label: tr('IMC'),
+        value: last.bmi,
+        decimals: 1,
+        min: 15,
+        max: 40,
+        zones: BMI_ZONES,
+      });
+    if (last.visceralFat != null)
+      list.push({
+        key: 'visceral',
+        label: tr('Graisse viscérale'),
+        value: last.visceralFat,
+        decimals: 1,
+        min: 1,
+        max: 30,
+        zones: VISCERAL_ZONES,
+      });
+    return list.map((g) => {
       const clamp = Math.min(g.max, Math.max(g.min, g.value));
-      const zone = g.zones.find(z => g.value < z.to) ?? g.zones.at(-1)!;
+      const zone = g.zones.find((z) => g.value < z.to) ?? g.zones.at(-1)!;
       let from = g.min;
-      const arcs = g.zones.map(z => {
+      const arcs = g.zones.map((z) => {
         const a = { d: arc(from, z.to, g.min, g.max), color: z.color, active: z === zone };
         from = z.to;
         return a;
@@ -1126,12 +1321,14 @@ export class CompositionCard {
 
   // ── Tuiles ──
 
-  private delta(now: number, before: number, decimals: number, unit: string, better: 'up' | 'down' | 'goal'): Tile['delta'] {
-    const p = 10 ** decimals;
-    const d = Math.round((now - before) * p) / p;
-    if (d === 0) return { text: '=', tone: 'none', up: true };
-    const upIsGood = better === 'up' || (better === 'goal' && !this.losing());
-    return { text: `${d > 0 ? '+' : '−'}${formatMeasure(Math.abs(d), decimals)}${unit}`, tone: d > 0 === upIsGood ? 'ok' : 'bad', up: d > 0 };
+  private delta(
+    now: number,
+    before: number,
+    decimals: number,
+    unit: string,
+    better: 'up' | 'down' | 'goal',
+  ): Tile['delta'] {
+    return measureDelta(now, before, decimals, unit, better, this.losing());
   }
 
   protected readonly tiles = computed<Tile[]>(() => {
@@ -1139,7 +1336,7 @@ export class CompositionCard {
     if (!last) return [];
     const ref = this.reference();
     const logs = this.inPeriod();
-    return COMPOSITION_FIELDS.filter(f => last[f.key] != null).map(f => {
+    return COMPOSITION_FIELDS.filter((f) => last[f.key] != null).map((f) => {
       const value = last[f.key]!;
       const before = ref?.[f.key];
       const unit = unitSuffix(f.unit, tr);
@@ -1150,23 +1347,25 @@ export class CompositionCard {
         value,
         unit,
         delta: before == null ? null : this.delta(value, before, f.decimals, deltaUnit, f.better),
-        spark: sparkline(logs.map(l => l[f.key])),
+        spark: sparkline(logs.map((l) => l[f.key])),
       };
     });
   });
 
   protected readonly selectedKey = computed(() => {
-    const keys = this.tiles().map(t => t.field.key);
+    const keys = this.tiles().map((t) => t.field.key);
     const picked = this.picked();
-    return picked && keys.includes(picked) ? picked : (keys.find(k => k === 'bodyFatPct') ?? keys[0] ?? null);
+    return picked && keys.includes(picked)
+      ? picked
+      : (keys.find((k) => k === 'bodyFatPct') ?? keys[0] ?? null);
   });
 
   protected readonly detail = computed(() => {
     const key = this.selectedKey();
-    const field = COMPOSITION_FIELDS.find(f => f.key === key);
+    const field = COMPOSITION_FIELDS.find((f) => f.key === key);
     if (!field) return null;
-    const logs = this.inPeriod().filter(l => l[field.key] != null);
-    const values = logs.map(l => l[field.key]!);
+    const logs = this.inPeriod().filter((l) => l[field.key] != null);
+    const values = logs.map((l) => l[field.key]!);
     if (!values.length) return null;
     const unit = unitSuffix(field.unit, tr);
     const show = (v: number) => formatMeasure(v, field.decimals) + unit;
@@ -1174,7 +1373,8 @@ export class CompositionCard {
     const every = Math.max(1, Math.ceil(logs.length / 5));
     const points: LinePoint[] = logs.map((l, i) => ({
       key: l.date,
-      axisLabel: i % every === 0 || i === logs.length - 1 ? fmt(SHORT_DATE).format(fromIso(l.date)) : '',
+      axisLabel:
+        i % every === 0 || i === logs.length - 1 ? fmt(SHORT_DATE).format(fromIso(l.date)) : '',
       title: fmt(LONG_DATE).format(fromIso(l.date)),
       value: l[field.key],
     }));
@@ -1199,7 +1399,7 @@ export class CompositionCard {
   protected readonly ticker = computed(() => ['--.-', '7-.-', '78.-', '78.4'][this.tick() % 4]);
 
   constructor() {
-    const id = setInterval(() => this.tick.update(v => v + 1), 650);
+    const id = setInterval(() => this.tick.update((v) => v + 1), 650);
     inject(DestroyRef).onDestroy(() => clearInterval(id));
   }
 
@@ -1209,7 +1409,8 @@ export class CompositionCard {
 /** Arc de jauge (demi-cercle de centre 60,62 et de rayon 42) entre deux valeurs de l'échelle. */
 function arc(from: number, to: number, min: number, max: number): string {
   const angle = (v: number) => Math.PI - ((v - min) / (max - min)) * Math.PI;
-  const point = (a: number) => `${(60 + 42 * Math.cos(a)).toFixed(2)},${(62 - 42 * Math.sin(a)).toFixed(2)}`;
+  const point = (a: number) =>
+    `${(60 + 42 * Math.cos(a)).toFixed(2)},${(62 - 42 * Math.sin(a)).toFixed(2)}`;
   // Petit retrait pour séparer les zones malgré les bouts arrondis.
   const pad = 0.06;
   const a0 = angle(from) - (from === min ? 0 : pad);
@@ -1224,7 +1425,10 @@ function sparkline(values: (number | null)[]): Tile['spark'] {
   const lo = Math.min(...pts);
   const hi = Math.max(...pts);
   const span = hi - lo || 1;
-  const xy = pts.map((v, i) => ({ x: (i / (pts.length - 1)) * 100, y: 6 + (1 - (v - lo) / span) * 24 }));
+  const xy = pts.map((v, i) => ({
+    x: (i / (pts.length - 1)) * 100,
+    y: 6 + (1 - (v - lo) / span) * 24,
+  }));
   const line = xy.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const last = xy.at(-1)!;
   return { line, area: `${line} L100,34 L0,34 Z`, end: { x: Math.min(last.x, 96), y: last.y } };

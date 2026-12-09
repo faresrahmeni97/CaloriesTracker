@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -12,11 +20,12 @@ import { RingBurst } from '../../shared/ring-burst';
 import { EntryEditor } from '../entry/entry-editor';
 import { WeighInSheet } from '../trends/weigh-in-sheet';
 
-type TabIcon = 'summary' | 'trends' | 'journal' | 'awards' | 'profile';
+type TabIcon = 'summary' | 'trends' | 'weight' | 'journal' | 'awards' | 'profile';
 
 const TABS: { path: string; label: string; icon: TabIcon }[] = [
   { path: '/summary', label: 'Résumé', icon: 'summary' },
   { path: '/trends', label: 'Tendances', icon: 'trends' },
+  { path: '/weight', label: 'Poids', icon: 'weight' },
   { path: '/journal', label: 'Journal', icon: 'journal' },
   { path: '/awards', label: 'Trophées', icon: 'awards' },
   { path: '/profile', label: 'Profil', icon: 'profile' },
@@ -42,7 +51,9 @@ const COMPACT_AFTER = 120;
       <div class="viewing glass" role="status">
         <span class="who">
           <b>{{ 'Suivi de {name}' | t: { name: v.displayName } }}</b>
-          <small>{{ (v.permission === 'readWrite' ? 'Consultation et saisie' : 'Consultation seule') | t }}</small>
+          <small>{{
+            (v.permission === 'readWrite' ? 'Consultation et saisie' : 'Consultation seule') | t
+          }}</small>
         </span>
         <button type="button" class="back" (click)="backToMine()">{{ 'Mon suivi' | t }}</button>
       </div>
@@ -62,7 +73,7 @@ const COMPACT_AFTER = 120;
       (pointermove)="follow($event)"
       (pointerleave)="lit.set(false)"
     >
-      <div class="track">
+      <div class="track" [style.--n]="tabs.length">
         @if (active() >= 0) {
           <span
             class="lens"
@@ -70,32 +81,55 @@ const COMPACT_AFTER = 120;
             [class.to-left]="direction() < 0"
             [class.morph-a]="morph() === 1"
             [class.morph-b]="morph() === 2"
-            [style.left.%]="active() * 20"
-            [style.right.%]="(4 - active()) * 20"
+            [style.left.%]="(active() * 100) / tabs.length"
+            [style.right.%]="((tabs.length - 1 - active()) * 100) / tabs.length"
             aria-hidden="true"
           ></span>
         }
         @for (t of tabs; track t.path; let i = $index) {
-          <a [routerLink]="t.path" [class.active]="i === active()" [attr.aria-current]="i === active() ? 'page' : null">
+          <a
+            [routerLink]="t.path"
+            [class.active]="i === active()"
+            [attr.aria-current]="i === active() ? 'page' : null"
+          >
             <span class="icon">
               @switch (t.icon) {
                 @case ('summary') {
-                  <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" /><circle cx="14" cy="14" r="7" /><circle cx="14" cy="14" r="3" /></svg>
+                  <svg viewBox="0 0 28 28" aria-hidden="true">
+                    <circle cx="14" cy="14" r="11" />
+                    <circle cx="14" cy="14" r="7" />
+                    <circle cx="14" cy="14" r="3" />
+                  </svg>
                 }
                 @case ('trends') {
-                  <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 23V14M11 23V8M17 23v-6M23 23V5" /></svg>
+                  <svg viewBox="0 0 28 28" aria-hidden="true">
+                    <path d="M5 23V14M11 23V8M17 23v-6M23 23V5" />
+                  </svg>
+                }
+                @case ('weight') {
+                  <svg viewBox="0 0 28 28" aria-hidden="true">
+                    <rect x="4.5" y="4.5" width="19" height="19" rx="6" />
+                    <path d="M9.5 11.5a6.5 6.5 0 0 1 9 0L14 15.5z" />
+                  </svg>
                 }
                 @case ('journal') {
-                  <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="5" width="18" height="19" rx="3" /><path d="M5 11h18M10 3v4M18 3v4" /></svg>
+                  <svg viewBox="0 0 28 28" aria-hidden="true">
+                    <rect x="5" y="5" width="18" height="19" rx="3" />
+                    <path d="M5 11h18M10 3v4M18 3v4" />
+                  </svg>
                 }
                 @case ('awards') {
                   <svg viewBox="0 0 28 28" aria-hidden="true">
-                    <circle cx="14" cy="11" r="7" /><path d="M10.5 17 8.5 25l5.5-3 5.5 3-2-8" />
+                    <circle cx="14" cy="11" r="7" />
+                    <path d="M10.5 17 8.5 25l5.5-3 5.5 3-2-8" />
                     <path d="m14 7.8 1 2 2.2.3-1.6 1.6.4 2.2-2-1-2 1 .4-2.2-1.6-1.6 2.2-.3z" />
                   </svg>
                 }
                 @case ('profile') {
-                  <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="10" r="5" /><path d="M5 24c1.5-5 5-7 9-7s7.5 2 9 7" /></svg>
+                  <svg viewBox="0 0 28 28" aria-hidden="true">
+                    <circle cx="14" cy="10" r="5" />
+                    <path d="M5 24c1.5-5 5-7 9-7s7.5 2 9 7" />
+                  </svg>
                 }
               }
               @if (t.icon === 'profile' && store.pendingShareRequests() > 0) {
@@ -104,7 +138,9 @@ const COMPACT_AFTER = 120;
             </span>
             <span class="label">{{ t.label | t }}</span>
             @if (t.icon === 'profile' && store.pendingShareRequests() > 0) {
-              <span class="sr-only">, {{ '{n} demande(s) de partage' | t: { n: store.pendingShareRequests() } }}</span>
+              <span class="sr-only"
+                >, {{ '{n} demande(s) de partage' | t: { n: store.pendingShareRequests() } }}</span
+              >
             }
           </a>
         }
@@ -219,7 +255,11 @@ const COMPACT_AFTER = 120;
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      background: radial-gradient(120px circle at var(--mx, 50%) var(--my, 0), rgba(255, 255, 255, 0.16), transparent 70%);
+      background: radial-gradient(
+        120px circle at var(--mx, 50%) var(--my, 0),
+        rgba(255, 255, 255, 0.16),
+        transparent 70%
+      );
       opacity: 0;
       transition: opacity 0.4s ease;
       pointer-events: none;
@@ -236,7 +276,7 @@ const COMPACT_AFTER = 120;
       position: relative;
       height: 100%;
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(var(--n), minmax(0, 1fr));
     }
 
     /* La goutte de verre sous l'onglet actif. Le bord qui avance part vite, l'autre suit :
@@ -415,11 +455,11 @@ export class Shell {
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      map(e => e.urlAfterRedirects),
+      map((e) => e.urlAfterRedirects),
     ),
     { initialValue: this.router.url },
   );
-  protected readonly active = computed(() => TABS.findIndex(t => this.url().startsWith(t.path)));
+  protected readonly active = computed(() => TABS.findIndex((t) => this.url().startsWith(t.path)));
 
   /** Sens du dernier déplacement de la goutte (+1 vers la droite, -1 vers la gauche). */
   protected readonly direction = signal(0);
@@ -445,7 +485,7 @@ export class Shell {
       untracked(() => {
         if (previous >= 0 && index >= 0 && index !== previous) {
           this.direction.set(Math.sign(index - previous));
-          this.morph.update(m => (m === 1 ? 2 : 1));
+          this.morph.update((m) => (m === 1 ? 2 : 1));
         }
         previous = index;
         // Nouvel écran : la barre se redéploie.
@@ -457,7 +497,10 @@ export class Shell {
     inject(TrackingApi)
       .getShares()
       .subscribe({
-        next: o => this.store.pendingShareRequests.set(o.incoming.filter(s => s.status === 'pending').length),
+        next: (o) =>
+          this.store.pendingShareRequests.set(
+            o.incoming.filter((s) => s.status === 'pending').length,
+          ),
         error: () => undefined,
       });
   }

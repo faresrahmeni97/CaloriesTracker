@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { TPipe, locale } from '../core/i18n/i18n';
 import { n1 } from '../core/util/dates';
 import { observeWidth } from './chart-width';
@@ -28,22 +28,53 @@ const PAD = { top: 14, right: 44, bottom: 26, left: 8 };
       (pointermove)="onMove($event)"
       (pointerdown)="onMove($event)"
       (pointerleave)="hover.set(null)"
+      (click)="onPick()"
+      [class.pickable]="pickable()"
     >
       @for (t of ticks(); track t.v) {
-        <line [attr.x1]="PAD.left" [attr.x2]="width() - PAD.right" [attr.y1]="t.y" [attr.y2]="t.y" class="grid" />
-        <text [attr.x]="width() - PAD.right + 6" [attr.y]="t.y + 4" class="tick">{{ t.label }}</text>
+        <line
+          [attr.x1]="PAD.left"
+          [attr.x2]="width() - PAD.right"
+          [attr.y1]="t.y"
+          [attr.y2]="t.y"
+          class="grid"
+        />
+        <text [attr.x]="width() - PAD.right + 6" [attr.y]="t.y + 4" class="tick">
+          {{ t.label }}
+        </text>
       }
       @if (targetY(); as ty) {
-        <line [attr.x1]="PAD.left" [attr.x2]="width() - PAD.right" [attr.y1]="ty" [attr.y2]="ty" class="target" />
+        <line
+          [attr.x1]="PAD.left"
+          [attr.x2]="width() - PAD.right"
+          [attr.y1]="ty"
+          [attr.y2]="ty"
+          class="target"
+        />
       }
       @if (path()) {
         <path [attr.d]="path()" class="line" [attr.stroke]="color()" pathLength="1" />
       }
       @for (p of dots(); track p.key) {
-        <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" [attr.fill]="color()" class="dot" />
+        <circle
+          [attr.cx]="p.x"
+          [attr.cy]="p.y"
+          [attr.r]="dotR()"
+          [attr.fill]="color()"
+          class="dot"
+        />
+      }
+      @if (selectedDot(); as s) {
+        <circle [attr.cx]="s.x" [attr.cy]="s.y" r="9" [attr.stroke]="color()" class="selected" />
       }
       @if (hoverDot(); as h) {
-        <line [attr.x1]="h.x" [attr.x2]="h.x" [attr.y1]="PAD.top" [attr.y2]="H - PAD.bottom" class="rule" />
+        <line
+          [attr.x1]="h.x"
+          [attr.x2]="h.x"
+          [attr.y1]="PAD.top"
+          [attr.y2]="H - PAD.bottom"
+          class="rule"
+        />
         <circle [attr.cx]="h.x" [attr.cy]="h.y" r="6" [attr.fill]="color()" class="dot active" />
         <g [attr.transform]="'translate(' + tipX(h.x) + ',' + 0 + ')'">
           <rect x="0" y="-2" width="112" height="38" rx="8" class="tip" />
@@ -104,6 +135,22 @@ const PAD = { top: 14, right: 44, bottom: 26, left: 8 };
     .rule {
       stroke: var(--text-2);
     }
+    .pickable {
+      cursor: pointer;
+    }
+    .selected {
+      fill: none;
+      stroke-width: 2;
+      animation: ring-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes ring-in {
+      from {
+        transform: scale(0.3);
+        opacity: 0;
+      }
+    }
     .tip {
       fill: var(--surface-3);
     }
@@ -125,6 +172,10 @@ export class LineChart {
   readonly label = input('');
   readonly unit = input('kg');
   readonly decimals = input(1);
+  /** Point entouré (clé) ; pickable : un clic sur la courbe émet la clé du point le plus proche. */
+  readonly selected = input<string | null>(null);
+  readonly pickable = input(false);
+  readonly pick = output<string>();
 
   protected readonly H = H;
   protected readonly PAD = PAD;
@@ -133,7 +184,7 @@ export class LineChart {
 
   private readonly domain = computed(() => {
     const vals = this.points()
-      .map(p => p.value)
+      .map((p) => p.value)
       .filter((v): v is number => v != null);
     const t = this.target();
     if (t != null) vals.push(t);
@@ -166,7 +217,7 @@ export class LineChart {
     // Graduations entières, sauf pour les petites valeurs à 2 décimales.
     const d = this.decimals() >= 2 ? 1 : 0;
     const mid = Math.round(((min + max) / 2) * 10 ** d) / 10 ** d;
-    return [min, mid, max].map(v => ({ v, y: this.y(v), label: `${+v.toFixed(d)}` }));
+    return [min, mid, max].map((v) => ({ v, y: this.y(v), label: `${+v.toFixed(d)}` }));
   });
 
   protected readonly targetY = computed(() => {
@@ -176,9 +227,16 @@ export class LineChart {
 
   protected readonly dots = computed(() =>
     this.points()
-      .map((p, i) => (p.value == null ? null : { key: p.key, x: this.x(i), y: this.y(p.value), value: p.value, title: p.title, i }))
+      .map((p, i) =>
+        p.value == null
+          ? null
+          : { key: p.key, x: this.x(i), y: this.y(p.value), value: p.value, title: p.title, i },
+      )
       .filter((d): d is NonNullable<typeof d> => d !== null),
   );
+
+  /** Marqueurs plus fins quand la courbe est dense (historique complet). */
+  protected readonly dotR = computed(() => (this.dots().length > 40 ? 2.5 : 4));
 
   protected readonly path = computed(() =>
     this.dots()
@@ -189,7 +247,7 @@ export class LineChart {
   protected readonly axis = computed(() =>
     this.points()
       .map((p, i) => ({ key: p.key, axisLabel: p.axisLabel, x: this.x(i) }))
-      .filter(p => p.axisLabel),
+      .filter((p) => p.axisLabel),
   );
 
   protected readonly hoverDot = computed(() => {
@@ -201,9 +259,25 @@ export class LineChart {
     return dots.reduce((best, d) => (Math.abs(d.i - i) < Math.abs(best.i - i) ? d : best));
   });
 
-  protected tipX = (x: number) => Math.min(Math.max(PAD.left, x - 56), this.width() - PAD.right - 112 + 40);
+  protected readonly selectedDot = computed(() => {
+    const key = this.selected();
+    return key == null ? null : (this.dots().find((d) => d.key === key) ?? null);
+  });
+
+  protected onPick(): void {
+    const h = this.hoverDot();
+    if (h && this.pickable()) this.pick.emit(h.key);
+  }
+
+  protected tipX = (x: number) =>
+    Math.min(Math.max(PAD.left, x - 56), this.width() - PAD.right - 112 + 40);
   protected fmt = (v: number) =>
-    this.decimals() === 1 ? n1(v) : new Intl.NumberFormat(locale(), { minimumFractionDigits: this.decimals(), maximumFractionDigits: this.decimals() }).format(v);
+    this.decimals() === 1
+      ? n1(v)
+      : new Intl.NumberFormat(locale(), {
+          minimumFractionDigits: this.decimals(),
+          maximumFractionDigits: this.decimals(),
+        }).format(v);
 
   protected onMove(ev: PointerEvent): void {
     const svg = ev.currentTarget as SVGSVGElement;
