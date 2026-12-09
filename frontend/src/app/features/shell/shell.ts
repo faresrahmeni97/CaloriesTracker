@@ -497,10 +497,7 @@ export class Shell {
     inject(TrackingApi)
       .getShares()
       .subscribe({
-        next: (o) =>
-          this.store.pendingShareRequests.set(
-            o.incoming.filter((s) => s.status === 'pending').length,
-          ),
+        next: (o) => this.store.setShares(o),
         error: () => undefined,
       });
   }

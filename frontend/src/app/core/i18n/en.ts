@@ -499,4 +499,6 @@ export const EN: Record<string, string> = {
   'Aucune pesée': 'No weigh-in',
   '{n} kg sur la période': '{n} kg this period',
   'Historique, scan corporel et composition': 'History, body scan and composition',
+  'Glissez pour changer de suivi': 'Swipe to switch tracker',
+  'Glissez vers le haut ou le bas pour changer de suivi.': 'Swipe up or down to switch tracker.',
 };

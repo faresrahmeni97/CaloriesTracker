@@ -298,7 +298,7 @@ export class SharingSection {
       next: o => {
         for (const s of o.incoming) this.grant[s.id] ??= s.permission;
         this.overview.set(o);
-        this.store.pendingShareRequests.set(o.incoming.filter(s => s.status === 'pending').length);
+        this.store.setShares(o);
         this.busy.set(false);
       },
       error: (err: HttpErrorResponse) => {

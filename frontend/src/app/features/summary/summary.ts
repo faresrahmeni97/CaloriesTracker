@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { DailyEntry, Stats } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
-import { AuthService } from '../../core/auth/auth.service';
 import { AchievementsStore } from '../../core/achievements-store';
 import { RingsStore } from '../../core/rings-store';
 import { closedGoals } from '../../shared/ring-variants';
@@ -26,6 +25,7 @@ import { Medal } from '../../shared/medal';
 import { CountUp } from '../../shared/count-up';
 import { dayRings } from '../../shared/day-rings';
 import { MealTable } from '../../shared/meal-table';
+import { AccountSwitcher } from '../../shared/account-switcher';
 
 interface MacroBar {
   key: string;
@@ -39,7 +39,7 @@ interface MacroBar {
 @Component({
   selector: 'app-summary',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActivityRings, CountUp, MealTable, RouterLink, Flame, Medal, TPipe],
+  imports: [ActivityRings, AccountSwitcher, CountUp, MealTable, RouterLink, Flame, Medal, TPipe],
   template: `
     <main class="page">
       <header class="top">
@@ -47,7 +47,7 @@ interface MacroBar {
           <div class="eyebrow">{{ longDate() }}</div>
           <h1 class="large-title">{{ 'Résumé' | t }}</h1>
         </div>
-        <a routerLink="/profile" class="avatar" [attr.aria-label]="'Profil' | t">{{ initial() }}</a>
+        <app-account-switcher />
       </header>
 
       <!-- Bande de la semaine avec mini-anneaux -->
@@ -381,17 +381,6 @@ interface MacroBar {
       align-items: flex-end;
       justify-content: space-between;
     }
-    .avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      background: linear-gradient(135deg, #5e5ce6, #bf5af2);
-      color: #fff;
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
     .week {
       display: flex;
       align-items: center;
@@ -549,7 +538,6 @@ interface MacroBar {
 })
 export class Summary {
   private readonly api = inject(TrackingApi);
-  private readonly auth = inject(AuthService);
   protected readonly store = inject(TrackingStore);
   private readonly view = inject(ViewContext);
   protected readonly canWrite = this.view.canWrite;
@@ -564,7 +552,6 @@ export class Summary {
   protected readonly loading = signal(true);
 
   protected readonly goals = this.store.goals;
-  protected readonly initial = computed(() => (this.auth.user()?.displayName ?? '?').charAt(0).toUpperCase());
   protected readonly longDate = computed(() => formatLongDay(this.store.selectedDate()).toUpperCase());
   protected readonly isCurrentWeek = computed(() => this.weekStart() === startOfWeek(this.today));
 

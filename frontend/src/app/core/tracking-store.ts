@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, tap } from 'rxjs';
 import { AchievementsStore } from './achievements-store';
 import { RingsStore } from './rings-store';
-import { Goals, UpsertGoals } from './api/models';
+import { Goals, Share, SharesOverview, UpsertGoals } from './api/models';
 import { TrackingApi } from './api/tracking-api';
 import { todayIso } from './util/dates';
 import { ViewContext, ViewedProfile } from './view-context';
@@ -26,6 +26,8 @@ export class TrackingStore {
   readonly revision = signal(0);
   /** Demandes d'accès à mon suivi en attente de réponse (badge de l'onglet Profil). */
   readonly pendingShareRequests = signal(0);
+  /** Suivis des autres que j'ai le droit de consulter (partages acceptés) : comptes du sélecteur de l'avatar. */
+  readonly sharedWithMe = signal<Share[]>([]);
 
   readonly hasGoals = computed(() => this.goals() !== null);
 
@@ -74,6 +76,14 @@ export class TrackingStore {
     this.weighInDate.set(null);
   }
 
+  /** Met à jour les compteurs et la liste des suivis consultables après une lecture des partages. */
+  setShares(o: SharesOverview): void {
+    this.pendingShareRequests.set(o.incoming.filter(s => s.status === 'pending').length);
+    this.sharedWithMe.set(
+      o.outgoing.filter(s => s.status === 'accepted').sort((a, b) => a.owner.displayName.localeCompare(b.owner.displayName)),
+    );
+  }
+
   bump(): void {
     this.revision.update(v => v + 1);
   }
@@ -85,6 +95,7 @@ export class TrackingStore {
     this.weighInDate.set(null);
     this.selectedDate.set(todayIso());
     this.pendingShareRequests.set(0);
+    this.sharedWithMe.set([]);
     this.achievements.reset();
     this.rings.reset();
   }
