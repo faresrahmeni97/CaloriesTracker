@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../core/i18n/i18n.dart';
@@ -11,12 +10,14 @@ import '../core/theme.dart';
 import '../core/util/dates.dart';
 import 'badge_art.dart';
 import 'medal.dart';
-import 'steps_award_fx.dart';
+import 'ring_variants.dart';
+import 'vfx/core.dart' show clamp01;
+import 'vfx/vfx.dart';
 import 'ui.dart';
 
-/// Plein écran « objectif de pas atteint », dans l'esprit de la fermeture de l'anneau Bouger de l'app Forme :
-/// l'anneau bleu ciel se ferme dans une gerbe d'étincelles, puis la médaille arrive en tournoyant et se pose
-/// avec un reflet. Affiché à la place de RingBurst quand l'objectif de pas est atteint.
+/// Plein écran « objectif de pas atteint », dans l'esprit des animations de l'Apple Watch : l'anneau bleu ciel
+/// est tracé au cierge magique pendant que le compteur défile, les étincelles retombent en pluie, puis la
+/// médaille arrive en tournoyant et se pose avec un reflet. Affiché à la place de RingBurst quand l'objectif de pas est atteint.
 class StepsAward extends StatefulWidget {
   const StepsAward({super.key, required this.show, required this.onClose});
 
@@ -27,21 +28,15 @@ class StepsAward extends StatefulWidget {
   State<StepsAward> createState() => _StepsAwardState();
 }
 
-class _Frame {
-  const _Frame(this.t, this.dt);
-  final double t, dt;
-}
+/// La médaille commence son entrée (juste après la fermeture de l'anneau) ; les textes arrivent ensuite.
+const _medalAt = 1.55;
+const _textAt = 2.35;
 
 /// Courbe des étapes de l'entrée de la médaille (la même que l'animation CSS du web).
 const _seg = Cubic(0.2, 0.7, 0.2, 1);
 
 class _StepsAwardState extends State<StepsAward> with TickerProviderStateMixin {
-  late final Ticker _ticker;
-  late StepsAwardEngine _engine;
-  final _frame = ValueNotifier(const _Frame(0, 0));
-  Duration _start = Duration.zero;
-  Duration _prev = Duration.zero;
-  bool _first = true;
+  final _stage = GlobalKey();
   bool _started = false;
   bool _still = false;
   int _round = 0;
@@ -55,32 +50,13 @@ class _StepsAwardState extends State<StepsAward> with TickerProviderStateMixin {
   double get _lead => _round == 0 && !widget.show.replay ? 0.55 : 0.0;
 
   @override
-  void initState() {
-    super.initState();
-    _ticker = createTicker(_onTick);
-  }
-
-  StepsAwardEngine _build() => StepsAwardEngine(
-        size: _size,
-        steps: widget.show.steps?.value ?? 0,
-        unit: tr('pas'),
-        format: n0,
-        onClose: () {
-          HapticFeedback.heavyImpact();
-          Future.delayed(const Duration(milliseconds: 90), HapticFeedback.lightImpact);
-        },
-      );
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
     _still = reduceMotion(context);
     _size = math.min(MediaQuery.sizeOf(context).width, 440);
-    _engine = _build();
     if (_still) {
-      _frame.value = const _Frame(4, 0);
       _medal.value = 1;
       _halo.value = 1;
     } else {
@@ -88,38 +64,20 @@ class _StepsAwardState extends State<StepsAward> with TickerProviderStateMixin {
     }
   }
 
-  /// Lance (ou relance) l'anneau, puis la médaille et sa lueur à leurs repères.
+  /// Lance (ou relance) la médaille et sa lueur à leurs repères ; l'anneau, lui, est rejoué par sa clé.
   void _play() {
     for (final t in _timers) {
       t.cancel();
     }
     _timers.clear();
-    _engine.reset();
     _medal.value = 0;
     _halo.value = 0;
-    _frame.value = const _Frame(0, 0);
     Timer at(double s, VoidCallback f) => Timer(Duration(milliseconds: (s * 1000).round()), () {
           if (mounted) f();
         });
-    // À l'ouverture de l'app, on laisse la page se poser derrière avant de lancer l'animation.
     _timers
-      ..add(at(_lead, () {
-        _first = true;
-        if (!_ticker.isActive) _ticker.start();
-      }))
-      ..add(at(_lead + stepsMedalAt, () => _medal.forward(from: 0)))
-      ..add(at(_lead + stepsMedalAt + 0.75, () => _halo.forward(from: 0)));
-  }
-
-  void _onTick(Duration elapsed) {
-    if (_first) {
-      _first = false;
-      _start = elapsed;
-      _prev = elapsed;
-    }
-    final dt = math.min(0.05, (elapsed - _prev).inMicroseconds / 1e6);
-    _prev = elapsed;
-    _frame.value = _Frame((elapsed - _start).inMicroseconds / 1e6, dt);
+      ..add(at(_lead + _medalAt, () => _medal.forward(from: 0)))
+      ..add(at(_lead + _medalAt + 0.75, () => _halo.forward(from: 0)));
   }
 
   void _again() {
@@ -128,23 +86,50 @@ class _StepsAwardState extends State<StepsAward> with TickerProviderStateMixin {
     _play();
   }
 
+  void _haptic() {
+    HapticFeedback.heavyImpact();
+    Future.delayed(const Duration(milliseconds: 90), HapticFeedback.lightImpact);
+  }
+
+  /// Compteur de pas au centre pendant le tracé ; il s'efface quand la médaille arrive.
+  void _counter(Canvas canvas, Offset c, double t) {
+    final out = clamp01((t - (_medalAt - 0.2)) / 0.25);
+    if (out >= 1) return;
+    final u = clamp01((t - 0.3) / 0.95);
+    final value = (widget.show.steps?.value ?? 0) * (1 - math.pow(1 - u, 3));
+    final alpha = math.min(1.0, t / 0.25) * (1 - out);
+    canvas
+      ..save()
+      ..translate(c.dx, c.dy)
+      ..scale(1 - 0.25 * out);
+    void text(String s, double size, FontWeight w, Color color, double y) {
+      final tp = TextPainter(
+        text: TextSpan(text: s, style: TextStyle(fontSize: size, fontWeight: w, color: color.withValues(alpha: alpha), letterSpacing: size > 20 ? -0.5 : 0.5)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(-tp.width / 2, y - tp.height / 2));
+    }
+
+    text(n0(value.round()), _size * 0.1, FontWeight.w800, Colors.white, -_size * 0.012);
+    text(tr('pas').toUpperCase(), _size * 0.036, FontWeight.w700, classic[GoalKey.steps]!.color, _size * 0.07);
+    canvas.restore();
+  }
+
   @override
   void dispose() {
     for (final t in _timers) {
       t.cancel();
     }
-    _ticker.dispose();
     _fade.dispose();
     _medal.dispose();
     _halo.dispose();
-    _frame.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final steps = widget.show.steps;
-    final at = _lead + stepsTextAt;
+    final at = _lead + _textAt;
     Duration d(double extra) => _still ? Duration.zero : Duration(milliseconds: ((at + extra) * 1000).round());
     final pad = MediaQuery.paddingOf(context);
     final medalSize = (_size * 0.47).roundToDouble();
@@ -157,66 +142,83 @@ class _StepsAwardState extends State<StepsAward> with TickerProviderStateMixin {
         decoration: const BoxDecoration(
           gradient: RadialGradient(center: Alignment(0, -0.2), radius: 1.0, colors: [Color(0xFF07141C), Colors.black], stops: [0, 0.72]),
         ),
-        padding: EdgeInsets.fromLTRB(20, 24 + pad.top, 20, 24 + pad.bottom),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
           children: [
-            Transform.translate(
-              offset: const Offset(0, -24),
-              child: SizedBox(
-                width: _size,
-                height: _size,
-                child: Stack(alignment: Alignment.center, children: [
-                  Positioned.fill(
-                    child: RepaintBoundary(child: CustomPaint(painter: _FxPainter(_engine, _frame, _still))),
-                  ),
-                  _Halo(animation: _halo, size: _size * 0.62),
-                  _Coin(animation: _medal, size: medalSize, art: stepsGoalArt(steps?.goal ?? 10000)),
-                ]),
+            // Anneau tracé au cierge magique, plein écran : les étincelles retombent jusqu'en bas.
+            Positioned.fill(
+              child: VfxLayer(
+                key: ValueKey(_round),
+                spec: VfxSpec(VfxStyle.sparkler, [classic[GoalKey.steps]!]),
+                anchor: _stage,
+                size: _size,
+                delay: Duration(milliseconds: (_lead * 1000).round()),
+                still: _still,
+                onHit: _haptic,
+                overlay: _counter,
               ),
             ),
-            Transform.translate(
-              offset: const Offset(0, -20),
-              child: ConstrainedBox(
-                key: ValueKey('$_round'),
-                constraints: const BoxConstraints(maxWidth: 360),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Rise(
-                      delay: d(0),
-                      child: Text(tr(widget.show.replay ? 'Revoir' : 'Récompense').toUpperCase(), style: T.eyebrow.copyWith(color: StepsSky.end)),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, 24 + pad.top, 20, 24 + pad.bottom),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Transform.translate(
+                    offset: const Offset(0, -24),
+                    child: SizedBox(
+                      key: _stage,
+                      width: _size,
+                      height: _size,
+                      child: Stack(alignment: Alignment.center, children: [
+                        _Halo(animation: _halo, size: _size * 0.62),
+                        _Coin(animation: _medal, size: medalSize, art: stepsGoalArt(steps?.goal ?? 10000)),
+                      ]),
                     ),
-                    Rise(
-                      delay: d(0.1),
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 10, bottom: 4),
-                        child: Text(tr('Objectif de pas atteint'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: C.text)),
-                      ),
-                    ),
-                    Rise(
-                      delay: d(0.2),
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 4, bottom: 22),
-                        child: Text(
-                          tr('Vous avez marché {n} pas.', {'n': n0(steps?.value ?? 0)}),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 17, color: C.text2),
-                        ),
-                      ),
-                    ),
-                    Rise(
-                      delay: d(0.3),
-                      child: Row(
+                  ),
+                  Transform.translate(
+                    offset: const Offset(0, -20),
+                    child: ConstrainedBox(
+                      key: ValueKey('$_round'),
+                      constraints: const BoxConstraints(maxWidth: 360),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(child: AppButton(tr('Revoir'), style: BtnStyle.secondary, onPressed: _again)),
-                          const SizedBox(width: 10),
-                          Expanded(child: AppButton(tr('Continuer'), onPressed: widget.onClose)),
+                          Rise(
+                            delay: d(0),
+                            child: Text(tr(widget.show.replay ? 'Revoir' : 'Récompense').toUpperCase(), style: T.eyebrow.copyWith(color: StepsSky.end)),
+                          ),
+                          Rise(
+                            delay: d(0.1),
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 10, bottom: 4),
+                              child: Text(tr('Objectif de pas atteint'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: C.text)),
+                            ),
+                          ),
+                          Rise(
+                            delay: d(0.2),
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 4, bottom: 22),
+                              child: Text(
+                                tr('Vous avez marché {n} pas.', {'n': n0(steps?.value ?? 0)}),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 17, color: C.text2),
+                              ),
+                            ),
+                          ),
+                          Rise(
+                            delay: d(0.3),
+                            child: Row(
+                              children: [
+                                Expanded(child: AppButton(tr('Revoir'), style: BtnStyle.secondary, onPressed: _again)),
+                                const SizedBox(width: 10),
+                                Expanded(child: AppButton(tr('Continuer'), onPressed: widget.onClose)),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -224,25 +226,6 @@ class _StepsAwardState extends State<StepsAward> with TickerProviderStateMixin {
       ),
     );
   }
-}
-
-class _FxPainter extends CustomPainter {
-  _FxPainter(this.engine, this.frame, this.still) : super(repaint: frame);
-
-  final StepsAwardEngine engine;
-  final ValueNotifier<_Frame> frame;
-  final bool still;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final f = frame.value;
-    // Avant le démarrage, rien n'est tracé : le fond seul apparaît.
-    if (!still && f.t == 0 && f.dt == 0) return;
-    engine.render(canvas, f.t, f.dt, still: still);
-  }
-
-  @override
-  bool shouldRepaint(_FxPainter old) => old.engine != engine || old.still != still;
 }
 
 /// La médaille arrive de loin en tournoyant, ralentit, dépasse un peu et se pose. Côté revers, une face

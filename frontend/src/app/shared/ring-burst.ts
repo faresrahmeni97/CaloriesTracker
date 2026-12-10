@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RingsStore } from '../core/rings-store';
-import { RingFx, flashAt } from './ring-fx';
+import { Vfx } from './vfx';
 import { TPipe } from '../core/i18n/i18n';
 import { StepsAward } from './steps-award';
 
@@ -23,9 +23,8 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
         <app-steps-award [steps]="st.value" [goal]="st.goal" [replay]="s.replay" />
       } @else {
         <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="rb-title" aria-describedby="rb-desc">
-          <div class="stage">
-            <canvas #fx aria-hidden="true"></canvas>
-          </div>
+          <canvas #fx class="fx" aria-hidden="true"></canvas>
+          <div #stage class="stage" [style.width.px]="size" [style.height.px]="size"></div>
           @for (r of [round()]; track r) {
             <div class="content" [style.--lead]="lead()" [style.--at]="textAt()">
               @if (s.eyebrow) {
@@ -61,13 +60,18 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
       animation: fade-in 0.4s var(--ease-out) both;
       overflow: hidden;
     }
+    /* L'effet occupe tout l'écran (étincelles, explosions) ; la scène reste centrée sur .stage. */
+    .fx {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
     .stage {
       position: relative;
-      line-height: 0;
+      flex: none;
       margin-top: -24px;
-    }
-    canvas {
-      display: block;
     }
     .content {
       position: relative;
@@ -88,7 +92,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
       border-radius: 999px;
       color: #fff;
       background-size: 200% 100% !important;
-      animation: rise 0.6s var(--spring) 3.75s both;
+      animation: rise 0.6s var(--spring) calc(var(--lead) + var(--at)) both;
     }
     .eyebrow + .chip {
       margin-top: 8px;
@@ -143,8 +147,10 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 export class RingBurst {
   private readonly store = inject(RingsStore);
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('fx');
+  private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   private readonly ok = viewChild<ElementRef<HTMLButtonElement>>('ok');
-  private fx: RingFx | null = null;
+  private fx: Vfx | null = null;
+  protected readonly size = Math.min(window.innerWidth, 440);
 
   /** Tableau d'un élément : le @for recrée le canvas à chaque animation de la file. */
   protected readonly current = computed(() => this.store.queue().slice(0, 1));
@@ -152,26 +158,28 @@ export class RingBurst {
   protected readonly round = signal(0);
   /** Attente avant l'animation (voir plus bas), répercutée sur l'apparition des textes. */
   protected readonly lead = computed(() => (this.round() === 0 && !this.current()[0]?.replay ? '0.55s' : '0s'));
-  /** Les textes arrivent juste avant le flash. */
-  protected readonly textAt = computed(() => `${flashAt((this.current()[0]?.tier ?? 0) > 0) - 0.25}s`);
+  /** Les textes arrivent au moment fort de l'effet (fermeture, éclatement). */
+  protected readonly textAt = signal('1s');
 
   constructor() {
     effect(onCleanup => {
       const canvas = this.canvas()?.nativeElement;
+      const stage = this.stage()?.nativeElement;
       const show = this.current()[0];
-      if (!canvas || !show) return;
+      if (!canvas || !stage || !show) return;
       untracked(() => this.round.set(0));
-      const fx = new RingFx(
-        canvas,
-        { ...show.fx, rare: show.tier > 0 },
-        {
-          size: Math.min(window.innerWidth, 440),
-          stillAt: reducedMotion() ? 2 : undefined,
-          // Retour haptique là où le navigateur le permet (Android), après un geste de l'utilisateur.
-          onFlash: () => navigator.userActivation?.hasBeenActive && navigator.vibrate?.([30, 50, 60]),
-        },
-      );
+      const box = canvas.getBoundingClientRect();
+      const at = stage.getBoundingClientRect();
+      const fx = new Vfx(canvas, show.fx, {
+        cx: at.left - box.left + at.width / 2,
+        cy: at.top - box.top + at.height / 2,
+        size: this.size,
+        stillAt: reducedMotion() ? 4 : undefined,
+        // Retour haptique là où le navigateur le permet (Android), après un geste de l'utilisateur.
+        onHit: () => navigator.userActivation?.hasBeenActive && navigator.vibrate?.([30, 50, 60]),
+      });
       this.fx = fx;
+      untracked(() => this.textAt.set(`${Math.max(0, fx.timing.textAt - 0.1)}s`));
       // À l'ouverture de l'app, la page se charge encore derrière : on laisse le fond apparaître
       // et la page se poser avant de lancer l'animation, pour qu'aucune image ne saute.
       const timer = setTimeout(() => fx.play(), show.replay ? 0 : 550);

@@ -4,8 +4,8 @@ import { AuthService } from './auth/auth.service';
 import { addDays, todayIso } from './util/dates';
 import { ViewContext } from './view-context';
 import { tr } from './i18n/i18n';
-import { FxSpec } from '../shared/ring-fx';
-import { CHALLENGE_FX, CLASSIC, GOAL_LABEL, GOAL_ORDER, GoalKey, challengeRings, closedGoals } from '../shared/ring-variants';
+import { VfxSpec } from '../shared/vfx';
+import { CHALLENGE_FX, CLASSIC, GOAL_LABEL, GOAL_ORDER, GoalKey, challengeSpec, closedGoals } from '../shared/ring-variants';
 
 const SEEN_KEY = 'ct.rings.';
 
@@ -16,7 +16,7 @@ export interface RingShow {
   title: string;
   subtitle: string;
   chip: { label: string; background: string; dark: boolean } | null;
-  fx: FxSpec;
+  fx: VfxSpec;
   /** 0 = objectifs du jour, 1 à 4 = rareté du défi. Les plus simples passent en premier. */
   tier: number;
   replay: boolean;
@@ -106,7 +106,7 @@ export class RingsStore {
       title: badge.title,
       subtitle: badge.description,
       chip: { label: `${tr(fx.rarity)} · ${tr(fx.name)}`, background: fx.chip, dark: !!fx.dark },
-      fx: { rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, glitter: fx.glitter, aurora: fx.aurora, waves: fx.waves, comets: fx.comets },
+      fx: challengeSpec(fx),
       tier: fx.tier,
       replay,
     });
@@ -130,7 +130,7 @@ export class RingsStore {
       title: keys.length === 1 ? tr(TITLE[keys[0]]) : tr('{n} objectifs atteints', { n: keys.length }),
       subtitle: keys.length === 1 ? tr(SUBTITLE[keys[0]]) : `${list.charAt(0).toUpperCase()}${list.slice(1)}.`,
       chip: null,
-      fx: { rings: keys.map(k => CLASSIC[k]) },
+      fx: { style: 'silk', colors: keys.map(k => CLASSIC[k]) },
       tier: 0,
       replay,
     };
@@ -143,7 +143,7 @@ export class RingsStore {
       title: tr(TITLE.steps),
       subtitle: tr(SUBTITLE.steps),
       chip: null,
-      fx: { rings: [CLASSIC.steps] },
+      fx: { style: 'sparkler', colors: [CLASSIC.steps] },
       tier: 0,
       replay,
       steps: { value: entry.steps ?? 0, goal: goals.stepsGoal },

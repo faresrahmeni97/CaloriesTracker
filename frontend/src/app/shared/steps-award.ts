@@ -4,14 +4,20 @@ import { TPipe, tr } from '../core/i18n/i18n';
 import { n0 } from '../core/util/dates';
 import { stepsGoalArt } from './badge-art';
 import { Medal } from './medal';
-import { MEDAL_AT, StepsAwardFx, TEXT_AT } from './steps-award-fx';
+import { CLASSIC } from './ring-variants';
+import { Vfx } from './vfx';
+
+/** La médaille commence son entrée (juste après la fermeture de l'anneau) ; les textes arrivent ensuite. */
+const MEDAL_AT = 1.55;
+const TEXT_AT = 2.35;
+const FONT = "ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif";
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /**
- * Plein écran « objectif de pas atteint », dans l'esprit de la fermeture de l'anneau Bouger de l'app Forme :
- * l'anneau bleu ciel se ferme dans une gerbe d'étincelles, puis la médaille arrive en tournoyant et se pose
- * avec un reflet. Affiché par RingBurst à la place des anneaux classiques quand l'objectif de pas est atteint.
+ * Plein écran « objectif de pas atteint », dans l'esprit des animations de l'Apple Watch : l'anneau bleu ciel
+ * est tracé au cierge magique pendant que le compteur défile, les étincelles retombent en pluie, puis la
+ * médaille arrive en tournoyant et se pose avec un reflet. Affiché par RingBurst à la place des anneaux classiques quand l'objectif de pas est atteint.
  */
 @Component({
   selector: 'app-steps-award',
@@ -20,8 +26,8 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
   template: `
     <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="sa-title" aria-describedby="sa-desc">
       @for (r of [round()]; track r) {
-        <div class="stage" [style.--lead]="lead()" [style.--medal-at]="medalAt" [style.--text-at]="textAt">
-          <canvas #fx aria-hidden="true"></canvas>
+        <canvas #fx class="fx" aria-hidden="true"></canvas>
+        <div #stage class="stage" [style.width.px]="size" [style.height.px]="size" [style.--lead]="lead()" [style.--medal-at]="medalAt">
           <div class="halo" aria-hidden="true"></div>
           <div class="medal" aria-hidden="true">
             <div class="coin" [style.--d.px]="medalSize">
@@ -56,13 +62,17 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
       animation: fade-in 0.4s var(--ease-out) both;
       overflow: hidden;
     }
+    .fx {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
     .stage {
       position: relative;
-      line-height: 0;
+      flex: none;
       margin-top: -24px;
-    }
-    canvas {
-      display: block;
     }
     .medal,
     .halo {
@@ -187,12 +197,13 @@ export class StepsAward {
 
   private readonly store = inject(RingsStore);
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('fx');
+  private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   private readonly ok = viewChild<ElementRef<HTMLButtonElement>>('ok');
-  private fx: StepsAwardFx | null = null;
+  private fx: Vfx | null = null;
 
   protected readonly art = computed(() => stepsGoalArt(this.goal()));
   protected readonly size = Math.min(window.innerWidth, 440);
-  /** La médaille tient dans l'anneau (rayon intérieur 0,2875 × la taille du canvas). */
+  /** La médaille tient dans l'anneau (rayon 0,3 × la taille de la scène). */
   protected readonly medalSize = Math.round(this.size * 0.47);
   protected readonly medalAt = `${MEDAL_AT}s`;
   protected readonly textAt = `${TEXT_AT}s`;
@@ -205,16 +216,25 @@ export class StepsAward {
   constructor() {
     effect(onCleanup => {
       const canvas = this.canvas()?.nativeElement;
-      if (!canvas) return;
+      const stage = this.stage()?.nativeElement;
+      if (!canvas || !stage) return;
       const lead = untracked(() => (this.round() === 0 && !this.replay() ? 550 : 0));
-      const fx = new StepsAwardFx(canvas, {
-        size: this.size,
-        steps: untracked(this.steps),
-        unit: tr('pas'),
-        format: n0,
-        stillAt: reducedMotion() ? 4 : undefined,
-        onClose: () => navigator.userActivation?.hasBeenActive && navigator.vibrate?.([20, 40, 40]),
-      });
+      const box = canvas.getBoundingClientRect();
+      const at = stage.getBoundingClientRect();
+      const cx = at.left - box.left + at.width / 2;
+      const cy = at.top - box.top + at.height / 2;
+      const fx = new Vfx(
+        canvas,
+        { style: 'sparkler', colors: [CLASSIC.steps] },
+        {
+          cx,
+          cy,
+          size: this.size,
+          stillAt: reducedMotion() ? 4 : undefined,
+          onHit: () => navigator.userActivation?.hasBeenActive && navigator.vibrate?.([20, 40, 40]),
+          overlay: (ctx, t) => this.counter(ctx, t, cx, cy, untracked(this.steps)),
+        },
+      );
       this.fx = fx;
       const timer = setTimeout(() => fx.play(), lead);
       onCleanup(() => {
@@ -225,6 +245,28 @@ export class StepsAward {
 
     effect(() => this.ok()?.nativeElement.focus());
     inject(DestroyRef).onDestroy(() => this.fx?.destroy());
+  }
+
+  /** Compteur de pas au centre pendant le tracé ; il s'efface quand la médaille arrive. */
+  private counter(ctx: CanvasRenderingContext2D, t: number, cx: number, cy: number, steps: number): void {
+    const out = Math.min(1, Math.max(0, (t - (MEDAL_AT - 0.2)) / 0.25));
+    if (out >= 1) return;
+    const u = Math.min(1, Math.max(0, (t - 0.3) / 0.95));
+    const value = steps * (1 - (1 - u) ** 3);
+    const s = this.size;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1 - 0.25 * out, 1 - 0.25 * out);
+    ctx.globalAlpha = Math.min(1, t / 0.25) * (1 - out);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.font = `800 ${Math.round(s * 0.1)}px ${FONT}`;
+    ctx.fillText(n0(Math.round(value)), 0, -s * 0.012);
+    ctx.fillStyle = CLASSIC.steps.color;
+    ctx.font = `700 ${Math.round(s * 0.036)}px ${FONT}`;
+    ctx.fillText(tr('pas').toUpperCase(), 0, s * 0.07);
+    ctx.restore();
   }
 
   protected again(): void {

@@ -14,10 +14,11 @@ import 'package:calories_tracker/shared/charts.dart';
 import 'package:calories_tracker/shared/count_up.dart';
 import 'package:calories_tracker/shared/flame.dart';
 import 'package:calories_tracker/shared/medal.dart';
-import 'package:calories_tracker/shared/ring_fx.dart';
+import 'package:calories_tracker/shared/ring_burst.dart';
 import 'package:calories_tracker/shared/ring_variants.dart';
 import 'package:calories_tracker/shared/steps_award.dart';
-import 'package:calories_tracker/shared/steps_award_fx.dart';
+import 'package:calories_tracker/shared/vfx/core.dart' show Kit;
+import 'package:calories_tracker/shared/vfx/vfx.dart';
 import 'package:calories_tracker/shared/ui.dart';
 import 'package:calories_tracker/shared/widgets.dart';
 import 'package:flutter/material.dart';
@@ -74,40 +75,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('moteur des anneaux : chaque variante se dessine sans erreur', () {
-    final specs = <FxSpec>[
-      FxSpec(rings: [classic[GoalKey.kcal]!, classic[GoalKey.prot]!]),
-      for (final fx in challengeFx.values) FxSpec(rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, rare: true),
+  test('effets : chaque scène et chaque défi se dessinent sans erreur', () {
+    final specs = <VfxSpec>[
+      VfxSpec(VfxStyle.silk, [classic[GoalKey.kcal]!]),
+      VfxSpec(VfxStyle.silk, [classic[GoalKey.kcal]!, classic[GoalKey.prot]!, classic[GoalKey.fib]!]),
+      VfxSpec(VfxStyle.sparkler, [classic[GoalKey.steps]!]),
+      for (final fx in challengeFx.values) challengeSpec(fx),
     ];
+    expect({for (final s in specs) s.style}, VfxStyle.values.toSet());
     for (final spec in specs) {
-      final engine = RingFxEngine(spec, 400);
+      final scene = createScene(const Kit(w: 390, h: 844, cx: 195, cy: 330, s: 390), spec);
+      expect(scene.textAt, greaterThan(0));
       paintToPicture((c) {
-        for (var t = 0.0; t < 4.2; t += 1 / 30) {
-          engine.render(c, t, 1 / 30);
+        for (var t = 0.0; t < 4.5; t += 1 / 30) {
+          scene.render(c, t, 1 / 30);
         }
-        engine.render(c, 2, 0, still: true);
       });
     }
+    expect(stepsGoalArt(10000).text, '10k');
   });
 
-  test("objectif de pas : l'anneau et sa gerbe se dessinent sans erreur", () {
-    var closed = 0;
-    final engine = StepsAwardEngine(size: 400, steps: 10432, unit: 'pas', format: n0, onClose: () => closed++);
-    paintToPicture((c) {
-      for (var t = 0.0; t < 4.5; t += 1 / 30) {
-        engine.render(c, t, 1 / 30);
+  testWidgets('anneaux fermés : plein écran, effet et textes', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    for (final fx in [VfxSpec(VfxStyle.silk, [classic[GoalKey.kcal]!]), challengeSpec(challengeFx['full-week']!)]) {
+      final show = RingShow(title: 'Titre', subtitle: 's', fx: fx, tier: 0, replay: true);
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: Scaffold(body: RingBurst(show: show, onClose: () {}))));
+      for (var i = 0; i < 80; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
       }
-      engine.render(c, 4, 0, still: true);
-    });
-    expect(closed, 1);
-    expect(stepsGoalArt(10000).text, '10k');
+      expect(find.byType(VfxLayer), findsOneWidget);
+      expect(find.text('Titre'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('objectif de pas : plein écran et médaille', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final show = RingShow(title: 't', subtitle: 's', fx: FxSpec(rings: [classic[GoalKey.steps]!]), tier: 0, replay: true, steps: (value: 10432, goal: 10000));
+    final show = RingShow(title: 't', subtitle: 's', fx: VfxSpec(VfxStyle.sparkler, [classic[GoalKey.steps]!]), tier: 0, replay: true, steps: (value: 10432, goal: 10000));
     await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: Scaffold(body: StepsAward(show: show, onClose: () {}))));
     for (var i = 0; i < 80; i++) {
       await tester.pump(const Duration(milliseconds: 50));

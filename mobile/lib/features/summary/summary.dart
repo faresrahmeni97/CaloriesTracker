@@ -12,7 +12,6 @@ import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/activity_rings.dart';
-import '../../shared/steps_award_fx.dart';
 import '../../shared/badge_art.dart';
 import '../../shared/count_up.dart';
 import '../../shared/flame.dart';

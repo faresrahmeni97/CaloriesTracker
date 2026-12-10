@@ -5,7 +5,7 @@ import { DailyEntry, Stats } from '../../core/api/models';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { AchievementsStore } from '../../core/achievements-store';
 import { RingsStore } from '../../core/rings-store';
-import { closedGoals } from '../../shared/ring-variants';
+import { STEPS_SKY, closedGoals } from '../../shared/ring-variants';
 import { TrackingStore } from '../../core/tracking-store';
 import { TPipe, tr } from '../../core/i18n/i18n';
 import { ViewContext } from '../../core/view-context';
@@ -19,7 +19,6 @@ import {
   todayIso,
 } from '../../core/util/dates';
 import { ActivityRings, Ring } from '../../shared/activity-rings';
-import { STEPS_SKY } from '../../shared/steps-award-fx';
 import { badgeArt, progressOf, remainingText } from '../../shared/badge-art';
 import { Flame, burnLevel } from '../../shared/flame';
 import { Medal } from '../../shared/medal';

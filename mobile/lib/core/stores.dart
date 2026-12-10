@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../shared/ring_fx.dart';
 import '../shared/ring_variants.dart';
 import 'api/api_client.dart';
 import 'api/models.dart';
@@ -43,7 +42,7 @@ class RingShow {
   final String? chipLabel;
   final List<Color>? chipColors;
   final bool chipDark;
-  final FxSpec fx;
+  final VfxSpec fx;
 
   /// 0 = objectifs du jour, 1 à 4 = rareté du défi. Les plus simples passent en premier.
   final int tier;
@@ -244,7 +243,7 @@ class RingsStore extends ChangeNotifier {
       chipLabel: '${tr(fx.rarity)} · ${tr(fx.name)}',
       chipColors: fx.chip,
       chipDark: fx.dark,
-      fx: FxSpec(rings: challengeRings(fx), prism: fx.prism, nova: fx.nova, fire: fx.fire, rare: true, glitter: fx.glitter, aurora: fx.aurora, waves: fx.waves, comets: fx.comets),
+      fx: challengeSpec(fx),
       tier: fx.tier,
       replay: replay,
     ));
@@ -269,7 +268,7 @@ class RingsStore extends ChangeNotifier {
       eyebrow: replay ? tr('Revoir') : null,
       title: keys.length == 1 ? tr(_title[keys.first]!) : tr('{n} objectifs atteints', {'n': keys.length}),
       subtitle: keys.length == 1 ? tr(_subtitle[keys.first]!) : '${list[0].toUpperCase()}${list.substring(1)}.',
-      fx: FxSpec(rings: keys.map((k) => classic[k]!).toList()),
+      fx: VfxSpec(VfxStyle.silk, keys.map((k) => classic[k]!).toList()),
       tier: 0,
       replay: replay,
     );
@@ -278,7 +277,7 @@ class RingsStore extends ChangeNotifier {
   RingShow _stepsAward(DailyEntry entry, Goals goals, bool replay) => RingShow(
         title: tr(_title[GoalKey.steps]!),
         subtitle: tr(_subtitle[GoalKey.steps]!),
-        fx: FxSpec(rings: [classic[GoalKey.steps]!]),
+        fx: VfxSpec(VfxStyle.sparkler, [classic[GoalKey.steps]!]),
         tier: 0,
         replay: replay,
         steps: (value: (entry.steps ?? 0).toDouble(), goal: goals.stepsGoal),
