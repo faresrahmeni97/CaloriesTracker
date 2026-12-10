@@ -20,6 +20,8 @@ export interface RingShow {
   /** 0 = objectifs du jour, 1 à 4 = rareté du défi. Les plus simples passent en premier. */
   tier: number;
   replay: boolean;
+  /** Objectif de pas : l'animation de l'anneau bleu ciel et sa médaille, à la place des anneaux classiques. */
+  steps?: { value: number; goal: number };
 }
 
 const TITLE: Record<GoalKey, string> = {
@@ -41,6 +43,7 @@ const SUBTITLE: Record<GoalKey, string> = {
 /**
  * Animations des anneaux. Les objectifs du jour atteints depuis la dernière visite (aujourd'hui ou hier,
  * pour une journée saisie le lendemain matin) ont l'animation classique, chacun dans sa couleur.
+ * L'objectif de pas a la sienne, façon anneau Bouger de l'app Forme : anneau bleu ciel et médaille.
  * Les défis difficiles (trophées de semaine, journée complète, flammes) ont chacun leur animation rare ;
  * ils arrivent par AchievementsStore, qui les repère comme n'importe quel trophée gagné.
  */
@@ -72,9 +75,10 @@ export class RingsStore {
 
       seen[e.date] = [...new Set([...before, ...closed])];
       changed = true;
+      const others = fresh.filter(k => k !== 'steps');
       // Les cinq d'un coup : c'est le défi « Journée complète », fêté en or par les trophées.
-      if (closed.length === GOAL_ORDER.length) continue;
-      this.push(this.classic(fresh, false));
+      if (others.length && closed.length < GOAL_ORDER.length) this.push(this.classic(others, false));
+      if (fresh.includes('steps')) this.push(this.stepsAward(e, goals, false));
     }
 
     if (!changed) return;
@@ -87,7 +91,9 @@ export class RingsStore {
   /** Rejoue l'animation des objectifs atteints de la journée affichée. */
   replay(entry: DailyEntry, goals: Goals): void {
     const closed = closedGoals(entry, goals);
-    if (closed.length) this.push(this.classic(closed, true));
+    const others = closed.filter(k => k !== 'steps');
+    if (others.length) this.push(this.classic(others, true));
+    if (closed.includes('steps')) this.push(this.stepsAward(entry, goals, true));
   }
 
   /** Un trophée vient d'être gagné : s'il s'agit d'un défi, il a son animation rare. Renvoie false sinon. */
@@ -127,6 +133,20 @@ export class RingsStore {
       fx: { rings: keys.map(k => CLASSIC[k]) },
       tier: 0,
       replay,
+    };
+  }
+
+  private stepsAward(entry: DailyEntry, goals: Goals, replay: boolean): RingShow {
+    return {
+      id: 0,
+      eyebrow: null,
+      title: tr(TITLE.steps),
+      subtitle: tr(SUBTITLE.steps),
+      chip: null,
+      fx: { rings: [CLASSIC.steps] },
+      tier: 0,
+      replay,
+      steps: { value: entry.steps ?? 0, goal: goals.stepsGoal },
     };
   }
 

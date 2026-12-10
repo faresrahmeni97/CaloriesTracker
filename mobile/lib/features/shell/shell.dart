@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../shared/celebration.dart';
 import '../../shared/glass_drop.dart';
 import '../../shared/ring_burst.dart';
+import '../../shared/steps_award.dart';
 import '../../shared/ui.dart';
 import '../awards/awards.dart';
 import '../history/history.dart';
@@ -252,7 +253,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               ),
 
               if (ring != null)
-                Positioned.fill(child: RingBurst(key: ValueKey('ring${ring.id}'), show: ring, onClose: store.rings.dismiss))
+                Positioned.fill(
+                  child: ring.steps != null
+                      ? StepsAward(key: ValueKey('ring${ring.id}'), show: ring, onClose: store.rings.dismiss)
+                      : RingBurst(key: ValueKey('ring${ring.id}'), show: ring, onClose: store.rings.dismiss),
+                )
               else if (cel != null)
                 Positioned.fill(
                   child: _Fade(

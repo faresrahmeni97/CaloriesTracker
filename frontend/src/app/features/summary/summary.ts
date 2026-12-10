@@ -18,7 +18,8 @@ import {
   startOfWeek,
   todayIso,
 } from '../../core/util/dates';
-import { ActivityRings } from '../../shared/activity-rings';
+import { ActivityRings, Ring } from '../../shared/activity-rings';
+import { STEPS_SKY } from '../../shared/steps-award-fx';
 import { badgeArt, progressOf, remainingText } from '../../shared/badge-art';
 import { Flame, burnLevel } from '../../shared/flame';
 import { Medal } from '../../shared/medal';
@@ -149,14 +150,17 @@ interface MacroBar {
                 </div>
               </section>
               <section class="card steps" [class.pressable]="canWrite()" (click)="edit()">
-                <svg class="steps-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <ellipse cx="8" cy="7.5" rx="2.8" ry="4" /><ellipse cx="8" cy="14.6" rx="2.2" ry="1.8" />
-                  <ellipse cx="16" cy="10.5" rx="2.8" ry="4" /><ellipse cx="16" cy="17.6" rx="2.2" ry="1.8" />
-                </svg>
+                <!-- Anneau du jour, comme l'anneau Bouger : il se ferme à l'objectif et fait un second tour au-delà. -->
+                <div class="steps-ring" [class.closed]="(e.steps ?? 0) >= stepsGoal()">
+                  <app-activity-rings [data]="stepsRing()" [size]="76" [thickness]="0.16" />
+                  <svg class="steps-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <ellipse cx="8" cy="7.5" rx="2.8" ry="4" /><ellipse cx="8" cy="14.6" rx="2.2" ry="1.8" />
+                    <ellipse cx="16" cy="10.5" rx="2.8" ry="4" /><ellipse cx="16" cy="17.6" rx="2.2" ry="1.8" />
+                  </svg>
+                </div>
                 <div class="eyebrow"><i class="swatch" style="background: var(--c-steps)"></i>{{ 'Pas' | t }}</div>
                 @if (e.steps != null) {
                   <div class="value-lg"><app-count-up [value]="e.steps" /><span class="unit">/ {{ fmt0(stepsGoal()) }}</span></div>
-                  <div class="meter"><span [style.width.%]="pct(e.steps, stepsGoal())" style="background: var(--c-steps)"></span></div>
                   <div class="status small" [class.ok]="e.steps >= stepsGoal()">
                     {{ e.steps >= stepsGoal() ? ('Objectif atteint' | t) : ('Encore {n} pas' | t: { n: fmt0(stepsGoal() - e.steps) }) }}
                   </div>
@@ -282,7 +286,7 @@ interface MacroBar {
     .steps {
       grid-column: 1 / -1;
       position: relative;
-      padding-right: 84px;
+      padding-right: 112px;
     }
     .week-avg {
       font-size: 12px;
@@ -296,15 +300,24 @@ interface MacroBar {
     .week-avg b.ok {
       color: var(--c-steps);
     }
-    .steps-icon {
+    .steps-ring {
       position: absolute;
       top: 50%;
-      right: 26px;
-      width: 40px;
-      height: 40px;
+      right: 18px;
       transform: translateY(-50%);
-      fill: var(--c-steps);
-      opacity: 0.9;
+      border-radius: 50%;
+      transition: filter 0.6s var(--ease-out);
+    }
+    .steps-ring.closed {
+      filter: drop-shadow(0 0 10px rgba(100, 210, 255, 0.35));
+    }
+    .steps-icon {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 26px;
+      height: 26px;
+      fill: var(--c-steps-end);
     }
     .dim {
       color: var(--text-3);
@@ -633,6 +646,9 @@ export class Summary {
   });
   protected readonly burn = computed(() => burnLevel(this.burnRatio()));
   protected readonly stepsGoal = computed(() => this.goals()?.stepsGoal ?? 10_000);
+  protected readonly stepsRing = computed<Ring[]>(() => [
+    { key: 'steps', label: 'Pas', value: this.entry()?.steps ?? 0, goal: this.stepsGoal(), color: STEPS_SKY.color, colorEnd: STEPS_SKY.end },
+  ]);
   protected readonly heat = computed(() => Math.min(1, this.burnRatio() / 2).toFixed(2));
 
   protected readonly recentBadges = computed(() =>

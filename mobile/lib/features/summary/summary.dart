@@ -12,6 +12,7 @@ import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/activity_rings.dart';
+import '../../shared/steps_award_fx.dart';
 import '../../shared/badge_art.dart';
 import '../../shared/count_up.dart';
 import '../../shared/flame.dart';
@@ -414,7 +415,7 @@ class _SummaryPageState extends State<SummaryPage> {
     final stepsCard = Pressable(
       onTap: canWrite ? _edit : null,
       child: AppCard(
-        padding: const EdgeInsets.fromLTRB(16, 16, 84, 16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 112, 16),
         child: Stack(clipBehavior: Clip.none, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Eyebrow(tr('Pas'), swatch: C.steps),
@@ -423,8 +424,6 @@ class _SummaryPageState extends State<SummaryPage> {
                 CountUp(value: e.steps!.toDouble(), style: T.valueLg),
                 Text(' / ${n0(stepsGoal)}', style: T.unit.copyWith(fontSize: 14)),
               ]),
-              const SizedBox(height: 8),
-              Meter(value: e.steps! / stepsGoal, color: C.steps),
               const SizedBox(height: 4),
               Text.rich(
                 TextSpan(children: [
@@ -450,7 +449,28 @@ class _SummaryPageState extends State<SummaryPage> {
                 ),
               ),
           ]),
-          Positioned(right: -68, top: 0, bottom: 0, child: Center(child: Svg(stepsSvg, size: 40, color: C.steps, fill: C.steps, stroke: 0))),
+          // Anneau du jour, comme l'anneau Bouger : il se ferme à l'objectif et fait un second tour au-delà.
+          Positioned(
+            right: -98,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [if ((e.steps ?? 0) >= stepsGoal) BoxShadow(color: StepsSky.end.withValues(alpha: 0.3), blurRadius: 14)],
+                ),
+                child: Stack(alignment: Alignment.center, children: [
+                  ActivityRings(
+                    data: [RingData(key: 'steps', label: 'Pas', value: (e.steps ?? 0).toDouble(), goal: stepsGoal, color: StepsSky.color, colorEnd: StepsSky.end)],
+                    size: 76,
+                    thickness: 0.16,
+                  ),
+                  const Svg(stepsSvg, size: 26, color: StepsSky.end, fill: StepsSky.end, stroke: 0),
+                ]),
+              ),
+            ),
+          ),
         ]),
       ),
     );

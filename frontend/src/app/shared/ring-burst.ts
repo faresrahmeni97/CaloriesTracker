@@ -2,42 +2,48 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { RingsStore } from '../core/rings-store';
 import { RingFx, flashAt } from './ring-fx';
 import { TPipe } from '../core/i18n/i18n';
+import { StepsAward } from './steps-award';
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /**
  * Plein écran « anneaux fermés ». Objectifs du jour : animation classique, chaque anneau dans sa couleur.
  * Défis : animation rare, les anneaux se dissolvent en filaments d'énergie puis se reforment dans un flash.
+ * Objectif de pas : sa propre animation, l'anneau bleu ciel et sa médaille (StepsAward).
  * Passe avant la célébration des trophées. « Revoir » rejoue tout.
  */
 @Component({
   selector: 'app-ring-burst',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TPipe],
+  imports: [StepsAward, TPipe],
   host: { '(document:keydown.escape)': 'close()' },
   template: `
     @for (s of current(); track s.id) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="rb-title" aria-describedby="rb-desc">
-        <div class="stage">
-          <canvas #fx aria-hidden="true"></canvas>
-        </div>
-        @for (r of [round()]; track r) {
-          <div class="content" [style.--lead]="lead()" [style.--at]="textAt()">
-            @if (s.eyebrow) {
-              <div class="eyebrow">{{ s.eyebrow }}</div>
-            }
-            @if (s.chip; as c) {
-              <div class="chip" [class.shimmer]="s.tier >= 2" [class.dark]="c.dark" [style.background]="c.background">{{ c.label }}</div>
-            }
-            <h2 id="rb-title">{{ s.title }}</h2>
-            <p id="rb-desc" class="muted">{{ s.subtitle }}</p>
-            <div class="actions">
-              <button type="button" class="btn secondary" (click)="again()">{{ 'Revoir' | t }}</button>
-              <button #ok type="button" class="btn" (click)="close()">{{ 'Continuer' | t }}</button>
-            </div>
+      @if (s.steps; as st) {
+        <app-steps-award [steps]="st.value" [goal]="st.goal" [replay]="s.replay" />
+      } @else {
+        <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="rb-title" aria-describedby="rb-desc">
+          <div class="stage">
+            <canvas #fx aria-hidden="true"></canvas>
           </div>
-        }
-      </div>
+          @for (r of [round()]; track r) {
+            <div class="content" [style.--lead]="lead()" [style.--at]="textAt()">
+              @if (s.eyebrow) {
+                <div class="eyebrow">{{ s.eyebrow }}</div>
+              }
+              @if (s.chip; as c) {
+                <div class="chip" [class.shimmer]="s.tier >= 2" [class.dark]="c.dark" [style.background]="c.background">{{ c.label }}</div>
+              }
+              <h2 id="rb-title">{{ s.title }}</h2>
+              <p id="rb-desc" class="muted">{{ s.subtitle }}</p>
+              <div class="actions">
+                <button type="button" class="btn secondary" (click)="again()">{{ 'Revoir' | t }}</button>
+                <button #ok type="button" class="btn" (click)="close()">{{ 'Continuer' | t }}</button>
+              </div>
+            </div>
+          }
+        </div>
+      }
     }
   `,
   styles: `

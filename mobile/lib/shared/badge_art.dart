@@ -212,6 +212,18 @@ BadgeArt badgeArt(String id, AchievementCategory category) {
 
 BadgeArt artOf(Achievement a) => badgeArt(a.id, a.category);
 
+/// Médaille de l'objectif de pas du jour, remise par l'animation de fin de journée : émail bleu ciel
+/// cloisonné d'or et grand chiffre en fil d'or, comme les Move Goals d'Apple.
+BadgeArt stepsGoalArt(double goal) => BadgeArt(
+      style: MedalStyle.enamel,
+      shape: MedalShape.circle,
+      metal: MedalMetal.gold,
+      from: hex(_enamel['cyan']![0]),
+      to: hex(_enamel['cyan']![1]),
+      text: '${_nf.format(goal / 1000)}k',
+      seed: 1,
+    );
+
 int _hash(String text) {
   var h = 0;
   for (final c in text.codeUnits) {

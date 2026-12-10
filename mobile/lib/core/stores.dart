@@ -34,6 +34,7 @@ class RingShow {
     required this.fx,
     required this.tier,
     required this.replay,
+    this.steps,
   });
 
   final int id;
@@ -48,6 +49,9 @@ class RingShow {
   final int tier;
   final bool replay;
 
+  /// Objectif de pas : l'animation de l'anneau bleu ciel et sa médaille, à la place des anneaux classiques.
+  final ({double value, double goal})? steps;
+
   RingShow withId(int id) => RingShow(
         id: id,
         eyebrow: eyebrow,
@@ -59,6 +63,7 @@ class RingShow {
         fx: fx,
         tier: tier,
         replay: replay,
+        steps: steps,
       );
 }
 
@@ -175,6 +180,7 @@ class TrackingStore extends ChangeNotifier {
 
 /// Animations des anneaux. Les objectifs du jour atteints depuis la dernière visite (aujourd'hui ou hier,
 /// pour une journée saisie le lendemain matin) ont l'animation classique, chacun dans sa couleur.
+/// L'objectif de pas a la sienne, façon anneau Bouger de l'app Forme : anneau bleu ciel et médaille.
 /// Les défis difficiles ont chacun leur animation rare ; ils arrivent par AchievementsStore.
 class RingsStore extends ChangeNotifier {
   RingsStore(this._tracking, this._auth);
@@ -206,9 +212,10 @@ class RingsStore extends ChangeNotifier {
 
       seen[e.date] = {...before, ...closed.map((k) => k.name)}.toList();
       changed = true;
+      final others = fresh.where((k) => k != GoalKey.steps).toList();
       // Les cinq d'un coup : c'est le défi « Journée complète », fêté en or par les trophées.
-      if (closed.length == goalOrder.length) continue;
-      _push(_classic(fresh, false));
+      if (others.isNotEmpty && closed.length < goalOrder.length) _push(_classic(others, false));
+      if (fresh.contains(GoalKey.steps)) _push(_stepsAward(e, goals, false));
     }
 
     if (!changed) return;
@@ -221,7 +228,9 @@ class RingsStore extends ChangeNotifier {
   /// Rejoue l'animation des objectifs atteints de la journée affichée.
   void replay(DailyEntry entry, Goals goals) {
     final closed = closedGoals(entry, goals);
-    if (closed.isNotEmpty) _push(_classic(closed, true));
+    final others = closed.where((k) => k != GoalKey.steps).toList();
+    if (others.isNotEmpty) _push(_classic(others, true));
+    if (closed.contains(GoalKey.steps)) _push(_stepsAward(entry, goals, true));
   }
 
   /// Un trophée vient d'être gagné : s'il s'agit d'un défi, il a son animation rare. Renvoie false sinon.
@@ -265,6 +274,15 @@ class RingsStore extends ChangeNotifier {
       replay: replay,
     );
   }
+
+  RingShow _stepsAward(DailyEntry entry, Goals goals, bool replay) => RingShow(
+        title: tr(_title[GoalKey.steps]!),
+        subtitle: tr(_subtitle[GoalKey.steps]!),
+        fx: FxSpec(rings: [classic[GoalKey.steps]!]),
+        tier: 0,
+        replay: replay,
+        steps: (value: (entry.steps ?? 0).toDouble(), goal: goals.stepsGoal),
+      );
 
   /// La file garde l'animation en cours en tête ; derrière, les objectifs du jour passent avant les défis.
   void _push(RingShow show) {

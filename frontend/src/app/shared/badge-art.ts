@@ -153,6 +153,16 @@ export function badgeArt(a: Pick<Achievement, 'id' | 'category'>): BadgeArt {
   return { ...rest, band: rest.band && tr(rest.band), from, to, prism: fx?.prism, seed: hash(a.id) };
 }
 
+/**
+ * Médaille de l'objectif de pas du jour, remise par l'animation de fin de journée : émail bleu ciel
+ * cloisonné d'or et grand chiffre en fil d'or, comme les Move Goals d'Apple.
+ */
+export function stepsGoalArt(goal: number): BadgeArt {
+  const [from, to] = ENAMEL.cyan;
+  const text = `${numFmt({ maximumFractionDigits: 1 }).format(goal / 1000)}k`;
+  return { style: 'enamel', shape: 'circle', metal: 'gold', from, to, text, seed: 1 };
+}
+
 function hash(text: string): number {
   let h = 0;
   for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;

@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:calories_tracker/core/api/models.dart';
+import 'package:calories_tracker/core/stores.dart';
 import 'package:calories_tracker/core/theme.dart';
 import 'package:calories_tracker/core/util/dates.dart';
 import 'package:calories_tracker/features/trends/kpi_card.dart';
@@ -15,6 +16,8 @@ import 'package:calories_tracker/shared/flame.dart';
 import 'package:calories_tracker/shared/medal.dart';
 import 'package:calories_tracker/shared/ring_fx.dart';
 import 'package:calories_tracker/shared/ring_variants.dart';
+import 'package:calories_tracker/shared/steps_award.dart';
+import 'package:calories_tracker/shared/steps_award_fx.dart';
 import 'package:calories_tracker/shared/ui.dart';
 import 'package:calories_tracker/shared/widgets.dart';
 import 'package:flutter/material.dart';
@@ -85,6 +88,33 @@ void main() {
         engine.render(c, 2, 0, still: true);
       });
     }
+  });
+
+  test("objectif de pas : l'anneau et sa gerbe se dessinent sans erreur", () {
+    var closed = 0;
+    final engine = StepsAwardEngine(size: 400, steps: 10432, unit: 'pas', format: n0, onClose: () => closed++);
+    paintToPicture((c) {
+      for (var t = 0.0; t < 4.5; t += 1 / 30) {
+        engine.render(c, t, 1 / 30);
+      }
+      engine.render(c, 4, 0, still: true);
+    });
+    expect(closed, 1);
+    expect(stepsGoalArt(10000).text, '10k');
+  });
+
+  testWidgets('objectif de pas : plein écran et médaille', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final show = RingShow(title: 't', subtitle: 's', fx: FxSpec(rings: [classic[GoalKey.steps]!]), tier: 0, replay: true, steps: (value: 10432, goal: 10000));
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: Scaffold(body: StepsAward(show: show, onClose: () {}))));
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(Medal), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   test('célébrations : chaque famille se dessine sans erreur', () {
