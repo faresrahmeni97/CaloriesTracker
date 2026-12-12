@@ -99,6 +99,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _select(int i) {
     if (i == _tab) return;
     HapticFeedback.selectionClick();
+    _store.showcase.value = false;
     setState(() {
       _tab = i;
       // Nouvel écran : la barre se redéploie.
@@ -137,7 +138,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final viewed = store.viewed;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([store.rings, store.achievements]),
+      listenable: Listenable.merge([store.rings, store.achievements, store.showcase]),
       builder: (context, _) {
         final ring = store.rings.queue.isEmpty ? null : store.rings.queue.first;
         // Les anneaux passent d'abord : les trophées attendent la fin de leur animation.
@@ -145,13 +146,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         final overlay = ring != null || cel != null;
 
         return PopScope(
-          canPop: _tab == 0 && !overlay,
+          canPop: _tab == 0 && !overlay && !store.showcase.value,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
             if (ring != null) {
               store.rings.dismiss();
             } else if (cel != null) {
               store.achievements.dismissCelebration();
+            } else if (store.showcase.value) {
+              store.showcase.value = false;
             } else {
               _select(0);
             }

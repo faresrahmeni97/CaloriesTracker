@@ -96,6 +96,16 @@ export class RingsStore {
     if (closed.includes('steps')) this.push(this.stepsAward(entry, goals, true));
   }
 
+  /** Vitrine : joue l'animation des objectifs donnés, comme un « Revoir ». */
+  preview(keys: GoalKey[]): void {
+    if (keys.length) this.push(this.classic(keys, true));
+  }
+
+  /** Vitrine : joue la récompense de l'objectif de pas. */
+  previewSteps(steps: number, goal: number): void {
+    this.push(this.stepsShow(steps, goal, true));
+  }
+
   /** Un trophée vient d'être gagné : s'il s'agit d'un défi, il a son animation rare. Renvoie false sinon. */
   celebrate(badge: Achievement, replay = false): boolean {
     const fx = CHALLENGE_FX[badge.id];
@@ -137,6 +147,10 @@ export class RingsStore {
   }
 
   private stepsAward(entry: DailyEntry, goals: Goals, replay: boolean): RingShow {
+    return this.stepsShow(entry.steps ?? 0, goals.stepsGoal, replay);
+  }
+
+  private stepsShow(value: number, goal: number, replay: boolean): RingShow {
     return {
       id: 0,
       eyebrow: null,
@@ -146,7 +160,7 @@ export class RingsStore {
       fx: { style: 'sparkler', colors: [CLASSIC.steps] },
       tier: 0,
       replay,
-      steps: { value: entry.steps ?? 0, goal: goals.stepsGoal },
+      steps: { value, goal },
     };
   }
 

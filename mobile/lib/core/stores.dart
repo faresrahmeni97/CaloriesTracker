@@ -115,6 +115,9 @@ class TrackingStore extends ChangeNotifier {
   /// Un écran demande à changer d'onglet (0 Résumé … 4 Profil) ; la coquille l'exécute.
   final tabRequest = ValueNotifier<int?>(null);
 
+  /// Vitrine des animations ouverte dans l'onglet Profil (le retour Android la referme).
+  final showcase = ValueNotifier<bool>(false);
+
   void goToTab(int i) => tabRequest.value = i;
 
   ViewedProfile? get viewed => _viewed;
@@ -232,6 +235,14 @@ class RingsStore extends ChangeNotifier {
     if (closed.contains(GoalKey.steps)) _push(_stepsAward(entry, goals, true));
   }
 
+  /// Vitrine : joue l'animation des objectifs donnés, comme un « Revoir ».
+  void preview(List<GoalKey> keys) {
+    if (keys.isNotEmpty) _push(_classic(keys, true));
+  }
+
+  /// Vitrine : joue la récompense de l'objectif de pas.
+  void previewSteps(double steps, double goal) => _push(_stepsShow(steps, goal, true));
+
   /// Un trophée vient d'être gagné : s'il s'agit d'un défi, il a son animation rare. Renvoie false sinon.
   bool celebrate(Achievement badge, {bool replay = false}) {
     final fx = challengeFx[badge.id];
@@ -274,13 +285,15 @@ class RingsStore extends ChangeNotifier {
     );
   }
 
-  RingShow _stepsAward(DailyEntry entry, Goals goals, bool replay) => RingShow(
+  RingShow _stepsAward(DailyEntry entry, Goals goals, bool replay) => _stepsShow((entry.steps ?? 0).toDouble(), goals.stepsGoal, replay);
+
+  RingShow _stepsShow(double value, double goal, bool replay) => RingShow(
         title: tr(_title[GoalKey.steps]!),
         subtitle: tr(_subtitle[GoalKey.steps]!),
         fx: VfxSpec(VfxStyle.sparkler, [classic[GoalKey.steps]!]),
         tier: 0,
         replay: replay,
-        steps: (value: (entry.steps ?? 0).toDouble(), goal: goals.stepsGoal),
+        steps: (value: value, goal: goal),
       );
 
   /// La file garde l'animation en cours en tête ; derrière, les objectifs du jour passent avant les défis.
@@ -373,8 +386,11 @@ class AchievementsStore extends ChangeNotifier {
     // Première visite : on mémorise l'existant sans tout célébrer d'un coup.
     if (stored == null) return;
     final seen = stored.toSet();
+    var news = earned.where((b) => !seen.contains(sig(b))).toList();
+    // Une Semaine étoilée compte aussi comme Semaine en marche : seule la plus rare est fêtée.
+    if (news.any((b) => b.id == 'week-steps-10k')) news = news.where((b) => b.id != 'week-steps').toList();
     // Les défis ont leur animation d'anneaux rare ; les autres trophées, la médaille.
-    final fresh = earned.where((b) => !seen.contains(sig(b)) && !_rings.celebrate(b)).toList();
+    final fresh = news.where((b) => !_rings.celebrate(b)).toList();
     if (fresh.isEmpty) return;
     celebrations = [
       ...celebrations,

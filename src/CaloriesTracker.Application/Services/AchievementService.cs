@@ -112,6 +112,7 @@ public sealed class AchievementService(
             Week("week-fiber", Lang.T("Semaine riche en fibres", "Fiber-rich week"), Lang.T($"Atteindre {goals?.FiberMinG ?? 0} g de fibres 7 jours d'affilée.", $"Reach {goals?.FiberMinG ?? 0} g of fiber 7 days in a row."), days, FiberMet),
             Week("week-burn", Lang.T("Semaine active", "Active week"), Lang.T($"Brûler {activeGoal:N0} kcal actives 7 jours d'affilée.", $"Burn {activeGoal:N0} active kcal 7 days in a row."), days, BurnMet),
             Week("week-steps", Lang.T("Semaine en marche", "Week on the move"), Lang.T($"Faire {goalText} pas 7 jours d'affilée.", $"Walk {goalText} steps 7 days in a row."), days, StepsMet),
+            StepsFullWeek(days, 10_000),
             Week("perfect-week", Lang.T("Semaine parfaite", "Perfect week"), Lang.T("Fermer les trois anneaux 7 jours d'affilée.", "Close all three rings 7 days in a row."), days, Perfect),
             Week("full-week", Lang.T("Semaine complète", "Complete week"), Lang.T("Atteindre les cinq objectifs du jour 7 jours d'affilée.", "Reach all five daily goals 7 days in a row."), days, FullDay),
 
@@ -227,6 +228,27 @@ public sealed class AchievementService(
         return Repeatable($"steps-avg-{target / 1000}k", Steps, title,
             Lang.T($"Faire en moyenne {text} pas par jour sur une semaine, du lundi au dimanche (un jour sans pas compte pour zéro).", $"Average {text} steps a day over a week, Monday to Sunday (a day without steps counts as zero)."),
             hits, Math.Round(best), target, "pas/j");
+    }
+
+    /// <summary>
+    /// Semaine étoilée : <paramref name="target"/> pas chacun des sept jours d'une semaine, du lundi au dimanche.
+    /// Gagnée le dimanche, regagnée chaque semaine où c'est le cas ; la progression montre le meilleur nombre
+    /// de jours d'une même semaine. Identifiant : week-steps-10k.
+    /// </summary>
+    private static AchievementDto StepsFullWeek(IReadOnlyList<DailyEntry> days, int target)
+    {
+        var hits = new List<DateOnly>();
+        var best = 0;
+        foreach (var week in days.GroupBy(e => StartOfWeek(e.Date)))
+        {
+            var met = week.Where(e => e.Steps >= target).ToList();
+            if (met.Count == 7) hits.Add(met.Max(e => e.Date));
+            best = Math.Max(best, met.Count);
+        }
+        var text = target.ToString("N0", CultureInfo.CurrentCulture);
+        return Repeatable($"week-steps-{target / 1000}k", Challenge, Lang.T("Semaine étoilée", "Starry week"),
+            Lang.T($"Faire {text} pas chaque jour d'une semaine, du lundi au dimanche.", $"Walk {text} steps every day of a week, Monday to Sunday."),
+            hits, best, 7, "jours");
     }
 
     private static AchievementDto StepsInADay(string id, string title, int target, IReadOnlyList<DailyEntry> days, int best) =>

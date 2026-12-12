@@ -101,4 +101,46 @@ void main() {
     expect(find.text('MAX CALORIES / DAY'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('vitrine des animations : ouverte depuis le profil, chaque ligne joue son animation', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final client = ApiClient(client: fakeApi());
+    final auth = AuthService(client);
+    final store = TrackingStore(client, auth);
+    await tester.runAsync(() => auth.login('fares@example.fr', 'secret123'));
+    await tester.pumpWidget(MultiProvider(
+      providers: [ChangeNotifierProvider.value(value: auth), ChangeNotifierProvider.value(value: store)],
+      child: MaterialApp(theme: buildTheme(), home: const Scaffold(body: ProfilePage())),
+    ));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.scrollUntilVisible(find.text('Vitrine des animations'), 200);
+    await tester.tap(find.text('Vitrine des animations'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(store.showcase.value, isTrue);
+    expect(find.text('Objectifs du jour'), findsOneWidget);
+
+    // Objectif du jour : la soie ; défi : son effet rare (ici les bulles du Prisme, montré sous son nom d'effet).
+    await tester.tap(find.text('Calories').first);
+    expect(store.rings.queue.single.fx.style.name, 'silk');
+    store.rings.reset();
+    await tester.scrollUntilVisible(find.text('Prisme'), 200);
+    await tester.ensureVisible(find.text('Prisme'));
+    await tester.pump();
+    await tester.tap(find.text('Prisme'));
+    expect(store.rings.queue.single.fx.style.name, 'bubbles');
+    store.rings.reset();
+
+    await tester.ensureVisible(find.text('Profil'));
+    await tester.pump();
+    await tester.tap(find.text('Profil'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(store.showcase.value, isFalse);
+    expect(find.text('Réglages généraux'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -14,12 +14,14 @@ class _Stroke {
   final double from, to, seed;
 }
 
-/// Étoile d'or (Journée complète, cinq objectifs = cinq branches) : trois cierges magiques dessinent le
+/// Étoile (Journée complète en or, cinq objectifs = cinq branches ; Semaine étoilée en bleu ciel) : trois cierges magiques dessinent le
 /// contour en même temps, puis deux traits la barrent, comme un dessin à la lumière ; les fils d'or
 /// tremblent. Ensuite l'étoile s'effrite en poussière d'or, et garde un éclat qui scintille.
 class StarScene implements Scene {
   StarScene(this.kit, List<FxColors> stops)
-      : golds = [...stops.map((c) => c.color), ...stops.map((c) => c.hot), const Color(0xFFFFF6D6)] {
+      // Les couleurs de l'étoile viennent de sa palette : or pour la Journée complète, bleu ciel pour la Semaine étoilée.
+      : fx = stops.first,
+        golds = [...stops.map((c) => c.color), ...stops.map((c) => c.hot), Color.lerp(stops.first.hot, Colors.white, 0.5)!] {
     final big = kit.s * 0.37;
     final v = List.generate(10, (i) {
       final r = i.isOdd ? big * 0.44 : big;
@@ -34,14 +36,15 @@ class StarScene implements Scene {
       path([9, 4], 0.55, 0.95),
       path([0, 5], 0.6, 1.0),
     ];
-    glowSprite(const Color(0xFFFFC935));
-    glowSprite(const Color(0xFFFFF6D6), 0.3);
+    glowSprite(fx.color);
+    glowSprite(fx.hot, 0.3);
     for (final c in golds) {
       glowSprite(c, 0.35);
     }
   }
 
   final Kit kit;
+  final FxColors fx;
   final List<Color> golds;
   late final List<_Stroke> _strokes;
   @override
@@ -67,10 +70,10 @@ class StarScene implements Scene {
       var end = st.len.indexWhere((l) => l > total);
       if (end < 0) end = st.len.length;
 
-      // Halo d'or le long du trait.
-      canvas.drawPath(Path()..addPolygon(st.pts.sublist(0, end), false), stroke(const Color(0xFFFFB300), 12 * k, alpha: 0.2 * alpha)..strokeJoin = StrokeJoin.round);
+      // Halo le long du trait.
+      canvas.drawPath(Path()..addPolygon(st.pts.sublist(0, end), false), stroke(fx.glow, 12 * k, alpha: 0.2 * alpha)..strokeJoin = StrokeJoin.round);
 
-      // Trois fils d'or qui ondulent autour du tracé.
+      // Trois fils de lumière qui ondulent autour du tracé.
       for (var f = 0; f < 3; f++) {
         final pts = <Offset>[];
         for (var i = 0; i < end; i++) {
@@ -88,8 +91,8 @@ class StarScene implements Scene {
       // Tête du cierge magique et ses étincelles.
       if (p < 1 && end > 0) {
         final h = st.pts[end - 1];
-        blit(canvas, glowSprite(const Color(0xFFFFC935)), h.dx, h.dy, 34 * k, 0.6);
-        blit(canvas, glowSprite(const Color(0xFFFFF6D6), 0.3), h.dx, h.dy, 14 * k, 1);
+        blit(canvas, glowSprite(fx.color), h.dx, h.dy, 34 * k, 0.6);
+        blit(canvas, glowSprite(fx.hot, 0.3), h.dx, h.dy, 14 * k, 1);
         final n = (dt * 260 + chance()).floor();
         for (var i = 0; i < n; i++) {
           final a = rand(0, tau), v = rand(30, 140) * k;
@@ -98,7 +101,7 @@ class StarScene implements Scene {
       }
     }
 
-    // Poussière d'or qui se détache du tracé (beaucoup pendant l'effritement, un peu ensuite).
+    // Poussière qui se détache du tracé (beaucoup pendant l'effritement, un peu ensuite).
     if (t > 1.6) {
       final rate = 30 + 520 * (crumble > 0 && crumble < 1 ? 1 - crumble * 0.7 : 0) + (t > 3.3 ? 70 : 0);
       _debt += dt * rate;

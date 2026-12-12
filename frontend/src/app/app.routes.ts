@@ -55,6 +55,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/history/history').then((m) => m.History),
       },
       {
+        path: 'showcase',
+        title: 'Vitrine des animations',
+        loadComponent: () => import('./features/showcase/showcase').then((m) => m.Showcase),
+      },
+      {
         path: 'profile',
         title: 'Profil',
         loadComponent: () => import('./features/profile/profile').then((m) => m.Profile),

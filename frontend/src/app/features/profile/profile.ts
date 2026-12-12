@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { LANGUAGES, Lang, TPipe, lang, tr } from '../../core/i18n/i18n';
 import { TrackingStore } from '../../core/tracking-store';
@@ -55,7 +56,7 @@ type SheetId = 'account' | 'goals' | 'sharing' | 'claude' | 'language' | 'passwo
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, ApiKeysSection, SharingSection, Sheet, ActivityRings, TPipe],
+  imports: [FormsModule, RouterLink, ApiKeysSection, SharingSection, Sheet, ActivityRings, TPipe],
   template: `
     <main class="page">
       <h1 class="large-title">{{ 'Profil' | t }}</h1>
@@ -121,6 +122,17 @@ type SheetId = 'account' | 'goals' | 'sharing' | 'claude' | 'language' | 'passwo
           <span class="value">{{ currentLanguage() }}</span>
           <span class="chev" aria-hidden="true">›</span>
         </button>
+      </div>
+
+      <h2 class="group-title">{{ 'Trophées' | t }}</h2>
+      <div class="list">
+        <a class="list-row" routerLink="/showcase">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" /><path d="M10 8.6v6.8l5.4-3.4z" />
+          </svg>
+          <span class="grow">{{ 'Vitrine des animations' | t }}</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </a>
       </div>
 
       <h2 class="group-title">{{ 'Compte et sécurité' | t }}</h2>
@@ -391,6 +403,10 @@ type SheetId = 'account' | 'goals' | 'sharing' | 'claude' | 'language' | 'passwo
     }
     h3.group-title.first {
       margin-top: 4px;
+    }
+    a.list-row {
+      color: inherit;
+      text-decoration: none;
     }
     .list-row:disabled {
       opacity: 0.4;

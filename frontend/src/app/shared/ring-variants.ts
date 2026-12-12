@@ -122,6 +122,15 @@ export const CHALLENGE_FX: Record<string, ChallengeFx> = {
       { color: '#00a3b5', glow: '#007a8a', hot: '#c7f6ff' },
     ],
   },
+  // 10 000 pas chaque jour d'une semaine : l'étoile, dans le bleu ciel des pas.
+  'week-steps-10k': {
+    name: 'Étoile', rarity: 'Légendaire', tier: 3, style: 'star', chip: 'linear-gradient(90deg, #00c7be, #64d2ff, #e6f9ff)', dark: true,
+    stops: [
+      { color: '#9fe8ff', glow: '#1fa6ff', hot: '#ffffff' },
+      { color: '#64d2ff', glow: '#00c7be', hot: '#e6f9ff' },
+      { color: '#e6f9ff', glow: '#64d2ff', hot: '#ffffff' },
+    ],
+  },
   'perfect-week': {
     name: 'Prisme', rarity: 'Légendaire', tier: 3, style: 'bubbles',
     chip: 'linear-gradient(90deg, #ff2a68, #ffcc00, #6bff3a, #2ee8ff, #8a4dff, #ff2a68)', dark: true, prism: true,

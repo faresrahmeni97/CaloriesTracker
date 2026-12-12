@@ -117,6 +117,11 @@ final challengeFx = <String, ChallengeFx>{
     name: 'Jade', rarity: 'Épique', tier: 2, style: VfxStyle.smoke, chip: [hex('#00a094'), hex('#7dffe6')], dark: true,
     stops: [_fx('#7dffe6', '#1fd1c0', '#e0fffa'), _fx('#1ff2df', '#00b3a6', '#ccfff9'), _fx('#00a3b5', '#007a8a', '#c7f6ff')],
   ),
+  // 10 000 pas chaque jour d'une semaine : l'étoile, dans le bleu ciel des pas.
+  'week-steps-10k': ChallengeFx(
+    name: 'Étoile', rarity: 'Légendaire', tier: 3, style: VfxStyle.star, chip: [hex('#00c7be'), hex('#64d2ff'), hex('#e6f9ff')], dark: true,
+    stops: [_fx('#9fe8ff', '#1fa6ff', '#ffffff'), _fx('#64d2ff', '#00c7be', '#e6f9ff'), _fx('#e6f9ff', '#64d2ff', '#ffffff')],
+  ),
   'perfect-week': ChallengeFx(
     name: 'Prisme', rarity: 'Légendaire', tier: 3, style: VfxStyle.bubbles,
     chip: [hex('#ff2a68'), hex('#ffcc00'), hex('#6bff3a'), hex('#2ee8ff'), hex('#8a4dff'), hex('#ff2a68')], dark: true, prism: true,

@@ -82,6 +82,7 @@ const DESIGN: Record<string, Partial<Design>> = {
   'week-fiber': { text: '7', band: 'FIBRES' },
   'week-burn': { text: '7', band: 'ACTIF' },
   'week-steps': { text: '7', band: 'PAS' },
+  'week-steps-10k': { shape: 'burst', text: '10k', band: 'SEMAINE' },
   'perfect-week': { text: '7', band: 'PARFAITE' },
   'full-week': { text: '7', band: 'COMPLÈTE' },
 

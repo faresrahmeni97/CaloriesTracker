@@ -16,6 +16,7 @@ import '../../shared/page_scroll.dart';
 import '../../shared/ui.dart';
 import '../../shared/widgets.dart';
 import '../onboarding/goals_draft.dart';
+import '../showcase/showcase.dart';
 import 'api_keys_section.dart';
 import 'sharing_section.dart';
 
@@ -164,7 +165,12 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: _store.showcase,
+        builder: (context, open, _) => open ? const ShowcasePage() : _profile(context),
+      );
+
+  Widget _profile(BuildContext context) {
     final user = context.watch<AuthService>().user;
     final viewed = _store.viewed;
     final goals = _store.goals;
@@ -218,6 +224,15 @@ class _ProfilePageState extends State<ProfilePage> {
             label: tr('Langue'),
             value: language,
             onTap: _openLanguage,
+          ),
+        ]),
+
+        SectionTitle(tr('Trophées')),
+        ListGroup(children: [
+          _row(
+            icon: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.6v6.8l5.4-3.4z"/>',
+            label: tr('Vitrine des animations'),
+            onTap: () => _store.showcase.value = true,
           ),
         ]),
 

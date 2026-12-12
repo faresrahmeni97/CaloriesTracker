@@ -119,6 +119,7 @@ const _design = <String, _Design>{
   'week-fiber': _Design(text: '7', band: 'FIBRES'),
   'week-burn': _Design(text: '7', band: 'ACTIF'),
   'week-steps': _Design(text: '7', band: 'PAS'),
+  'week-steps-10k': _Design(shape: MedalShape.burst, text: '10k', band: 'SEMAINE'),
   'perfect-week': _Design(text: '7', band: 'PARFAITE'),
   'full-week': _Design(text: '7', band: 'COMPLÈTE'),
 

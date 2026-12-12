@@ -83,8 +83,11 @@ export class AchievementsStore {
     } catch {
       return;
     }
+    let news = earned.filter(b => !seen.has(signature(b)));
+    // Une Semaine étoilée compte aussi comme Semaine en marche : seule la plus rare est fêtée.
+    if (news.some(b => b.id === 'week-steps-10k')) news = news.filter(b => b.id !== 'week-steps');
     // Les défis ont leur animation d'anneaux rare ; les autres trophées, la médaille.
-    const fresh = earned.filter(b => !seen.has(signature(b)) && !this.rings.celebrate(b));
+    const fresh = news.filter(b => !this.rings.celebrate(b));
     if (fresh.length) this.celebrations.update(q => [...q, ...fresh.filter(f => !q.some(x => x.id === f.id))]);
   }
 }

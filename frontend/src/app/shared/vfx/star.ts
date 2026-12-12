@@ -1,5 +1,5 @@
 import {
-  FxColors, Kit, Particle, TAU, TOP, blit, easeInOutCubic, glowSprite, noise3, particle, pick, rand, smoothstep, stepParticles,
+  FxColors, Kit, Particle, TAU, TOP, blit, easeInOutCubic, glowSprite, mix, noise3, particle, pick, rand, smoothstep, stepParticles,
 } from './core';
 import { Scene } from './scene';
 
@@ -14,7 +14,7 @@ interface Stroke {
 }
 
 /**
- * Étoile d'or (Journée complète, cinq objectifs = cinq branches) : trois cierges magiques dessinent le
+ * Étoile (Journée complète en or, cinq objectifs = cinq branches ; Semaine étoilée en bleu ciel) : trois cierges magiques dessinent le
  * contour en même temps, puis deux traits la barrent, comme un dessin à la lumière ; les fils d'or
  * tremblent. Ensuite l'étoile s'effrite en poussière d'or, et garde un éclat qui scintille.
  */
@@ -25,6 +25,7 @@ export class StarScene implements Scene {
   private dust: Particle[] = [];
   private sparks: Particle[] = [];
   private readonly golds: string[];
+  private readonly fx: FxColors;
   private debt = 0;
 
   constructor(
@@ -46,8 +47,10 @@ export class StarScene implements Scene {
       path([9, 4], 0.55, 0.95),
       path([0, 5], 0.6, 1.0),
     ];
-    this.golds = [...stops.map(c => c.color), ...stops.map(c => c.hot), '#fff6d6'];
-    [glowSprite('#ffc935'), glowSprite('#fff6d6', 0.3), ...this.golds.map(c => glowSprite(c, 0.35))];
+    // Les couleurs de l'étoile viennent de sa palette : or pour la Journée complète, bleu ciel pour la Semaine étoilée.
+    this.fx = stops[0];
+    this.golds = [...stops.map(c => c.color), ...stops.map(c => c.hot), mix(stops[0].hot, '#ffffff', 0.5)];
+    [glowSprite(this.fx.color), glowSprite(this.fx.hot, 0.3), ...this.golds.map(c => glowSprite(c, 0.35))];
   }
 
   render(t: number, dt: number): void {
@@ -65,17 +68,17 @@ export class StarScene implements Scene {
       let end = st.len.findIndex(l => l > total);
       if (end < 0) end = st.len.length;
 
-      // Halo d'or le long du trait.
+      // Halo le long du trait.
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#ffb300';
+      ctx.strokeStyle = this.fx.glow;
       ctx.lineWidth = 12 * k;
       ctx.globalAlpha = 0.2 * alpha;
       ctx.beginPath();
       for (let i = 0; i < end; i++) (i ? ctx.lineTo : ctx.moveTo).call(ctx, st.xs[i], st.ys[i]);
       ctx.stroke();
 
-      // Trois fils d'or qui ondulent autour du tracé.
+      // Trois fils de lumière qui ondulent autour du tracé.
       for (let f = 0; f < 3; f++) {
         ctx.beginPath();
         for (let i = 0; i < end; i++) {
@@ -98,8 +101,8 @@ export class StarScene implements Scene {
       if (p < 1 && end > 0) {
         const hx = st.xs[end - 1];
         const hy = st.ys[end - 1];
-        blit(ctx, glowSprite('#ffc935'), hx, hy, 34 * k, 0.6);
-        blit(ctx, glowSprite('#fff6d6', 0.3), hx, hy, 14 * k, 1);
+        blit(ctx, glowSprite(this.fx.color), hx, hy, 34 * k, 0.6);
+        blit(ctx, glowSprite(this.fx.hot, 0.3), hx, hy, 14 * k, 1);
         const n = Math.floor(dt * 260 + Math.random());
         for (let i = 0; i < n; i++) {
           const a = rand(0, TAU);
@@ -109,7 +112,7 @@ export class StarScene implements Scene {
       }
     }
 
-    // Poussière d'or qui se détache du tracé (beaucoup pendant l'effritement, un peu ensuite).
+    // Poussière qui se détache du tracé (beaucoup pendant l'effritement, un peu ensuite).
     if (t > 1.6) {
       const rate = 30 + 520 * (crumble > 0 && crumble < 1 ? 1 - crumble * 0.7 : 0) + (t > 3.3 ? 70 : 0);
       this.debt += dt * rate;
