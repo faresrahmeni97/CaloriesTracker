@@ -105,6 +105,7 @@ class _VfxLayerState extends State<VfxLayer> with SingleTickerProviderStateMixin
   Duration? _start;
   Duration _prev = Duration.zero;
   Timer? _delay;
+  final _repaints = <Timer>[];
   bool _hit = false;
 
   static const _stillAt = 4.0;
@@ -137,6 +138,12 @@ class _VfxLayerState extends State<VfxLayer> with SingleTickerProviderStateMixin
       }
       rec.endRecording().dispose();
       _frame.value = const _Frame(1, _stillAt, 1 / 20);
+      // Certaines scènes (la fumée) préparent leur image en tâche de fond : on repeint, sans avancer le temps.
+      for (final ms in [120, 400]) {
+        _repaints.add(Timer(Duration(milliseconds: ms), () {
+          if (mounted) _frame.value = _Frame(_frame.value.n + 1, _stillAt, 0);
+        }));
+      }
     } else {
       _delay = Timer(widget.delay, () {
         if (mounted) _ticker.start();
@@ -160,6 +167,9 @@ class _VfxLayerState extends State<VfxLayer> with SingleTickerProviderStateMixin
   @override
   void dispose() {
     _delay?.cancel();
+    for (final t in _repaints) {
+      t.cancel();
+    }
     _ticker.dispose();
     _frame.dispose();
     super.dispose();

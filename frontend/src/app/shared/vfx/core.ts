@@ -123,11 +123,6 @@ export function noise3(x: number, y: number, z: number): number {
   return 32 * n;
 }
 
-/** Bruit fractal (3 octaves), de −1 à 1 environ. */
-export function fbm3(x: number, y: number, z: number): number {
-  return noise3(x, y, z) * 0.57 + noise3(x * 2.03, y * 2.03, z * 1.7) * 0.29 + noise3(x * 4.1, y * 4.1, z * 2.3) * 0.14;
-}
-
 // ── Lutins pré-rendus ──────────────────────────────────────────────────────
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
@@ -184,59 +179,6 @@ export function starSprite(color: string): HTMLCanvasElement {
   ctx.quadraticCurveTo(m - n, m + n, m - s, m);
   ctx.quadraticCurveTo(m - n, m - n, m, m - s);
   ctx.fill();
-  spriteCache.set(key, c);
-  return c;
-}
-
-/**
- * Volute de fumée : une mèche allongée (2 × 1) striée de filaments (bruit en « crêtes », étiré dans le
- * sens de la longueur), fondue sur les bords. Posée dans le sens de l'anneau, elle donne de la fumée qui
- * file et s'enroule plutôt que des boules de coton. La texture blanche est calculée une fois par variante,
- * puis teintée par composition (peu coûteux).
- */
-export function puffSprite(color: string, variant: number): HTMLCanvasElement {
-  const key = `p${color}${variant}`;
-  let c = spriteCache.get(key);
-  if (c) return c;
-  const base = puffBase(variant);
-  c = makeCanvas(base.width, base.height);
-  const ctx = c.getContext('2d')!;
-  ctx.drawImage(base, 0, 0);
-  ctx.globalCompositeOperation = 'source-in';
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, c.width, c.height);
-  spriteCache.set(key, c);
-  return c;
-}
-
-export const PUFF_VARIANTS = 4;
-
-function puffBase(variant: number): HTMLCanvasElement {
-  const key = `pb${variant}`;
-  let c = spriteCache.get(key);
-  if (c) return c;
-  const W = 128;
-  const H = 64;
-  c = makeCanvas(W, H);
-  const ctx = c.getContext('2d')!;
-  const img = ctx.createImageData(W, H);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const u = (x - W / 2) / (W / 2);
-      const v = (y - H / 2) / (H / 2);
-      const fall = (1 - u * u) ** 1.5 * Math.max(0, 1 - v * v) ** 2;
-      if (fall <= 0) continue;
-      // Filaments : peu de variation le long de la mèche, beaucoup en travers, et une légère torsion.
-      const n = 1 - Math.abs(fbm3(u * 1.2 + variant * 7.3, v * 2.1 + u * 0.7, variant * 3.1));
-      const a = clamp01((n - 0.5) * 1.7 + 0.28) * fall;
-      const o = (y * W + x) * 4;
-      img.data[o] = 255;
-      img.data[o + 1] = 255;
-      img.data[o + 2] = 255;
-      img.data[o + 3] = Math.round(a * 255);
-    }
-  }
-  ctx.putImageData(img, 0, 0);
   spriteCache.set(key, c);
   return c;
 }

@@ -113,10 +113,6 @@ double noise3(double x, double y, double z) {
   return 32 * n;
 }
 
-/// Bruit fractal (3 octaves), de −1 à 1 environ.
-double fbm3(double x, double y, double z) =>
-    noise3(x, y, z) * 0.57 + noise3(x * 2.03, y * 2.03, z * 1.7) * 0.29 + noise3(x * 4.1, y * 4.1, z * 2.3) * 0.14;
-
 // ── Lutins pré-rendus ──────────────────────────────────────────────────────
 
 final _cache = <String, ui.Image>{};
@@ -169,29 +165,6 @@ ui.Image starSprite(Color color) => _cache.putIfAbsent('s${color.toARGB32()}', (
           ..quadraticBezierTo(m - n, m + n, m - s, m)
           ..quadraticBezierTo(m - n, m - n, m, m - s);
         c.drawPath(path, Paint()..color = Color.lerp(color, Colors.white, 0.6)!);
-      });
-    });
-
-const puffVariants = 4;
-
-/// Volute de fumée : une mèche allongée (2 × 1) striée de filaments, fondue sur les bords, en blanc ;
-/// la teinte est appliquée au dessin (drawAtlas, mode modulate).
-ui.Image puffSprite(int variant) => _cache.putIfAbsent('p$variant', () {
-      const w = 64, h = 32;
-      return _record(w.toDouble(), h.toDouble(), (c) {
-        final paint = Paint();
-        for (var y = 0; y < h; y++) {
-          for (var x = 0; x < w; x++) {
-            final u = (x - w / 2) / (w / 2), v = (y - h / 2) / (h / 2);
-            final fall = math.pow(1 - u * u, 1.5) * math.pow(math.max(0, 1 - v * v), 2);
-            if (fall <= 0) continue;
-            final n = 1 - fbm3(u * 1.2 + variant * 7.3, v * 2.1 + u * 0.7, variant * 3.1).abs();
-            final a = clamp01((n - 0.5) * 1.7 + 0.28) * fall;
-            if (a < 0.01) continue;
-            paint.color = Color.fromRGBO(255, 255, 255, a.toDouble());
-            c.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1), paint);
-          }
-        }
       });
     });
 

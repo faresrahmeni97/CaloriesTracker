@@ -1,210 +1,216 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import 'core.dart';
+import 'fluid.dart';
 import 'scene.dart';
-
-class _Puff {
-  _Puff({
-    required this.x,
-    required this.y,
-    required this.vx,
-    required this.vy,
-    required this.rot,
-    required this.spin,
-    required this.size,
-    required this.alpha,
-    required this.max,
-    required this.color,
-    required this.variant,
-    required this.idle,
-    required this.bright,
-  });
-
-  double x, y, vx, vy, rot;
-  final double spin, alpha, max;
-
-  /// Longueur de la mèche (sa largeur en fait la moitié).
-  final double size;
-  double life = 0;
-  final Color color;
-  final int variant;
-
-  /// Bouffée d'entretien (après coup) : apparaît et disparaît en douceur.
-  final bool idle;
-
-  /// Reflet clair (fusion additive).
-  final bool bright;
-
-  /// Tourbillon du champ de bruit, recalculé une image sur deux.
-  double curlX = 0, curlY = 0;
-}
 
 const _start = top + 0.45;
 const _from = 0.12;
 const _draw = 0.9;
 
-/// Fumée (défis de la semaine) : une tête incandescente fait le tour en semant des mèches de fumée qui
-/// s'enroulent sur elles-mêmes (champ de bruit sans divergence, comme un fluide), puis l'anneau de
-/// fumée se dissipe lentement. Ensuite, de fines volutes l'entretiennent, plus discrètes.
+/// Grille des vitesses (la fumée vit sur une grille deux fois plus fine).
+const _n = 128;
+const _m = _n * 2;
+
+/// Côté de la zone simulée, en part de la taille de la scène.
+const _span = 1.15;
+
+/// Fumée (défis de la semaine) : une tête incandescente fait le tour et entraîne derrière elle un vrai
+/// fluide (voir fluid.dart) ; la fumée s'enroule en volutes, s'effiloche en filaments, puis se dissipe
+/// lentement. Ensuite, quelques bouffées l'entretiennent, plus discrètes. Même scène que le web.
 class SmokeScene implements Scene {
-  SmokeScene(this.kit, List<FxColors> stops)
-      : r = kit.s * 0.3,
-        band = kit.s * 0.06,
-        tones = [for (final f in [0.0, 0.33, 0.66, 1.0]) paletteAt(stops, f)] {
-    for (var v = 0; v < puffVariants; v++) {
-      puffSprite(v);
+  SmokeScene(this.kit, this.stops) {
+    _cell = kit.s * _span / _n;
+    _ring = kit.s * 0.3 / _cell;
+    // La fumée ne s'éloigne guère de l'anneau : inutile de calculer au centre ni dans les coins.
+    _fluid.region(_ring - 16, _ring + 27);
+    // Teinte de chaque pixel selon son angle (couleur, puis blanc chaud), calculée une fois.
+    for (var j = 0; j < _m; j++) {
+      for (var i = 0; i < _m; i++) {
+        final a = math.atan2(j - _m / 2, i - _m / 2);
+        final c = paletteAt(stops, _around(a));
+        final o = (j * _m + i) * 6;
+        _tone
+          ..[o] = (c.color.r * 255).round()
+          ..[o + 1] = (c.color.g * 255).round()
+          ..[o + 2] = (c.color.b * 255).round()
+          ..[o + 3] = (c.hot.r * 255).round()
+          ..[o + 4] = (c.hot.g * 255).round()
+          ..[o + 5] = (c.hot.b * 255).round();
+      }
     }
-    for (final t in tones) {
-      glowSprite(t.color);
-      glowSprite(t.hot, 0.3);
+    for (var q = 0; q <= 300; q++) {
+      final d = q / 100;
+      // Courbe contrastée (sans saturer) : les filaments se détachent des creux plus sombres.
+      _alphaLut[q] = math.pow(clamp01(d / 0.9), 1.15).toDouble();
+      // Couleur saturée ; le blanc chaud n'apparaît que là où la fumée est très épaisse.
+      _hotLut[q] = smoothstep(1.2, 2.6, d) * 0.55;
+    }
+    for (final s in stops) {
+      glowSprite(s.color);
+      glowSprite(s.hot, 0.3);
     }
   }
 
   final Kit kit;
-  final double r, band;
-  final List<FxColors> tones;
+  final List<FxColors> stops;
   @override
   final double hitAt = _from + _draw;
   @override
   final double textAt = _from + _draw + 0.15;
-  List<_Puff> _puffs = [];
+  final _fluid = Fluid(_n, _m);
+  late final double _cell, _ring;
   double _last = _start;
   double _debt = 0;
+  final _tone = Uint8List(_m * _m * 6);
+  final _alphaLut = Float32List(301);
+  final _hotLut = Float32List(301);
+  final _pixels = Uint8List(_m * _m * 4);
+  ui.Image? _image;
+  bool _decoding = false;
+
+  /// Temps à simuler en attente, et simulation une image sur deux sur les appareils lents.
+  double _pending = 0;
+  bool _slow = false;
   int _frameNo = 0;
 
-  FxColors _tone(double a) {
-    final f = (((a - _start) % tau) + tau) % tau / tau;
-    return tones[math.min(3, (f * 4).floor())];
-  }
+  /// Coût moyen d'un pas de simulation (ms), mesuré après les premiers pas.
+  double _cost = 0;
+  int _steps = 0;
+  final _clock = Stopwatch();
 
   @override
   void render(Canvas canvas, double t, double dt) {
-    final cx = kit.cx, cy = kit.cy, k = kit.k;
     final u = clamp01((t - _from) / _draw);
     final head = _start + tau * easeOutCubic(u * 0.85 + u * u * 0.15);
-    if (t >= _from && u < 1) _emit(_last, head);
+    if (t >= _from && u < 1) _trail(_last, head);
     _last = head;
-    if (t > hitAt + 0.5) _idle(dt);
-
-    // Une passe par texture et par mode de fusion : corps en fusion normale (la fumée sature dans sa
-    // couleur sans virer au blanc), reflets clairs en fusion additive.
-    final f = 7 / kit.s;
-    final xf = List.generate(puffVariants * 2, (_) => <RSTransform>[]);
-    final cols = List.generate(puffVariants * 2, (_) => <Color>[]);
-    final alive = <_Puff>[];
-    final odd = _frameNo++ & 1;
-    for (var i = 0; i < _puffs.length; i++) {
-      final p = _puffs[i];
-      p.life += dt;
-      if (p.life >= p.max) continue;
-      // Champ de rotationnel : les volutes tournent sur elles-mêmes sans se tasser.
-      // Il varie lentement : une moitié des volutes le recalcule à chaque image, l'autre à la suivante.
-      if ((i & 1) == odd || p.life == dt) {
-        final x = (p.x - cx) * f, y = (p.y - cy) * f, z = t * 0.35;
-        const e = 0.05;
-        p.curlX = (noise3(x, y + e, z) - noise3(x, y - e, z)) / (2 * e);
-        p.curlY = -(noise3(x + e, y, z) - noise3(x - e, y, z)) / (2 * e);
+    if (dt > 0) {
+      _stir(t, dt);
+      _pending += dt;
+      // Sur un appareil lent, la fumée (qui bouge lentement) est simulée une image sur deux, à pas doublé ;
+      // la tête et l'affichage restent à pleine cadence.
+      if (!_slow || _frameNo++ % 2 == 0) {
+        // Pleine densité pendant le tracé, puis la fumée se dissipe ; un peu reste, entretenu.
+        final fade = t < hitAt + 1 ? 0.05 : 1.25;
+        _clock
+          ..reset()
+          ..start();
+        _fluid.step(math.min(_pending, 1 / 20), 14, 1.1, fade);
+        _pending = 0;
+        final spent = _clock.elapsedMicroseconds / 1000;
+        if (++_steps > 6) {
+          _cost = _cost == 0 ? spent : _cost * 0.8 + spent * 0.2;
+          _slow = _slow ? _cost > 2.5 : _cost > 4;
+        }
       }
-      final swirl = 15 * k;
-      final d = math.exp(-1.6 * dt);
-      p.vx *= d;
-      p.vy *= d;
-      p.x += (p.vx + p.curlX * swirl) * dt;
-      p.y += (p.vy + p.curlY * swirl) * dt;
-      p.rot += p.spin * dt;
-      final lk = p.life / p.max;
-      final a = p.idle ? math.sin(math.pi * lk) : clamp01(p.life / 0.1) * (1 - clamp01((lk - 0.45) / 0.55));
-      final size = p.size * (1 + 0.45 * easeOutCubic(lk));
-      if (a * p.alpha > 0.004) {
-        final g = p.variant + (p.bright ? puffVariants : 0);
-        xf[g].add(RSTransform.fromComponents(rotation: p.rot, scale: size / 64, anchorX: 32, anchorY: 16, translateX: p.x, translateY: p.y));
-        cols[g].add(withAlpha(p.color, a * p.alpha));
-      }
-      alive.add(p);
     }
-    _puffs = alive;
-    for (var g = 0; g < puffVariants * 2; g++) {
-      if (xf[g].isEmpty) continue;
-      final img = puffSprite(g % puffVariants);
-      canvas.drawAtlas(
-        img,
-        xf[g],
-        List.filled(xf[g].length, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble())),
-        cols[g],
-        // modulate est symétrique (couleur × texture blanche) : même résultat quel que soit le moteur de rendu.
-        BlendMode.modulate,
-        null,
-        Paint()
-          ..blendMode = g >= puffVariants ? BlendMode.plus : BlendMode.srcOver
-          ..filterQuality = FilterQuality.low,
-      );
-    }
+    _paint(canvas);
 
     // Tête incandescente pendant le tracé.
-    final fade = u < 1 ? clamp01((t - _from) / 0.1) : 1 - clamp01((t - hitAt) / 0.25);
+    final fade = u < 1 ? clamp01((t - _from) / 0.1) : 1 - clamp01((t - hitAt) / 0.3);
     if (fade > 0) {
-      final tone = _tone(head);
+      final r = _ring * _cell;
+      final tone = paletteAt(stops, _around(head));
       for (var s = 7; s >= 0; s--) {
         final a = head - s * 0.05, g = 1 - s / 8;
-        final x = cx + r * math.cos(a), y = cy + r * math.sin(a);
-        blit(canvas, glowSprite(tone.color), x, y, band * 3.4 * (0.5 + 0.5 * g), 0.4 * g * fade);
-        blit(canvas, glowSprite(tone.hot, 0.3), x, y, band * 1.9 * g, 0.85 * g * fade);
+        final x = kit.cx + r * math.cos(a), y = kit.cy + r * math.sin(a);
+        blit(canvas, glowSprite(tone.color), x, y, kit.s * 0.2 * (0.5 + 0.5 * g), 0.4 * g * fade);
+        blit(canvas, glowSprite(tone.hot, 0.3), x, y, kit.s * 0.11 * g, 0.85 * g * fade);
       }
     }
   }
 
-  /// Sème des mèches tout le long de l'arc parcouru depuis l'image précédente (pas de trous à vitesse élevée).
-  void _emit(double from, double to) {
-    final cx = kit.cx, cy = kit.cy, k = kit.k, s = kit.s;
-    for (var a = from; a < to; a += 0.03) {
-      final tone = _tone(a);
-      for (var layer = 0; layer < 2; layer++) {
-        final bright = layer == 1;
-        final rr = r + rand(-band, band) * (bright ? 0.5 : 1), out = rand(-6, 13) * k;
-        _puffs.add(_Puff(
-          x: cx + rr * math.cos(a),
-          y: cy + rr * math.sin(a),
-          vx: math.cos(a) * out,
-          vy: math.sin(a) * out,
-          // Dans le sens de la course, un peu de travers : la fumée file derrière la tête.
-          rot: a + math.pi / 2 + rand(-0.7, 0.7),
-          spin: rand(-0.9, 0.9),
-          size: s * (bright ? rand(0.1, 0.16) : rand(0.16, 0.26)),
-          alpha: bright ? 0.16 : 0.34,
-          max: rand(2.4, 3.3),
-          color: bright ? Color.lerp(tone.color, tone.hot, 0.55)! : tone.color,
-          variant: math.Random().nextInt(puffVariants),
-          idle: false,
-          bright: bright,
-        ));
+  /// La tête dépose de la fumée et entraîne le fluide dans sa course, tout le long de l'arc parcouru.
+  void _trail(double from, double to) {
+    const c = _n / 2;
+    final step = 0.8 / _ring;
+    for (var a = from; a < to; a += step) {
+      final x = c + _ring * math.cos(a), y = c + _ring * math.sin(a);
+      // Sens de la course (horaire) et normale vers l'extérieur.
+      final tx = -math.sin(a), ty = math.cos(a);
+      // Beaucoup de petits dépôts d'intensité inégale sur toute la largeur de la bande : le courant les étire
+      // ensuite en filaments, d'où l'aspect fibreux de la vraie fumée.
+      for (var b = 0; b < 7; b++) {
+        final o = rand(-6, 6);
+        _fluid.inject(x + math.cos(a) * o + rand(-0.6, 0.6), y + math.sin(a) * o + rand(-0.6, 0.6), rand(1, 2.4), rand(0.06, 0.26) * (1 - o.abs() / 9));
+      }
+      // Entraînée par la tête, et bousculée en travers : de petits remous, pas de grandes boucles.
+      final along = rand(8, 16);
+      _fluid.push(x, y, 3, tx * along, ty * along);
+      final o = rand(-3, 3), out = rand(-30, 30);
+      _fluid.push(x + math.cos(a) * o, y + math.sin(a) * o, 1.6, math.cos(a) * out - tx * out * 0.3, math.sin(a) * out - ty * out * 0.3);
+    }
+  }
+
+  /// Remous : beaucoup de petites poussées dans la bande et un léger gonflement ; après coup, de la fumée fraîche.
+  void _stir(double t, double dt) {
+    const c = _n / 2;
+    for (var i = 0; i < 14; i++) {
+      final a = rand(0, tau), r = _ring + rand(-8, 10), ang = rand(0, tau), f = rand(10, 32);
+      const out = 5.0;
+      _fluid.push(c + r * math.cos(a), c + r * math.sin(a), rand(1.4, 2.6), math.cos(ang) * f + math.cos(a) * out, math.sin(ang) * f + math.sin(a) * out);
+    }
+    if (t > hitAt + 1.2) {
+      _debt += dt * 40;
+      while (_debt >= 1) {
+        _debt -= 1;
+        final a = rand(0, tau), r = _ring + rand(-2, 2);
+        _fluid.inject(c + r * math.cos(a), c + r * math.sin(a), rand(1, 2.2), rand(0.06, 0.16));
       }
     }
   }
 
-  /// Après la dissipation, l'anneau reste habité de volutes plus légères.
-  void _idle(double dt) {
-    final k = kit.k, s = kit.s;
-    _debt += dt * 34;
-    while (_debt >= 1) {
-      _debt -= 1;
-      final a = rand(0, tau), rr = r + rand(-band, band), out = rand(-6, 12) * k;
-      _puffs.add(_Puff(
-        x: kit.cx + rr * math.cos(a),
-        y: kit.cy + rr * math.sin(a),
-        vx: math.cos(a) * out,
-        vy: math.sin(a) * out,
-        rot: a + math.pi / 2 + rand(-0.8, 0.8),
-        spin: rand(-0.6, 0.6),
-        size: s * rand(0.16, 0.24),
-        alpha: 0.18,
-        max: rand(2, 3),
-        color: _tone(a).color,
-        variant: math.Random().nextInt(puffVariants),
-        idle: true,
-        bright: false,
-      ));
+  /// Densité → image (teinte de l'anneau, blanc chaud là où la fumée est épaisse), puis une lueur douce.
+  /// L'image est préparée en tâche de fond ; on affiche la dernière prête.
+  void _paint(Canvas canvas) {
+    if (!_decoding) {
+      final d = _fluid.d, px = _pixels, cells = _fluid.dense;
+      for (var c = 0; c < cells.length; c++) {
+        final k = cells[c];
+        final q = math.min(300, (d[k] * 100).toInt());
+        final o = k * 4;
+        if (q <= 0) {
+          px[o] = px[o + 1] = px[o + 2] = px[o + 3] = 0;
+          continue;
+        }
+        final h = _hotLut[q], a = _alphaLut[q], t6 = k * 6;
+        // Pixels prémultipliés : la couleur est déjà multipliée par son opacité.
+        px[o] = ((_tone[t6] + (_tone[t6 + 3] - _tone[t6]) * h) * a).round();
+        px[o + 1] = ((_tone[t6 + 1] + (_tone[t6 + 4] - _tone[t6 + 1]) * h) * a).round();
+        px[o + 2] = ((_tone[t6 + 2] + (_tone[t6 + 5] - _tone[t6 + 2]) * h) * a).round();
+        px[o + 3] = (a * 255).round();
+      }
+      _decoding = true;
+      ui.decodeImageFromPixels(px, _m, _m, ui.PixelFormat.rgba8888, (img) {
+        _image?.dispose();
+        _image = img;
+        _decoding = false;
+      });
     }
+
+    final img = _image;
+    if (img == null) return;
+    final l = kit.s * _span;
+    final dst = Rect.fromCenter(center: Offset(kit.cx, kit.cy), width: l, height: l);
+    final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+    canvas.drawImageRect(img, src, dst, Paint()..filterQuality = FilterQuality.low);
+    // Lueur : la même fumée, très floue, en fusion additive.
+    canvas.drawImageRect(
+      img,
+      src,
+      dst,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..color = const Color.fromRGBO(255, 255, 255, 0.85)
+        ..imageFilter = ui.ImageFilter.blur(sigmaX: l / 45, sigmaY: l / 45),
+    );
   }
 }
+
+/// Position dans la palette selon l'angle : aller puis retour autour de l'anneau, sans couture au départ.
+double _around(double a) => 1 - (2 * ((((a - _start) % tau) + tau) % tau / tau) - 1).abs();
