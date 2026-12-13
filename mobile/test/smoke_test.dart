@@ -6,7 +6,8 @@ import 'package:calories_tracker/core/theme.dart';
 import 'package:calories_tracker/core/util/dates.dart';
 import 'package:calories_tracker/features/trends/kpi_card.dart';
 import 'package:calories_tracker/features/trends/macro_card.dart';
-import 'package:calories_tracker/features/trends/weight_card.dart';
+import 'package:calories_tracker/features/weight/body_scan.dart';
+import 'package:calories_tracker/features/weight/weight_journey.dart';
 import 'package:calories_tracker/shared/activity_rings.dart';
 import 'package:calories_tracker/shared/badge_art.dart';
 import 'package:calories_tracker/shared/celebration_fx.dart';
@@ -159,7 +160,10 @@ void main() {
       avgFiberG: 28, avgSteps: 9000, totalSteps: 54000, daysWithSteps: 6, totalCaloriesEaten: 10800, totalCaloriesBurned: 3000, daysUnderCalorieMax: 6,
       daysProteinGoalMet: 4, daysFiberGoalMet: 2, daysBurnGoalMet: 5, daysStepsGoalMet: 3,
     );
-    final weight = WeightSummary(initialKg: 90, targetKg: 75, currentKg: 82.4, currentDate: '2026-12-01', changeSinceStartKg: -7.6, periodChangeKg: -0.8, progressToTargetPct: 50.6);
+    final weighIns = [
+      for (var i = 0; i < 7; i++)
+        WeightLog(date: '2026-11-${(20 + i).toString()}', weightKg: 83 - i * 0.1, composition: i.isEven ? {'bodyFatPct': 30 - i * 0.1, 'bodyWaterPct': 50.0, 'skeletalMuscleKg': 30.0, 'visceralFat': 10, 'bmi': 26.1} : const {}),
+    ];
     final goals = Goals(
       dailyCaloriesMax: 2000, activeCaloriesGoal: 500, stepsGoal: 10000, proteinMinG: 140, fiberMinG: 30, initialWeightKg: 90, targetWeightKg: 75, heightCm: 178, startDate: '2026-06-01',
     );
@@ -179,7 +183,8 @@ void main() {
         ),
       ]),
       MacroCard(summary: summary, goals: goals),
-      WeightCard(weight: weight, goals: goals, points: [for (var i = 0; i < 7; i++) LinePoint(key: '$i', axisLabel: 'L', title: 'J$i', value: 83 - i * 0.1)]),
+      WeightJourney(logs: weighIns, target: 75, selected: weighIns.last.date, onPick: (_) {}),
+      BodyScan(logs: weighIns, date: weighIns.last.date, losing: true),
     ])));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

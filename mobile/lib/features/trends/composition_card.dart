@@ -46,7 +46,7 @@ bool _hasComposition(WeightLog l) => l.composition.isNotEmpty;
 /// Composition corporelle sur la période : anneau eau / protéines / graisse / os, verdict (recomposition…),
 /// jauges IMC et graisse viscérale, une tuile par mesure avec sa courbe, et le détail de la mesure choisie.
 class CompositionCard extends StatefulWidget {
-  const CompositionCard({super.key, required this.logs, required this.from, required this.losing, this.onAdd});
+  const CompositionCard({super.key, required this.logs, required this.from, required this.losing, this.onAdd, this.periodLabel = 'sur la période'});
 
   /// Pesées de la période, plus quelques jours avant (pour trouver un relevé de référence), dans l'ordre.
   final List<WeightLog> logs;
@@ -57,6 +57,9 @@ class CompositionCard extends StatefulWidget {
   /// Objectif de perte : l'IMC et le poids qui baissent sont alors une bonne nouvelle.
   final bool losing;
   final VoidCallback? onAdd;
+
+  /// Libellé (français, traduit à l'affichage) de la comparaison avec le début de la période.
+  final String periodLabel;
 
   @override
   State<CompositionCard> createState() => _CompositionCardState();
@@ -501,7 +504,7 @@ class _CompositionCardState extends State<CompositionCard> with TickerProviderSt
         ),
         Row(children: [
           option(tr('vs relevé précédent'), _comparePrevious, () => setState(() => _comparePrevious = true)),
-          option(tr('sur la période'), !_comparePrevious, () => setState(() => _comparePrevious = false)),
+          option(tr(widget.periodLabel), !_comparePrevious, () => setState(() => _comparePrevious = false)),
         ]),
       ]),
     );

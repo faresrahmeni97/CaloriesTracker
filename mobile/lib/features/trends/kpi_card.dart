@@ -9,7 +9,7 @@ import '../../shared/count_up.dart';
 import '../../shared/flame.dart';
 import '../../shared/ui.dart';
 
-enum KpiIcon { cap, protein, fiber, flame, steps, fork, balance, down, streak }
+enum KpiIcon { cap, protein, fiber, flame, steps, fork, balance, down, up, scale, drop, target, streak }
 
 class KpiSpark {
   const KpiSpark({required this.values, this.goal, required this.better});
@@ -40,6 +40,7 @@ class Kpi {
     this.decimals = 0,
     this.signed = false,
     this.ratio,
+    this.ratioLabel,
     this.spark,
     this.delta,
   });
@@ -53,6 +54,9 @@ class Kpi {
 
   /// Part des jours où l'objectif est tenu (0–1) : dessinée en anneau.
   final double? ratio;
+
+  /// Lecture de l'anneau pour les lecteurs d'écran ; par défaut « n % des jours ».
+  final String? ratioLabel;
   final KpiSpark? spark;
   final KpiDelta? delta;
 }
@@ -66,6 +70,10 @@ const _icons = {
   KpiIcon.fork: '<path d="M7 3v7M5 3v5a2 2 0 0 0 4 0V3M7 10v11M17 3c-2.2 1.2-3 3.6-3 6.5 0 2 1 3.5 3 3.5v8"/>',
   KpiIcon.balance: '<path d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0L5 8M19 8l-2.5 6a3 3 0 0 0 5 0L19 8"/>',
   KpiIcon.down: '<path d="M3 7l7 7 4-4 7 7"/><path d="M21 12v5h-5"/>',
+  KpiIcon.up: '<path d="M3 17l7-7 4 4 7-7"/><path d="M21 12V7h-5"/>',
+  KpiIcon.scale: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8.5 9.5a5 5 0 0 1 7 0L12 13z"/>',
+  KpiIcon.drop: '<path d="M12 3.5c3.4 4.2 5.8 7.3 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-6 5.8-10.2Z"/>',
+  KpiIcon.target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/>',
 };
 
 double _seg(double t, double start, double dur, [Curve curve = Ease.spring]) => curve.transform(((t - start) / dur).clamp(0.0, 1.0));
@@ -257,13 +265,15 @@ class _KpiCardState extends State<KpiCard> with SingleTickerProviderStateMixin {
     final k = widget.kpi;
     final draw = t < 0 ? 0.0 : _seg(t, 0.25 + base, 1.2);
     final check = t < 0 ? 0.0 : _seg(t, 1.2 + base, 0.5, Curves.easeOut);
-    return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+    return Semantics(
+      label: k.ratioLabel ?? tr('{n} % des jours', {'n': ((k.ratio ?? 0) * 100).round()}),
+      child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
       CustomPaint(size: const Size(46, 46), painter: _MiniRingPainter(k.color, (k.ratio ?? 0).clamp(0.0, 1.0), draw, _done, check)),
       if (!_done) Text('${((k.ratio ?? 0) * 100).round()}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, height: 1)),
       if (_done && t > 0)
         for (final (top, right, delay) in const [(-6.0, -4.0, 0.0), (36.0, -8.0, 0.8), (-2.0, 38.0, 1.6)])
           Positioned(top: top, right: right, child: _Sparkle(t: t, delay: delay)),
-    ]);
+    ]));
   }
 }
 

@@ -174,7 +174,7 @@ class _SummaryPageState extends State<SummaryPage> {
             ]),
           ),
           Pressable(
-            onTap: () => _store.goToTab(4),
+            onTap: () => _store.goToTab(5),
             child: Container(
               width: 36,
               height: 36,
@@ -525,9 +525,9 @@ class _SummaryPageState extends State<SummaryPage> {
       _gap(_grid2(halves)),
 
       if (a != null) ...[
-        SectionTitle(tr('Trophées'), trailing: AppButton(tr('Tout afficher'), style: BtnStyle.ghost, onPressed: () => _store.goToTab(3))),
+        SectionTitle(tr('Trophées'), trailing: AppButton(tr('Tout afficher'), style: BtnStyle.ghost, onPressed: () => _store.goToTab(4))),
         Pressable(
-          onTap: () => _store.goToTab(3),
+          onTap: () => _store.goToTab(4),
           child: Semantics(
             label: tr('Trophées : {n} sur {total}', {'n': a.earnedCount, 'total': a.totalCount}),
             child: AppCard(

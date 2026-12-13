@@ -12,11 +12,8 @@ import '../../shared/charts.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/ui.dart';
 import '../../shared/widgets.dart';
-import 'composition_card.dart';
 import 'kpi_card.dart';
 import 'macro_card.dart';
-import 'weigh_in_sheet.dart';
-import 'weight_card.dart';
 
 class _Metric {
   const _Metric(this.key, this.label, this.color, this.unit, this.decimals, this.value, this.avg, this.goal, this.goalLabel);
@@ -78,8 +75,6 @@ class _TrendsPageState extends State<TrendsPage> {
   Stats? _stats;
   Stats? _prev;
 
-  /// Pesées de la période (et du mois d'avant, pour la référence) ; key = période à laquelle elles correspondent.
-  ({String key, List<WeightLog> logs})? _weighIns;
   bool _loading = false;
   int _rev = -1;
   int _req = 0;
@@ -122,10 +117,6 @@ class _TrendsPageState extends State<TrendsPage> {
         _stats = cur;
         _loading = false;
       });
-      // 30 jours avant la période : de quoi trouver un relevé de référence (400 jours max par requête).
-      final key = '${cur.from}${cur.period.name}';
-      final logs = await api.getWeights(addDays(cur.from, -30), cur.to).catchError((_) => <WeightLog>[]);
-      if (mounted && id == _req) setState(() => _weighIns = (key: key, logs: logs));
     } on ApiException {
       if (mounted && id == _req) setState(() => _loading = false);
     }
@@ -325,33 +316,45 @@ class _TrendsPageState extends State<TrendsPage> {
           ],
           if (s.weight != null) ...[
             SectionTitle(tr('Poids')),
-            WeightCard(
-              key: ValueKey('weight${s.from}${s.period.name}'),
-              weight: s.weight!,
-              goals: goals,
-              points: [
-                for (var i = 0; i < s.buckets.length; i++)
-                  LinePoint(key: s.buckets[i].start, axisLabel: _axisLabel(s.buckets[i], i, s), title: _bucketTitle(s.buckets[i], s), value: s.buckets[i].weightKg),
-              ],
-              onAddWeight: _store.canWrite ? () => openWeighInSheet(context, todayIso()) : null,
-            ),
-            SectionTitle(tr('Composition corporelle')),
-            // Recréée à chaque période (animations rejouées), une fois ses pesées chargées.
-            if (_weighIns case final w? when w.key == '${s.from}${s.period.name}')
-              CompositionCard(
-                key: ValueKey('composition${w.key}'),
-                logs: w.logs,
-                from: s.from,
-                losing: s.weight!.targetKg == null || s.weight!.targetKg! <= s.weight!.initialKg,
-                onAdd: _store.canWrite ? () => openWeighInSheet(context, todayIso()) : null,
-              )
-            else
-              const Skeleton(height: 260),
+            // Le suivi complet (historique, scan corporel, composition) a son propre onglet.
+            _weightLink(s.weight!),
           ],
         ],
       ],
     );
   }
+
+  /// Carte vers l'onglet Poids : dernier poids et évolution sur la période.
+  Widget _weightLink(WeightSummary w) {
+    return Pressable(
+      scale: 0.98,
+      onTap: () => _store.goToTab(2),
+      child: AppCard(
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0xFFFF8A3D).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)),
+            child: const Svg('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8.5 9.5a5 5 0 0 1 7 0L12 13z"/>', size: 22, color: Color(0xFFFF8A3D), stroke: 1.9),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(w.currentKg != null ? '${n1(w.currentKg)} kg' : tr('Aucune pesée'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              Text(
+                w.periodChangeKg != null ? tr('{n} kg sur la période', {'n': signed1(_round1(w.periodChangeKg!))}) : tr('Historique, scan corporel et composition'),
+                style: T.small,
+              ),
+            ]),
+          ),
+          const Text('›', style: TextStyle(fontSize: 24, color: C.text3)),
+        ]),
+      ),
+    );
+  }
+
+  double _round1(double v) => (v * 10).round() / 10;
 
   Widget _kpiGrid(List<Kpi> kpis) {
     return LayoutBuilder(builder: (context, box) {

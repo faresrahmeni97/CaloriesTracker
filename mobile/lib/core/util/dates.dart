@@ -58,6 +58,7 @@ const _enPatterns = {
   'd MMM y': 'MMM d, y',
   'd MMMM y': 'MMMM d, y',
   'd MMMM': 'MMMM d',
+  'EEEE d MMMM y': 'EEEE, MMMM d, y',
 };
 
 DateFormat get _longDay => dateFormat('EEEE d MMMM');
@@ -76,6 +77,9 @@ String formatMonth(String iso) => _cap(_month.format(fromIso(iso)));
 String formatMonthShort(String iso) => _cap(_monthShort.format(fromIso(iso)).replaceAll('.', ''));
 String formatMonthLetter(String iso) => _monthShort.format(fromIso(iso)).substring(0, 1).toUpperCase();
 String formatLongDate(DateTime d) => _longDate.format(d);
+
+/// « Dimanche 13 décembre 2026 » (jour de la semaine compris).
+String formatWeekdayDate(String iso) => _cap(dateFormat('EEEE d MMMM y').format(fromIso(iso)));
 
 NumberFormat get _nf0 => numberFormat('#,##0');
 NumberFormat get _nf1 => numberFormat('#,##0.#');

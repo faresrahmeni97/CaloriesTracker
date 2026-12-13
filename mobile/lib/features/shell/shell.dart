@@ -18,6 +18,7 @@ import '../history/history.dart';
 import '../profile/profile.dart';
 import '../summary/summary.dart';
 import '../trends/trends.dart';
+import '../weight/weight_page.dart';
 
 class _Tab {
   const _Tab(this.label, this.svg);
@@ -27,6 +28,7 @@ class _Tab {
 const _tabs = [
   _Tab('Résumé', '<circle cx="14" cy="14" r="11"/><circle cx="14" cy="14" r="7"/><circle cx="14" cy="14" r="3"/>'),
   _Tab('Tendances', '<path d="M5 23V14M11 23V8M17 23v-6M23 23V5"/>'),
+  _Tab('Poids', '<rect x="4.5" y="4.5" width="19" height="19" rx="6"/><path d="M9.5 11.5a6.5 6.5 0 0 1 9 0L14 15.5z"/>'),
   _Tab('Journal', '<rect x="5" y="5" width="18" height="19" rx="3"/><path d="M5 11h18M10 3v4M18 3v4"/>'),
   _Tab('Trophées',
       '<circle cx="14" cy="11" r="7"/><path d="M10.5 17 8.5 25l5.5-3 5.5 3-2-8"/><path d="m14 7.8 1 2 2.2.3-1.6 1.6.4 2.2-2-1-2 1 .4-2.2-1.6-1.6 2.2-.3z"/>'),
@@ -126,8 +128,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget _page(int i) => switch (i) {
         0 => const SummaryPage(),
         1 => const TrendsPage(),
-        2 => const HistoryPage(),
-        3 => const AwardsPage(),
+        2 => const WeightPage(),
+        3 => const HistoryPage(),
+        4 => const AwardsPage(),
         _ => const ProfilePage(),
       };
 
@@ -404,7 +407,7 @@ class _TabBarState extends State<_TabBar> with TickerProviderStateMixin {
                               tab: _tabs[i],
                               active: i == widget.index,
                               compact: widget.compact,
-                              badge: i == 4 ? widget.badge : 0,
+                              badge: i == _tabs.length - 1 ? widget.badge : 0,
                               onTap: () => widget.onSelect(i),
                             ),
                           ),

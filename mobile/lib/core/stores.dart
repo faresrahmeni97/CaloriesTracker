@@ -112,7 +112,7 @@ class TrackingStore extends ChangeNotifier {
   /// Demandes d'accès à mon suivi en attente de réponse (badge de l'onglet Profil).
   int pendingShareRequests = 0;
 
-  /// Un écran demande à changer d'onglet (0 Résumé … 4 Profil) ; la coquille l'exécute.
+  /// Un écran demande à changer d'onglet (0 Résumé … 5 Profil) ; la coquille l'exécute.
   final tabRequest = ValueNotifier<int?>(null);
 
   /// Vitrine des animations ouverte dans l'onglet Profil (le retour Android la referme).

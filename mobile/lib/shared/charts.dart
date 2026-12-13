@@ -341,9 +341,13 @@ const _linePad = (top: 14.0, right: 44.0, bottom: 26.0, left: 8.0);
 
 /// Courbe de poids : trait 2 px qui se dessine, marqueurs avec anneau de fond, réticule + lecture au toucher.
 class LineChart extends StatefulWidget {
-  const LineChart({super.key, required this.points, this.color = C.weight, this.target, this.unit = 'kg', this.decimals = 1, this.label});
+  const LineChart({super.key, required this.points, this.color = C.weight, this.target, this.unit = 'kg', this.decimals = 1, this.label, this.selected, this.onPick});
 
   final List<LinePoint> points;
+
+  /// Point entouré (clé) ; [onPick] : un toucher sur la courbe donne la clé du point le plus proche.
+  final String? selected;
+  final ValueChanged<String>? onPick;
   final Color color;
   final double? target;
   final String unit;
@@ -373,6 +377,31 @@ class _LineChartState extends State<LineChart> with SingleTickerProviderStateMix
     super.dispose();
   }
 
+  /// Point saisi le plus proche de la colonne touchée.
+  String? _nearestKey() {
+    final h = _hover;
+    if (h == null) return null;
+    LinePoint? best;
+    var bestI = 0;
+    for (var i = 0; i < widget.points.length; i++) {
+      if (widget.points[i].value == null) continue;
+      if (best == null || (i - h).abs() < (bestI - h).abs()) {
+        best = widget.points[i];
+        bestI = i;
+      }
+    }
+    return best?.key;
+  }
+
+  void _release({bool pick = false}) {
+    final key = pick ? _nearestKey() : null;
+    setState(() => _hover = null);
+    if (key != null) {
+      HapticFeedback.selectionClick();
+      widget.onPick?.call(key);
+    }
+  }
+
   void _at(double dx) {
     final n = widget.points.length;
     if (n == 0) return;
@@ -392,12 +421,12 @@ class _LineChartState extends State<LineChart> with SingleTickerProviderStateMix
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (d) => _at(d.localPosition.dx),
-        onTapUp: (_) => setState(() => _hover = null),
-        onTapCancel: () => setState(() => _hover = null),
+        onTapUp: (_) => _release(pick: true),
+        onTapCancel: _release,
         onHorizontalDragStart: (d) => _at(d.localPosition.dx),
         onHorizontalDragUpdate: (d) => _at(d.localPosition.dx),
-        onHorizontalDragEnd: (_) => setState(() => _hover = null),
-        onHorizontalDragCancel: () => setState(() => _hover = null),
+        onHorizontalDragEnd: (_) => _release(pick: true),
+        onHorizontalDragCancel: _release,
         child: Semantics(
           label: widget.label ?? tr('Évolution du poids'),
           child: RepaintBoundary(
@@ -405,7 +434,7 @@ class _LineChartState extends State<LineChart> with SingleTickerProviderStateMix
               animation: _draw,
               builder: (_, __) => CustomPaint(
                 size: Size(box.maxWidth, _lineH),
-                painter: _LinePainter(widget.points, widget.color, widget.target, _hover, reduceMotion(context) ? 1 : Ease.spring.transform(_draw.value), widget.unit, widget.decimals),
+                painter: _LinePainter(widget.points, widget.color, widget.target, _hover, reduceMotion(context) ? 1 : Ease.spring.transform(_draw.value), widget.unit, widget.decimals, widget.selected),
               ),
             ),
           ),
@@ -416,7 +445,9 @@ class _LineChartState extends State<LineChart> with SingleTickerProviderStateMix
 }
 
 class _LinePainter extends CustomPainter {
-  _LinePainter(this.points, this.color, this.target, this.hover, this.draw, this.unit, this.decimals);
+  _LinePainter(this.points, this.color, this.target, this.hover, this.draw, this.unit, this.decimals, [this.selected]);
+
+  final String? selected;
 
   final List<LinePoint> points;
   final Color color;
@@ -490,6 +521,16 @@ class _LinePainter extends CustomPainter {
       if (draw < (total <= 1 ? 0 : k / (total - 1))) continue;
       canvas.drawCircle(d.p, 4, Paint()..color = color);
       canvas.drawCircle(d.p, 5, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = C.surface);
+    }
+
+    // Pesée choisie : anneau autour de son point.
+    if (selected != null && draw >= 1) {
+      for (final k in points.indexed) {
+        final v = k.$2.value;
+        if (k.$2.key == selected && v != null) {
+          canvas.drawCircle(Offset(x(k.$1), y(v)), 9, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = color);
+        }
+      }
     }
 
     if (hover != null && dots.isNotEmpty) {
