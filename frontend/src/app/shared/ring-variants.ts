@@ -65,6 +65,8 @@ export interface ChallengeFx {
   nova?: boolean;
   /** Illustration qui saute à l'écran après le choc (trophées personnels). */
   image?: string;
+  /** La médaille arrive en tournoyant pendant que le chiffre écrit par le feu d'artifice s'effrite (poids). */
+  medal?: boolean;
 }
 
 const FIRE: FxColors[] = [
@@ -203,7 +205,7 @@ export const CHALLENGE_FX: Record<string, ChallengeFx> = {
   },
   // Trophée personnel de Wijden : feu d'artifice, cœurs et étoiles, et son portrait qui saute à l'écran.
   'wijden-17k': {
-    name: 'Coup de cœur', rarity: 'Unique', tier: 4, style: 'fireworks', chip: 'linear-gradient(90deg, #ff3f8e, #ffb3d9, #ffd76a, #ff3f8e)', dark: true,
+    name: 'Coup de cœur', rarity: 'Unique', tier: 4, style: 'love', chip: 'linear-gradient(90deg, #ff3f8e, #ffb3d9, #ffd76a, #ff3f8e)', dark: true,
     image: '/awards/wijden-17k.webp',
     stops: [
       { color: '#ff3f8e', glow: '#e8174f', hot: '#ffd6ea' },
@@ -213,7 +215,69 @@ export const CHALLENGE_FX: Record<string, ChallengeFx> = {
   },
 };
 
-/** L'effet d'un défi, prêt à jouer. */
-export function challengeSpec(fx: ChallengeFx): VfxSpec {
-  return { style: fx.style, colors: fx.stops, power: fx.tier };
+/**
+ * Trophées de poids : les plus prestigieux. Chaque palier a son feu d'artifice dans la couleur de sa médaille,
+ * de plus en plus fourni ; la gerbe centrale écrit les kilos perdus, puis la médaille arrive.
+ */
+const weight = (name: string, rarity: string, tier: number, stops: [string, string, string][]): ChallengeFx => ({
+  name,
+  rarity,
+  tier,
+  style: 'fireworks',
+  chip: `linear-gradient(90deg, ${[...stops.map(s => s[0]), stops[0][0]].join(', ')})`,
+  dark: true,
+  medal: true,
+  stops: stops.map(([color, glow, hot]) => ({ color, glow, hot })),
+});
+
+Object.assign(CHALLENGE_FX, {
+  'weight-1': weight('Rose', 'Rare', 1, [
+    ['#ff6fae', '#ff2d8a', '#ffe0ef'],
+    ['#ff9fd0', '#ff3fa0', '#fff0f7'],
+    ['#ffd6ea', '#ff6fae', '#ffffff'],
+  ]),
+  'weight-2': weight('Corail', 'Rare', 1, [
+    ['#ff8a65', '#ff5e3a', '#ffe3d9'],
+    ['#ffb199', '#ff7a50', '#fff0ea'],
+    ['#ffd23f', '#ff9f0a', '#fff6d6'],
+  ]),
+  'weight-3': weight('Turquoise', 'Rare', 1, [
+    ['#7ff0ff', '#1fc8f2', '#e0fbff'],
+    ['#2ee8ff', '#00b4e6', '#d6fbff'],
+    ['#7dffe6', '#1fd1c0', '#e0fffa'],
+  ]),
+  'weight-5': weight('Orchidée', 'Épique', 2, [
+    ['#d59cff', '#9b4dff', '#f3e6ff'],
+    ['#b06bff', '#7a3dff', '#ecdcff'],
+    ['#ff9fd0', '#e0128f', '#ffe0f6'],
+  ]),
+  'weight-10': weight('Minuit', 'Légendaire', 3, [
+    ['#a8a4ff', '#5e5ce6', '#ecebff'],
+    ['#ffd76a', '#ffb01f', '#fff4c2'],
+    ['#7ec4ff', '#2f7bff', '#e0efff'],
+  ]),
+  'weight-15': weight('Grenat', 'Légendaire', 3, [
+    ['#ff4d6d', '#d0103a', '#ffd6de'],
+    ['#ffd76a', '#ffb01f', '#fff4c2'],
+    ['#ff8fa3', '#ff2d55', '#ffe6eb'],
+  ]),
+  'weight-20': weight('Soleil', 'Légendaire', 3, [
+    ['#ffd23f', '#ff9f0a', '#fff6d6'],
+    ['#ffe9a3', '#ffbf1f', '#fffbe8'],
+    ['#ff7a1a', '#ff4d00', '#ffe0bf'],
+  ]),
+  // L'objectif de poids : le diamant, blanc, violet et bleu ciel.
+  'weight-target': weight('Diamant', 'Mythique', 4, [
+    ['#ffffff', '#b48cff', '#ffffff'],
+    ['#c9b6ff', '#8a4dff', '#f3eeff'],
+    ['#9fe8ff', '#4dc3ff', '#e6faff'],
+  ]),
+});
+
+/** Paliers de poids, du plus petit au plus grand : quand plusieurs tombent d'un coup, seul le plus haut est fêté. */
+export const WEIGHT_TIERS = ['weight-1', 'weight-2', 'weight-3', 'weight-5', 'weight-10', 'weight-15', 'weight-20', 'weight-target'];
+
+/** L'effet d'un défi, prêt à jouer ; text = ce qu'écrit le feu d'artifice. */
+export function challengeSpec(fx: ChallengeFx, text?: string): VfxSpec {
+  return { style: fx.style, colors: fx.stops, power: fx.tier, text };
 }

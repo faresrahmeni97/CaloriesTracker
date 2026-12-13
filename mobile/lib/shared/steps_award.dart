@@ -169,8 +169,8 @@ class _StepsAwardState extends State<StepsAward> with TickerProviderStateMixin {
                       width: _size,
                       height: _size,
                       child: Stack(alignment: Alignment.center, children: [
-                        _Halo(animation: _halo, size: _size * 0.62),
-                        _Coin(animation: _medal, size: medalSize, art: stepsGoalArt(steps?.goal ?? 10000)),
+                        MedalHalo(animation: _halo, size: _size * 0.62),
+                        MedalCoin(animation: _medal, size: medalSize, art: stepsGoalArt(steps?.goal ?? 10000)),
                       ]),
                     ),
                   ),
@@ -229,9 +229,9 @@ class _StepsAwardState extends State<StepsAward> with TickerProviderStateMixin {
 }
 
 /// La médaille arrive de loin en tournoyant, ralentit, dépasse un peu et se pose. Côté revers, une face
-/// d'or : on ne la voit jamais à l'envers.
-class _Coin extends StatelessWidget {
-  const _Coin({required this.animation, required this.size, required this.art});
+/// de son métal : on ne la voit jamais à l'envers. Reprise par RingBurst pour les trophées de poids.
+class MedalCoin extends StatelessWidget {
+  const MedalCoin({super.key, required this.animation, required this.size, required this.art});
 
   final Animation<double> animation;
   final double size;
@@ -277,7 +277,7 @@ class _Coin extends StatelessWidget {
                 : Transform(
                     alignment: Alignment.center,
                     transform: Matrix4.rotationY(math.pi),
-                    child: CustomPaint(size: Size.square(size), painter: _BackPainter()),
+                    child: CustomPaint(size: Size.square(size), painter: _BackPainter(silver: art.metal == MedalMetal.silver)),
                   ),
           ),
         );
@@ -286,8 +286,12 @@ class _Coin extends StatelessWidget {
   }
 }
 
-/// Revers de la médaille : or poli, cerclage et un filet gravé.
+/// Revers de la médaille : or (ou argent) poli, cerclage et un filet gravé.
 class _BackPainter extends CustomPainter {
+  _BackPainter({this.silver = false});
+
+  final bool silver;
+
   @override
   void paint(Canvas canvas, Size s) {
     final c = s.center(Offset.zero);
@@ -297,9 +301,11 @@ class _BackPainter extends CustomPainter {
       c,
       r,
       Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.36, -0.48),
-          colors: [Color(0xFFFFF6CF), Color(0xFFEAC65C), Color(0xFFA2711A), Color(0xFFF3D681)],
+        ..shader = RadialGradient(
+          center: const Alignment(-0.36, -0.48),
+          colors: silver
+              ? const [Color(0xFFFFFFFF), Color(0xFFDCDCE2), Color(0xFF8C8C95), Color(0xFFF6F6F9)]
+              : const [Color(0xFFFFF6CF), Color(0xFFEAC65C), Color(0xFFA2711A), Color(0xFFF3D681)],
           stops: [0, 0.38, 0.78, 1],
         ).createShader(rect),
     );
@@ -309,7 +315,7 @@ class _BackPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = s.width * 0.035
-        ..color = const Color(0xFFC9971C),
+        ..color = silver ? const Color(0xFF9B9BA4) : const Color(0xFFC9971C),
     );
     canvas.drawCircle(
       c,
@@ -317,20 +323,21 @@ class _BackPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = s.width * 0.012
-        ..color = const Color(0x73503200),
+        ..color = silver ? const Color(0x66282834) : const Color(0x73503200),
     );
   }
 
   @override
-  bool shouldRepaint(_BackPainter old) => false;
+  bool shouldRepaint(_BackPainter old) => old.silver != silver;
 }
 
-/// Lueur bleu ciel qui s'allume quand la médaille se pose.
-class _Halo extends StatelessWidget {
-  const _Halo({required this.animation, required this.size});
+/// Lueur qui s'allume quand la médaille se pose (bleu ciel pour les pas).
+class MedalHalo extends StatelessWidget {
+  const MedalHalo({super.key, required this.animation, required this.size, this.color = StepsSky.end});
 
   final Animation<double> animation;
   final double size;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -350,7 +357,7 @@ class _Halo extends StatelessWidget {
                 height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [StepsSky.end.withValues(alpha: 0.5), StepsSky.end.withValues(alpha: 0)], stops: const [0, 0.68]),
+                  gradient: RadialGradient(colors: [color.withValues(alpha: 0.5), color.withValues(alpha: 0)], stops: const [0, 0.68]),
                 ),
               ),
             ),

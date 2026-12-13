@@ -36,6 +36,7 @@ class BadgeArt {
     this.sparkle = false,
     this.stars = 4,
     this.image,
+    this.stops,
     required this.seed,
   });
 
@@ -55,6 +56,9 @@ class BadgeArt {
 
   /// Illustration posée sur la médaille comme un autocollant, qui en déborde (trophées personnels).
   final String? image;
+
+  /// Émail à plusieurs teintes, à la place de from → to (diamant de l'objectif de poids).
+  final List<Color>? stops;
   final int seed;
 }
 
@@ -79,6 +83,9 @@ const _enamel = <String, List<String>>{
   'indigo': ['#a8a4ff', '#5e5ce6'],
   'purple': ['#d59cff', '#9b4dff'],
   'pink': ['#ff9fd0', '#ff3fa0'],
+  'coral': ['#ffb199', '#ff5e3a'],
+  'ruby': ['#ff8fa3', '#d0103a'],
+  'gold': ['#ffe9a3', '#ffa600'],
 };
 
 class _Design {
@@ -175,10 +182,17 @@ const _design = <String, _Design>{
   'fiber-30': _Design(text: '30', band: 'FIBRES', enamel: 'cyan'),
 
   // Poids
-  'weight-1': _Design(text: '−1', enamel: 'pink'),
-  'weight-5': _Design(text: '−5', enamel: 'purple'),
-  'weight-10': _Design(text: '−10', enamel: 'indigo'),
-  'weight-target': _Design(icon: MedalIcon.target, enamel: 'pink'),
+  // Poids : les plus prestigieux. Émail de la couleur de leur feu d'artifice, bandeau d'or gravé « KILOS »,
+  // et de plus en plus d'étincelles ; l'objectif est un sceau de diamant serti de platine.
+  'weight-1': _Design(style: MedalStyle.split, text: '−1', band: 'KILO', enamel: 'pink', sparkle: true, stars: 4),
+  'weight-2': _Design(style: MedalStyle.split, text: '−2', band: 'KILOS', enamel: 'coral', sparkle: true, stars: 4),
+  'weight-3': _Design(style: MedalStyle.split, text: '−3', band: 'KILOS', enamel: 'cyan', sparkle: true, stars: 5),
+  'weight-5': _Design(style: MedalStyle.split, text: '−5', band: 'KILOS', enamel: 'purple', sparkle: true, stars: 5),
+  'weight-10': _Design(style: MedalStyle.split, text: '−10', band: 'KILOS', enamel: 'indigo', sparkle: true, stars: 6),
+  'weight-15': _Design(style: MedalStyle.split, text: '−15', band: 'KILOS', enamel: 'ruby', sparkle: true, stars: 7),
+  'weight-20': _Design(style: MedalStyle.split, text: '−20', band: 'KILOS', enamel: 'gold', sparkle: true, stars: 7),
+  'weight-target': _Design(
+      style: MedalStyle.split, shape: MedalShape.burst, metal: MedalMetal.silver, icon: MedalIcon.target, band: 'OBJECTIF', sparkle: true, stars: 8),
 };
 
 const _goldFace = ['#ffe9a3', '#c9971c'];
@@ -195,6 +209,10 @@ BadgeArt badgeArt(String id, AchievementCategory category) {
   if (style == MedalStyle.dark || style == MedalStyle.half) colors = _goldFace;
   var from = hex(colors[0]);
   var to = hex(colors[1]);
+  if (id == 'weight-target') {
+    from = hex('#e2d6ff');
+    to = hex('#9fe8ff');
+  }
 
   // Un défi prend les couleurs de son animation rare : on reconnaît l'Améthyste, l'Émeraude…
   final fx = category == AchievementCategory.challenge || id.startsWith('steps-avg-') ? challengeFx[id] : null;
@@ -217,6 +235,8 @@ BadgeArt badgeArt(String id, AchievementCategory category) {
     sparkle: spec.sparkle ?? fam.sparkle ?? false,
     stars: spec.stars ?? 4,
     image: spec.image,
+    // Émail diamant de l'objectif de poids : blanc, violet et bleu ciel.
+    stops: id == 'weight-target' ? [hex('#ffffff'), hex('#e2d6ff'), hex('#b48cff'), hex('#9fe8ff'), hex('#ffffff')] : null,
     seed: _hash(id),
   );
 }

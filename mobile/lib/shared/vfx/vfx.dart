@@ -29,11 +29,12 @@ export 'core.dart' show FxColors;
 /// fire      la même en feu, avec des braises qui montent ;
 /// star      étoile d'or dessinée au cierge magique, qui s'effrite (Journée complète) ;
 /// sparkler  anneau tracé au cierge magique, étincelles qui retombent (objectif de pas) ;
-/// fireworks feu d'artifice, grand cœur de feu, cœurs qui montent et ciel étoilé (17K de Wijden).
-enum VfxStyle { silk, ribbon, smoke, plasma, bubbles, eclipse, fire, star, sparkler, fireworks }
+/// fireworks feu d'artifice dont la gerbe centrale écrit un chiffre, ciel étoilé et pluie d'or (trophées de poids) ;
+/// love      le même avec un grand cœur de feu et des cœurs qui montent (17K de Wijden).
+enum VfxStyle { silk, ribbon, smoke, plasma, bubbles, eclipse, fire, star, sparkler, fireworks, love }
 
 class VfxSpec {
-  const VfxSpec(this.style, this.colors, {this.power = 2});
+  const VfxSpec(this.style, this.colors, {this.power = 2, this.text});
   final VfxStyle style;
 
   /// silk : une couleur par anneau ; autres effets : palette répartie sur la forme.
@@ -41,6 +42,9 @@ class VfxSpec {
 
   /// Intensité, de 1 (rare) à 4 (mythique).
   final int power;
+
+  /// fireworks : texte écrit par la gerbe centrale (« −5 », « 69 kg »).
+  final String? text;
 }
 
 Scene createScene(Kit kit, VfxSpec spec) => switch (spec.style) {
@@ -53,7 +57,8 @@ Scene createScene(Kit kit, VfxSpec spec) => switch (spec.style) {
       VfxStyle.fire => EclipseScene(kit, spec.colors, power: spec.power, embers: true),
       VfxStyle.star => StarScene(kit, spec.colors),
       VfxStyle.sparkler => SparklerScene(kit, spec.colors.first),
-      VfxStyle.fireworks => FireworksScene(kit, spec.colors),
+      VfxStyle.fireworks => FireworksScene(kit, spec.colors, power: spec.power, text: spec.text),
+      VfxStyle.love => FireworksScene(kit, spec.colors, power: spec.power, love: true),
     };
 
 /// Instants clés d'un effet (choc, arrivée des textes), sans le jouer.

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../shared/badge_art.dart';
 import '../shared/ring_variants.dart';
 import 'api/api_client.dart';
 import 'api/models.dart';
@@ -35,6 +36,7 @@ class RingShow {
     required this.replay,
     this.steps,
     this.image,
+    this.medal,
   });
 
   final int id;
@@ -55,7 +57,10 @@ class RingShow {
   /// Illustration qui saute à l'écran au choc (trophées personnels), chemin d'asset.
   final String? image;
 
-  RingShow withId(int id) => RingShow(
+  /// Médaille qui arrive en tournoyant, et la lueur de son halo (trophées de poids).
+  final ({BadgeArt art, Color halo})? medal;
+
+  RingShow withId(int id, {VfxSpec? fx}) => RingShow(
         id: id,
         eyebrow: eyebrow,
         title: title,
@@ -63,11 +68,12 @@ class RingShow {
         chipLabel: chipLabel,
         chipColors: chipColors,
         chipDark: chipDark,
-        fx: fx,
+        fx: fx ?? this.fx,
         tier: tier,
         replay: replay,
         steps: steps,
         image: image,
+        medal: medal,
       );
 }
 
@@ -252,19 +258,41 @@ class RingsStore extends ChangeNotifier {
   bool celebrate(Achievement badge, {bool replay = false}) {
     final fx = challengeFx[badge.id];
     if (fx == null) return false;
-    _push(RingShow(
+    final text = _fireworksText(badge);
+    final id = _push(RingShow(
       eyebrow: replay ? tr('Revoir') : (badge.count > 1 ? '${tr('Défi relevé')} · ×${badge.count}' : tr('Défi relevé')),
       title: badge.title,
       subtitle: badge.description,
       chipLabel: '${tr(fx.rarity)} · ${tr(fx.name)}',
       chipColors: fx.chip,
       chipDark: fx.dark,
-      fx: challengeSpec(fx),
+      fx: challengeSpec(fx, text),
       tier: fx.tier,
       replay: replay,
       image: fx.image,
+      medal: fx.medal ? (art: artOf(badge), halo: fx.stops.first.glow) : null,
     ));
+    // Objectif de poids fêté avant que les objectifs soient chargés (Trophées, Vitrine) : on les charge, et la
+    // scène repart avec le poids atteint, pendant sa pose d'ouverture.
+    if (badge.id == 'weight-target' && text == null) {
+      _tracking.loadGoals().then((_) {
+        final later = _fireworksText(badge);
+        if (later == null) return;
+        queue = [for (final s in queue) s.id == id ? s.withId(id, fx: challengeSpec(fx, later)) : s];
+        notifyListeners();
+      }).catchError((_) {});
+    }
     return true;
+  }
+
+  /// Ce qu'écrit le feu d'artifice d'un trophée de poids : les kilos perdus, ou le poids atteint pour l'objectif.
+  String? _fireworksText(Achievement badge) {
+    if (badge.id == 'weight-target') {
+      final target = _tracking.goals?.targetWeightKg;
+      return target == null ? null : '${n1(target)} kg';
+    }
+    final kg = RegExp(r'^weight-(\d+)$').firstMatch(badge.id)?.group(1);
+    return kg == null ? null : '−$kg';
   }
 
   void dismiss() {
@@ -303,7 +331,7 @@ class RingsStore extends ChangeNotifier {
       );
 
   /// La file garde l'animation en cours en tête ; derrière, les objectifs du jour passent avant les défis.
-  void _push(RingShow show) {
+  int _push(RingShow show) {
     final item = show.withId(_nextId++);
     if (queue.isEmpty) {
       queue = [item];
@@ -312,6 +340,7 @@ class RingsStore extends ChangeNotifier {
       queue = [queue.first, ...rest];
     }
     notifyListeners();
+    return item.id;
   }
 
   Map<String, List<String>> _readSeen(String? raw) {
@@ -395,6 +424,12 @@ class AchievementsStore extends ChangeNotifier {
     var news = earned.where((b) => !seen.contains(sig(b))).toList();
     // Une Semaine étoilée compte aussi comme Semaine en marche : seule la plus rare est fêtée.
     if (news.any((b) => b.id == 'week-steps-10k')) news = news.where((b) => b.id != 'week-steps').toList();
+    // Plusieurs paliers de poids d'un coup (première pesée après une pause) : seul le plus haut est fêté.
+    final weights = news.where((b) => weightTiers.contains(b.id)).toList();
+    if (weights.length > 1) {
+      final top = weights.reduce((a, b) => weightTiers.indexOf(b.id) > weightTiers.indexOf(a.id) ? b : a);
+      news = news.where((b) => !weightTiers.contains(b.id) || b == top).toList();
+    }
     // Les défis ont leur animation d'anneaux rare ; les autres trophées, la médaille.
     final fresh = news.where((b) => !_rings.celebrate(b)).toList();
     if (fresh.isEmpty) return;

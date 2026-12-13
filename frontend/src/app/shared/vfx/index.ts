@@ -22,9 +22,10 @@ export type { FxColors } from './core';
  * fire      la même en feu, avec des braises qui montent ;
  * star      étoile d'or dessinée au cierge magique, qui s'effrite (Journée complète) ;
  * sparkler  anneau tracé au cierge magique, étincelles qui retombent (objectif de pas) ;
- * fireworks feu d'artifice, grand cœur de feu, cœurs qui montent et ciel étoilé (17K de Wijden).
+ * fireworks feu d'artifice dont la gerbe centrale écrit un chiffre, ciel étoilé et pluie d'or (trophées de poids) ;
+ * love      le même avec un grand cœur de feu et des cœurs qui montent (17K de Wijden).
  */
-export type VfxStyle = 'silk' | 'ribbon' | 'smoke' | 'plasma' | 'bubbles' | 'eclipse' | 'fire' | 'star' | 'sparkler' | 'fireworks';
+export type VfxStyle = 'silk' | 'ribbon' | 'smoke' | 'plasma' | 'bubbles' | 'eclipse' | 'fire' | 'star' | 'sparkler' | 'fireworks' | 'love';
 
 export interface VfxSpec {
   style: VfxStyle;
@@ -32,6 +33,8 @@ export interface VfxSpec {
   colors: FxColors[];
   /** Intensité, de 1 (rare) à 4 (mythique). */
   power?: number;
+  /** fireworks : texte écrit par la gerbe centrale (« −5 », « 69 kg »). */
+  text?: string;
 }
 
 export interface VfxOptions {
@@ -69,7 +72,9 @@ export function createScene(kit: Kit, spec: VfxSpec): Scene {
     case 'sparkler':
       return new SparklerScene(kit, spec.colors[0]);
     case 'fireworks':
-      return new FireworksScene(kit, spec.colors);
+      return new FireworksScene(kit, spec.colors, power, { text: spec.text });
+    case 'love':
+      return new FireworksScene(kit, spec.colors, power, { love: true });
   }
 }
 

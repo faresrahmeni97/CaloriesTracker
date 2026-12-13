@@ -23,6 +23,7 @@ const _styleLabel = {
   VfxStyle.star: 'Étoile',
   VfxStyle.sparkler: 'Cierge magique',
   VfxStyle.fireworks: 'Feu d’artifice',
+  VfxStyle.love: 'Cœurs',
 };
 
 /// Familles de trophées fêtés par leur médaille (les défis ont leur section).
@@ -186,7 +187,9 @@ Achievement _placeholder(String id, ChallengeFx fx) => Achievement(
           ? AchievementCategory.activity
           : id.startsWith('steps-')
               ? AchievementCategory.steps
-              : AchievementCategory.challenge,
+              : id.startsWith('weight-')
+                  ? AchievementCategory.weight
+                  : AchievementCategory.challenge,
       title: tr(fx.name),
       description: '',
       earned: true,

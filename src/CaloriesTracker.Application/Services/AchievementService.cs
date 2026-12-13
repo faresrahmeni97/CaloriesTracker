@@ -145,8 +145,8 @@ public sealed class AchievementService(
         {
             var lost = weighIns.Select(w => new Point(w.Date, (double)(goals.InitialWeightKg - w.WeightKg))).ToList();
             badges.Add(Milestone("weight-1", Weight, Lang.T("Premier kilo", "First kilo"), Lang.T("Perdre 1 kg depuis le début.", "Lose 1 kg since the start."), lost, 1, "kg"));
-            badges.Add(Milestone("weight-5", Weight, "−5 kg", Lang.T("Perdre 5 kg depuis le début.", "Lose 5 kg since the start."), lost, 5, "kg"));
-            badges.Add(Milestone("weight-10", Weight, "−10 kg", Lang.T("Perdre 10 kg depuis le début.", "Lose 10 kg since the start."), lost, 10, "kg"));
+            foreach (var kg in new[] { 2, 3, 5, 10, 15, 20 })
+                badges.Add(Milestone($"weight-{kg}", Weight, $"−{kg} kg", Lang.T($"Perdre {kg} kg depuis le début.", $"Lose {kg} kg since the start."), lost, kg, "kg"));
             if (goals.TargetWeightKg is { } target && target < goals.InitialWeightKg)
                 badges.Add(Milestone("weight-target", Weight, Lang.T("Objectif de poids", "Weight goal"), Lang.T($"Atteindre {target:0.#} kg.", $"Reach {target:0.#} kg."),
                     lost, (double)(goals.InitialWeightKg - target), "kg"));

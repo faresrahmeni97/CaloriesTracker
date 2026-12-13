@@ -456,7 +456,7 @@ export class Medal {
 
   protected readonly path = computed(() => MEDAL_SHAPES[this.art().shape]);
   protected readonly metal = computed(() => METALS[this.art().metal]);
-  protected readonly enamelStops = computed(() => (this.art().prism ? PRISM : [this.art().from, this.art().to]));
+  protected readonly enamelStops = computed(() => (this.art().prism ? PRISM : (this.art().stops ?? [this.art().from, this.art().to])));
   protected readonly circles = computed(() => LAYOUTS[this.art().seed % LAYOUTS.length]);
 
   /** Chevrons imbriqués du style half : la « montagne » des plus longues séances. */

@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import '../core/i18n/i18n.dart';
 import '../core/stores.dart';
 import '../core/theme.dart';
+import 'badge_art.dart';
+import 'steps_award.dart';
 import 'vfx/vfx.dart';
 import 'ui.dart';
 
@@ -68,6 +70,7 @@ class _RingBurstState extends State<RingBurst> with SingleTickerProviderStateMix
     final at = lead + math.max(0, _textAt - 0.1);
     Duration d(double extra) => _still ? Duration.zero : Duration(milliseconds: ((at + extra) * 1000).round());
     final pad = MediaQuery.paddingOf(context);
+    final popDelay = _still ? Duration.zero : Duration(milliseconds: ((lead + math.max(0, _timing.textAt - 0.4)) * 1000).round());
 
     return FadeTransition(
       opacity: CurvedAnimation(parent: _fade, curve: Ease.out),
@@ -82,7 +85,8 @@ class _RingBurstState extends State<RingBurst> with SingleTickerProviderStateMix
             // L'effet occupe tout l'écran (étincelles, explosions) ; la scène reste centrée sur la zone réservée.
             Positioned.fill(
               child: VfxLayer(
-                key: ValueKey(_round),
+                // Le texte peut arriver après coup (poids cible chargé à la volée) : la scène repart alors.
+                key: ValueKey('$_round|${s.fx.text}'),
                 spec: s.fx,
                 anchor: _stage,
                 size: _size,
@@ -102,15 +106,12 @@ class _RingBurstState extends State<RingBurst> with SingleTickerProviderStateMix
                       key: _stage,
                       width: _size,
                       height: _size,
-                      child: s.image == null
-                          ? null
-                          : _Portrait(
-                              key: ValueKey('p$_round'),
-                              image: s.image!,
-                              // L'illustration jaillit après le choc, quand le grand cœur se défait.
-                              delay: _still ? Duration.zero : Duration(milliseconds: ((lead + _timing.hitAt + 0.7) * 1000).round()),
-                              still: _still,
-                            ),
+                      // L'illustration ou la médaille arrive juste avant les textes, quand le motif central se défait.
+                      child: s.image != null
+                          ? _Portrait(key: ValueKey('p$_round'), image: s.image!, delay: popDelay, still: _still)
+                          : s.medal != null
+                              ? _MedalShow(key: ValueKey('m$_round'), art: s.medal!.art, halo: s.medal!.halo, size: _size, delay: popDelay, still: _still)
+                              : null,
                     ),
                   ),
                   Transform.translate(
@@ -162,6 +163,58 @@ class _RingBurstState extends State<RingBurst> with SingleTickerProviderStateMix
         ),
       ),
     );
+  }
+}
+
+/// Médaille d'un trophée de poids : elle arrive en tournoyant comme une pièce (voir StepsAward), puis sa lueur
+/// s'allume.
+class _MedalShow extends StatefulWidget {
+  const _MedalShow({super.key, required this.art, required this.halo, required this.size, required this.delay, required this.still});
+
+  final BadgeArt art;
+  final Color halo;
+  final double size;
+  final Duration delay;
+  final bool still;
+
+  @override
+  State<_MedalShow> createState() => _MedalShowState();
+}
+
+class _MedalShowState extends State<_MedalShow> with TickerProviderStateMixin {
+  late final AnimationController _medal = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  late final AnimationController _halo = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+  final List<Timer> _timers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.still) {
+      _medal.value = 1;
+      _halo.value = 1;
+      return;
+    }
+    _timers
+      ..add(Timer(widget.delay, () => _medal.forward()))
+      ..add(Timer(widget.delay + const Duration(milliseconds: 750), () => _halo.forward()));
+  }
+
+  @override
+  void dispose() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _medal.dispose();
+    _halo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(alignment: Alignment.center, children: [
+      MedalHalo(animation: _halo, size: widget.size * 0.7, color: widget.halo),
+      MedalCoin(animation: _medal, size: (widget.size * 0.47).roundToDouble(), art: widget.art),
+    ]);
   }
 }
 

@@ -376,7 +376,7 @@ class MedalBodyPainter extends CustomPainter {
     );
   }
 
-  List<Color> get _enamelColors => art.prism ? _prism : [art.from, art.to];
+  List<Color> get _enamelColors => art.prism ? _prism : (art.stops ?? [art.from, art.to]);
 
   // ── Chiffre ou pictogramme ─────────────────────────────────────────────
 

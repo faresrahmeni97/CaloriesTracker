@@ -22,6 +22,7 @@ const STYLE_LABEL: Record<VfxStyle, string> = {
   star: 'Étoile',
   sparkler: 'Cierge magique',
   fireworks: 'Feu d’artifice',
+  love: 'Cœurs',
 };
 
 /** Familles de trophées fêtés par leur médaille (les défis ont leur section). */
@@ -240,6 +241,6 @@ function asEarned(b: Achievement): Achievement {
 
 /** Défi que l'API ne renvoie pas (encore) : on le montre avec le nom de son effet. */
 function placeholder(id: string, fx: ChallengeFx): Achievement {
-  const category: AchievementCategory = id.startsWith('burn-') ? 'activity' : id.startsWith('steps-') ? 'steps' : 'challenge';
+  const category: AchievementCategory = id.startsWith('burn-') ? 'activity' : id.startsWith('steps-') ? 'steps' : id.startsWith('weight-') ? 'weight' : 'challenge';
   return { id, category, title: tr(fx.name), description: '', earned: true, earnedOn: null, count: 1, current: 0, target: 1, unit: '' };
 }

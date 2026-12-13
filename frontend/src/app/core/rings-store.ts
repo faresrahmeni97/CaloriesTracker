@@ -1,10 +1,12 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Injector, inject, signal } from '@angular/core';
 import { Achievement, DailyEntry, Goals } from './api/models';
 import { AuthService } from './auth/auth.service';
-import { addDays, todayIso } from './util/dates';
+import { addDays, numFmt, todayIso } from './util/dates';
 import { ViewContext } from './view-context';
 import { tr } from './i18n/i18n';
 import { VfxSpec } from '../shared/vfx';
+import { BadgeArt, badgeArt } from '../shared/badge-art';
+import { TrackingStore } from './tracking-store';
 import { CHALLENGE_FX, CLASSIC, GOAL_LABEL, GOAL_ORDER, GoalKey, challengeSpec, closedGoals } from '../shared/ring-variants';
 
 const SEEN_KEY = 'ct.rings.';
@@ -22,6 +24,8 @@ export interface RingShow {
   replay: boolean;
   /** Illustration qui saute à l'écran au choc (trophées personnels). */
   image?: string;
+  /** Médaille qui arrive en tournoyant, et la lueur de son halo (trophées de poids). */
+  medal?: { art: BadgeArt; halo: string };
   /** Objectif de pas : l'animation de l'anneau bleu ciel et sa médaille, à la place des anneaux classiques. */
   steps?: { value: number; goal: number };
 }
@@ -53,6 +57,8 @@ const SUBTITLE: Record<GoalKey, string> = {
 export class RingsStore {
   private readonly auth = inject(AuthService);
   private readonly view = inject(ViewContext);
+  // TrackingStore dépend (indirectement) de ce store : on le demande au moment de s'en servir.
+  private readonly injector = inject(Injector);
   private nextId = 1;
 
   readonly queue = signal<RingShow[]>([]);
@@ -112,18 +118,41 @@ export class RingsStore {
   celebrate(badge: Achievement, replay = false): boolean {
     const fx = CHALLENGE_FX[badge.id];
     if (!fx) return false;
-    this.push({
+    const text = this.fireworksText(badge);
+    const id = this.push({
       id: 0,
       eyebrow: replay ? tr('Revoir') : badge.count > 1 ? `${tr('Défi relevé')} · ×${badge.count}` : tr('Défi relevé'),
       title: badge.title,
       subtitle: badge.description,
       chip: { label: `${tr(fx.rarity)} · ${tr(fx.name)}`, background: fx.chip, dark: !!fx.dark },
-      fx: challengeSpec(fx),
+      fx: challengeSpec(fx, text),
       tier: fx.tier,
       replay,
       image: fx.image,
+      medal: fx.medal ? { art: badgeArt(badge), halo: fx.stops[0].glow } : undefined,
     });
+    // Objectif de poids fêté avant que les objectifs soient chargés (Trophées, Vitrine) : on les charge, et la
+    // scène repart avec le poids atteint, pendant sa pose d'ouverture.
+    if (badge.id === 'weight-target' && !text)
+      this.injector
+        .get(TrackingStore)
+        .loadGoals()
+        .then(() => {
+          const later = this.fireworksText(badge);
+          if (later) this.queue.update(q => q.map(s => (s.id === id ? { ...s, fx: { ...s.fx, text: later } } : s)));
+        })
+        .catch(() => undefined);
     return true;
+  }
+
+  /** Ce qu'écrit le feu d'artifice d'un trophée de poids : les kilos perdus, ou le poids atteint pour l'objectif. */
+  private fireworksText(badge: Achievement): string | undefined {
+    if (badge.id === 'weight-target') {
+      const target = this.injector.get(TrackingStore).goals()?.targetWeightKg;
+      return target == null ? undefined : `${numFmt({ maximumFractionDigits: 1 }).format(target)} kg`;
+    }
+    const kg = /^weight-(\d+)$/.exec(badge.id)?.[1];
+    return kg ? `−${kg}` : undefined;
   }
 
   dismiss(): void {
@@ -168,13 +197,14 @@ export class RingsStore {
   }
 
   /** La file garde l'animation en cours en tête ; derrière, les objectifs du jour passent avant les défis. */
-  private push(show: RingShow): void {
+  private push(show: RingShow): number {
     const item = { ...show, id: this.nextId++ };
     this.queue.update(q => {
       if (!q.length) return [item];
       const rest = [...q.slice(1), item].sort((a, b) => a.tier - b.tier);
       return [q[0], ...rest];
     });
+    return item.id;
   }
 
   private readSeen(key: string): Record<string, GoalKey[]> {

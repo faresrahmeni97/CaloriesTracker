@@ -4,6 +4,7 @@ import { TrackingApi } from './api/tracking-api';
 import { lang } from './i18n/i18n';
 import { AuthService } from './auth/auth.service';
 import { RingsStore } from './rings-store';
+import { WEIGHT_TIERS } from '../shared/ring-variants';
 import { todayIso } from './util/dates';
 import { ViewContext } from './view-context';
 
@@ -86,6 +87,12 @@ export class AchievementsStore {
     let news = earned.filter(b => !seen.has(signature(b)));
     // Une Semaine étoilée compte aussi comme Semaine en marche : seule la plus rare est fêtée.
     if (news.some(b => b.id === 'week-steps-10k')) news = news.filter(b => b.id !== 'week-steps');
+    // Plusieurs paliers de poids d'un coup (première pesée après une pause) : seul le plus haut est fêté.
+    const weights = news.filter(b => WEIGHT_TIERS.includes(b.id));
+    if (weights.length > 1) {
+      const top = weights.reduce((a, b) => (WEIGHT_TIERS.indexOf(b.id) > WEIGHT_TIERS.indexOf(a.id) ? b : a));
+      news = news.filter(b => !WEIGHT_TIERS.includes(b.id) || b === top);
+    }
     // Les défis ont leur animation d'anneaux rare ; les autres trophées, la médaille.
     const fresh = news.filter(b => !this.rings.celebrate(b));
     if (fresh.length) this.celebrations.update(q => [...q, ...fresh.filter(f => !q.some(x => x.id === f.id))]);

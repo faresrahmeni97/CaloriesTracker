@@ -25,6 +25,8 @@ export interface BadgeArt {
   to: string;
   /** Émail arc-en-ciel (Semaine parfaite). */
   prism?: boolean;
+  /** Émail à plusieurs teintes, à la place de from → to (diamant de l'objectif de poids). */
+  stops?: string[];
   text?: string;
   icon?: MedalIcon;
   /** Gravure du bandeau (style split). */
@@ -62,6 +64,9 @@ const ENAMEL = {
   indigo: ['#a8a4ff', '#5e5ce6'],
   purple: ['#d59cff', '#9b4dff'],
   pink: ['#ff9fd0', '#ff3fa0'],
+  coral: ['#ffb199', '#ff5e3a'],
+  ruby: ['#ff8fa3', '#d0103a'],
+  gold: ['#ffe9a3', '#ffa600'],
 } as const;
 
 type Design = Omit<BadgeArt, 'seed' | 'from' | 'to'> & { enamel?: keyof typeof ENAMEL };
@@ -133,12 +138,20 @@ const DESIGN: Record<string, Partial<Design>> = {
   'protein-30': { text: '30', band: 'PROTÉINES', enamel: 'green' },
   'fiber-30': { text: '30', band: 'FIBRES', enamel: 'cyan' },
 
-  // Poids
-  'weight-1': { text: '−1', enamel: 'pink' },
-  'weight-5': { text: '−5', enamel: 'purple' },
-  'weight-10': { text: '−10', enamel: 'indigo' },
-  'weight-target': { icon: 'target', enamel: 'pink' },
+  // Poids : les plus prestigieux. Émail de la couleur de leur feu d'artifice, bandeau d'or gravé « KILOS »,
+  // et de plus en plus d'étincelles ; l'objectif est un sceau de diamant serti de platine.
+  'weight-1': { style: 'split', text: '−1', band: 'KILO', enamel: 'pink', sparkle: true, stars: 4 },
+  'weight-2': { style: 'split', text: '−2', band: 'KILOS', enamel: 'coral', sparkle: true, stars: 4 },
+  'weight-3': { style: 'split', text: '−3', band: 'KILOS', enamel: 'cyan', sparkle: true, stars: 5 },
+  'weight-5': { style: 'split', text: '−5', band: 'KILOS', enamel: 'purple', sparkle: true, stars: 5 },
+  'weight-10': { style: 'split', text: '−10', band: 'KILOS', enamel: 'indigo', sparkle: true, stars: 6 },
+  'weight-15': { style: 'split', text: '−15', band: 'KILOS', enamel: 'ruby', sparkle: true, stars: 7 },
+  'weight-20': { style: 'split', text: '−20', band: 'KILOS', enamel: 'gold', sparkle: true, stars: 7 },
+  'weight-target': { style: 'split', shape: 'burst', metal: 'silver', icon: 'target', band: 'OBJECTIF', sparkle: true, stars: 8 },
 };
+
+/** Émail diamant de l'objectif de poids : blanc, violet et bleu ciel. */
+const DIAMOND = ['#ffffff', '#e2d6ff', '#b48cff', '#9fe8ff', '#ffffff'];
 
 const GOLD_FACE = ['#ffe9a3', '#c9971c'];
 
@@ -155,7 +168,9 @@ export function badgeArt(a: Pick<Achievement, 'id' | 'category'>): BadgeArt {
   }
 
   const { enamel: _, ...rest } = d;
-  return { ...rest, band: rest.band && tr(rest.band), from, to, prism: fx?.prism, seed: hash(a.id) };
+  const stops = a.id === 'weight-target' ? DIAMOND : undefined;
+  if (stops) [from, to] = ['#e2d6ff', '#9fe8ff'];
+  return { ...rest, band: rest.band && tr(rest.band), from, to, prism: fx?.prism, stops, seed: hash(a.id) };
 }
 
 /**
