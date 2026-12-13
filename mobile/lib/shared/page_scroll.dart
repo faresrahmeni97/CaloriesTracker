@@ -10,11 +10,10 @@ double tabbarHeight(BuildContext context) => 84 + MediaQuery.paddingOf(context).
 /// `.page` : colonne de 720 px max, marges de 16, zone sûre en haut et sous la barre d'onglets.
 /// Tirer vers le bas recharge, comme sur iOS.
 class PageScroll extends StatelessWidget {
-  const PageScroll({super.key, required this.children, this.onRefresh, this.topExtra = 0});
+  const PageScroll({super.key, required this.children, this.onRefresh});
 
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
-  final double topExtra;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +29,7 @@ class PageScroll extends StatelessWidget {
             },
           ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, pad.top + 12 + topExtra, 16, tabbarHeight(context) + 32),
+          padding: EdgeInsets.fromLTRB(16, pad.top + 12, 16, tabbarHeight(context) + 32),
           sliver: SliverToBoxAdapter(
             child: Align(
               alignment: Alignment.topCenter,

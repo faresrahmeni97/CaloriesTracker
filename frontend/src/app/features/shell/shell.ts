@@ -47,18 +47,6 @@ const COMPACT_AFTER = 120;
   template: `
     <div class="edge top" aria-hidden="true"></div>
 
-    @if (view.viewed(); as v) {
-      <div class="viewing glass" role="status">
-        <span class="who">
-          <b>{{ 'Suivi de {name}' | t: { name: v.displayName } }}</b>
-          <small>{{
-            (v.permission === 'readWrite' ? 'Consultation et saisie' : 'Consultation seule') | t
-          }}</small>
-        </span>
-        <button type="button" class="back" (click)="backToMine()">{{ 'Mon suivi' | t }}</button>
-      </div>
-    }
-
     <router-outlet />
 
     <div class="edge bottom" aria-hidden="true"></div>
@@ -179,54 +167,6 @@ const COMPACT_AFTER = 120;
       backdrop-filter: blur(4px);
       -webkit-mask-image: linear-gradient(to top, #000 35%, transparent);
       mask-image: linear-gradient(to top, #000 35%, transparent);
-    }
-
-    /* ---------- Bandeau du suivi consulté : capsule de verre ---------- */
-    .viewing {
-      position: sticky;
-      top: calc(env(safe-area-inset-top) + 8px);
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      max-width: 696px;
-      margin: calc(env(safe-area-inset-top) + 8px) auto -6px;
-      width: calc(100% - 24px);
-      padding: 8px 8px 8px 18px;
-      border-radius: 26px;
-      animation: glass-drop 0.7s var(--spring) both;
-    }
-    .who {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      font-size: 15px;
-    }
-    .who b {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .who small {
-      color: var(--text-2);
-      font-size: 12px;
-    }
-    .back {
-      appearance: none;
-      border: 0;
-      flex: none;
-      min-height: 44px;
-      padding: 0 16px;
-      border-radius: 22px;
-      background: var(--accent);
-      color: #fff;
-      font-size: 15px;
-      font-weight: 600;
-      transition: transform 0.35s var(--spring);
-    }
-    .back:active {
-      transform: scale(0.94);
     }
 
     /* ---------- Barre d'onglets flottante ---------- */
@@ -514,10 +454,5 @@ export class Shell {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     this.light.set({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     this.lit.set(true);
-  }
-
-  protected backToMine(): void {
-    this.store.viewProfile(null);
-    this.router.navigateByUrl('/summary');
   }
 }

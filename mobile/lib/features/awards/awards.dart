@@ -39,7 +39,6 @@ class AwardsPage extends StatelessWidget {
       onRefresh: () async {
         await store.achievements.load();
       },
-      topExtra: store.isOther ? 56 : 0,
       children: [
         PageTitle(tr('Trophées')),
         if (a == null)

@@ -105,7 +105,6 @@ class _HistoryPageState extends State<HistoryPage> {
 
     return PageScroll(
       onRefresh: _load,
-      topExtra: _store.isOther ? 56 : 0,
       children: [
         PageTitle(tr('Journal')),
         Padding(

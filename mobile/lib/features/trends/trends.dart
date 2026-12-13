@@ -239,7 +239,6 @@ class _TrendsPageState extends State<TrendsPage> {
       onRefresh: () async {
         await _load();
       },
-      topExtra: _store.isOther ? 56 : 0,
       children: [
         PageTitle(tr('Tendances')),
         Segmented<StatsPeriod>(

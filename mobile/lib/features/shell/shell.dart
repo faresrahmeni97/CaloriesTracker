@@ -138,7 +138,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final store = context.watch<TrackingStore>();
     final pad = MediaQuery.paddingOf(context);
-    final viewed = store.viewed;
 
     return ListenableBuilder(
       listenable: Listenable.merge([store.rings, store.achievements, store.showcase]),
@@ -204,48 +203,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-
-              if (viewed != null)
-                Positioned(
-                  top: pad.top + 8,
-                  left: 12,
-                  right: 12,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 696),
-                      child: GlassDrop(
-                        alignment: Alignment.topCenter,
-                        child: Glass(
-                          radius: 26,
-                          padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
-                          child: Row(children: [
-                            Expanded(
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(tr('Suivi de {name}', {'name': viewed.displayName}), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                                Text(viewed.permission.name == 'readWrite' ? tr('Consultation et saisie') : tr('Consultation seule'), style: const TextStyle(fontSize: 12, color: C.text2)),
-                              ]),
-                            ),
-                            const SizedBox(width: 12),
-                            Pressable(
-                              scale: 0.94,
-                              onTap: () {
-                                store.viewProfile(null);
-                                _select(0);
-                              },
-                              child: Container(
-                                height: 44,
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: C.accent, borderRadius: BorderRadius.circular(22)),
-                                child: Text(tr('Mon suivi'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
-                              ),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
 
               Positioned(
                 left: 12,

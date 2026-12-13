@@ -162,7 +162,6 @@ class _SummaryPageState extends State<SummaryPage> {
         _store.bump();
         await Future<void>.delayed(const Duration(milliseconds: 600));
       },
-      topExtra: _store.isOther ? 56 : 0,
       children: [
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(

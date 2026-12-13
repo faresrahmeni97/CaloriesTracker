@@ -182,7 +182,6 @@ class _ProfilePageState extends State<ProfilePage> {
       onRefresh: () async {
         await _store.loadGoals(force: true);
       },
-      topExtra: _store.isOther ? 56 : 0,
       children: [
         PageTitle(tr('Profil')),
         if (viewed != null)

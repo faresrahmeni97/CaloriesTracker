@@ -304,7 +304,6 @@ class _WeightPageState extends State<WeightPage> {
     final logs = _logs;
     return PageScroll(
       onRefresh: _load,
-      topExtra: _store.isOther ? 56 : 0,
       children: [
         PageTitle(tr('Poids'), actions: [
           if (_store.canWrite)
