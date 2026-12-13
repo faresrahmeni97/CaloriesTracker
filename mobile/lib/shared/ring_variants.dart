@@ -66,6 +66,7 @@ class ChallengeFx {
     required this.stops,
     this.prism = false,
     this.nova = false,
+    this.image,
   });
 
   final String name, rarity;
@@ -83,6 +84,9 @@ class ChallengeFx {
 
   /// Émail arc-en-ciel (Prisme) ; médaille nacrée (Supernova, Constellation).
   final bool prism, nova;
+
+  /// Illustration qui saute à l'écran après le choc (trophées personnels), chemin d'asset.
+  final String? image;
 }
 
 final _fire = [_fx('#ffd23f', '#ff9f0a', '#fff6d6'), _fx('#ff7a1a', '#ff4d00', '#ffe0bf'), _fx('#ff3b30', '#d70015', '#ffd1cc')];
@@ -163,6 +167,13 @@ final challengeFx = <String, ChallengeFx>{
     name: 'Constellation', rarity: 'Mythique', tier: 4, style: VfxStyle.eclipse,
     chip: [hex('#1ff2df'), hex('#8a4dff'), hex('#ffe27a'), hex('#1ff2df')], dark: true, nova: true,
     stops: [_fx('#e6dcff', '#8a4dff', '#ffffff'), _fx('#ffe9a3', '#ffbf1f', '#ffffff'), _fx('#7dffe6', '#1ff2df', '#ffffff')],
+  ),
+  // Trophée personnel de Wijden : feu d'artifice, cœurs et étoiles, et son portrait qui saute à l'écran.
+  'wijden-17k': ChallengeFx(
+    name: 'Coup de cœur', rarity: 'Unique', tier: 4, style: VfxStyle.fireworks,
+    chip: [hex('#ff3f8e'), hex('#ffb3d9'), hex('#ffd76a'), hex('#ff3f8e')], dark: true,
+    image: 'assets/awards/wijden_17k.webp',
+    stops: [_fx('#ff3f8e', '#e8174f', '#ffd6ea'), _fx('#ffd23f', '#ff9f0a', '#fff6d6'), _fx('#b48cff', '#7a3dff', '#efe6ff')],
   ),
 };
 

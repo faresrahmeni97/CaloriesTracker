@@ -63,6 +63,12 @@ const METALS = {
     engrave: 'rgba(40, 40, 52, 0.5)',
     light: 'rgba(255, 255, 255, 0.65)',
   },
+  rose: {
+    rim: ['#fff0f3', '#f4b7c4', '#b9677a', '#ffd9e1', '#a85a6c', '#f7c6d1'],
+    soft: ['#ffe9ee', '#e8a2b3', '#9c4e60'],
+    engrave: 'rgba(90, 20, 40, 0.55)',
+    light: 'rgba(255, 235, 240, 0.6)',
+  },
 };
 
 /**
@@ -162,6 +168,17 @@ const STARS: [number, number, number][] = [
           <stop offset="0.55" stop-color="#1d1a16" />
           <stop offset="1" stop-color="#0c0b09" />
         </radialGradient>
+        <radialGradient [attr.id]="uid + 'love'" cx="0.5" cy="0.42" r="0.6">
+          <stop offset="0" stop-color="#ff7fb8" />
+          <stop offset="0.6" stop-color="#d81b60" />
+          <stop offset="1" stop-color="#5c0a2e" />
+        </radialGradient>
+        <filter [attr.id]="uid + 'gray'">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="0.35" />
+          </feComponentTransfer>
+        </filter>
         <radialGradient [attr.id]="uid + 'gloss'" [attr.cx]="gloss()[0]" [attr.cy]="gloss()[1]" r="0.7">
           <stop offset="0" stop-color="#fff" stop-opacity="0.5" />
           <stop offset="0.55" stop-color="#fff" stop-opacity="0" />
@@ -217,7 +234,7 @@ const STARS: [number, number, number][] = [
             }
           }
           @case ('dark') {
-            <rect width="100" height="100" [attr.fill]="earned() ? url('dark') : '#0c0c0d'" />
+            <rect width="100" height="100" [attr.fill]="earned() ? url(art().image ? 'love' : 'dark') : '#0c0c0d'" />
             @if (earned()) {
               <g fill="none" stroke="#ffd98a" stroke-opacity="0.05" stroke-width="0.6">
                 @for (r of guilloche; track r) {
@@ -240,7 +257,7 @@ const STARS: [number, number, number][] = [
         }
 
         <!-- Chiffre ou pictogramme -->
-        <g [attr.transform]="glyphTransform()" [attr.filter]="glyphFilter()">
+        <g [attr.transform]="glyphTransform()" [attr.filter]="glyphFilter()" [attr.display]="art().image ? 'none' : null">
           @switch (art().icon) {
             @case ('flame') {
               <path [attr.d]="flame" [attr.fill]="glyph().fill" [attr.stroke]="glyph().stroke" [attr.stroke-width]="glyph().width" />
@@ -302,6 +319,11 @@ const STARS: [number, number, number][] = [
       @if (earned()) {
         <!-- Vernis : un reflet doux qui suit l'inclinaison, et un éclat qui balaie la médaille -->
         <path [attr.d]="path()" [attr.transform]="inner" [attr.fill]="url('gloss')" />
+      }
+
+      @if (art().image; as image) {
+        <!-- Autocollant : il déborde de la médaille ; grisé tant qu'il reste à gagner. -->
+        <image [attr.href]="image" x="-7" y="-9" width="114" height="114" [attr.filter]="earned() ? null : url('gray')" />
       }
     </svg>
     @if (earned()) {

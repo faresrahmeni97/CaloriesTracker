@@ -14,6 +14,7 @@ namespace CaloriesTracker.Application.Services;
 /// « Journée complète » = les cinq objectifs du jour : la journée parfaite, plus les calories actives et les pas.
 /// Les défis de semaine portent sur 7 jours d'affilée (pas besoin d'attendre le lundi) et se regagnent
 /// à chaque nouvelle tranche de 7 jours de la même série.
+/// Certains trophées sont personnels : réservés à un seul compte (<see cref="WijdenEmail"/>), invisibles pour les autres.
 /// Titres et descriptions dans la langue de la requête (<see cref="Lang"/>) ; les unités restent
 /// des identifiants français (« jours », « pas »…) que les clients traduisent à l'affichage.
 /// </summary>
@@ -21,6 +22,7 @@ public sealed class AchievementService(
     IDailyEntryRepository entries,
     IWeightLogRepository weights,
     IUserGoalsRepository goalsRepository,
+    IUserRepository users,
     TimeProvider clock) : IAchievementService
 {
     private static readonly DateOnly MinDate = new(2000, 1, 1);
@@ -34,6 +36,9 @@ public sealed class AchievementService(
     private const string Weight = "weight";
 
     private readonly record struct Point(DateOnly Date, double Value);
+
+    /// <summary>Trophées personnels : l'e-mail (normalisé) du seul compte qui peut les gagner.</summary>
+    private const string WijdenEmail = "wijden70@gmail.com";
 
     public async Task<AchievementsDto> GetAsync(Guid userId, DateOnly? today, CancellationToken ct = default)
     {
@@ -146,6 +151,13 @@ public sealed class AchievementService(
                 badges.Add(Milestone("weight-target", Weight, Lang.T("Objectif de poids", "Weight goal"), Lang.T($"Atteindre {target:0.#} kg.", $"Reach {target:0.#} kg."),
                     lost, (double)(goals.InitialWeightKg - target), "kg"));
         }
+
+        // Trophées personnels
+        var owner = await users.GetByIdAsync(userId, ct);
+        if (owner?.Email == WijdenEmail)
+            badges.Add(Repeatable("wijden-17k", Steps, Lang.T("17K de Wijden", "Wijden's 17K"),
+                Lang.T("Faire 17 000 pas en une journée. Un trophée rien que pour toi, Wijden.", "Walk 17,000 steps in a single day. A trophy just for you, Wijden."),
+                days.Where(e => e.Steps >= 17_000).Select(e => e.Date).ToList(), bestSteps, 17_000, "pas"));
 
         var records = new List<PersonalRecordDto>
         {

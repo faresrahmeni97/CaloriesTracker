@@ -14,7 +14,7 @@ export type MedalIcon = 'flame' | 'rings' | 'spark' | 'target' | 'steps';
  * half    moitié haute en or gravé, moitié basse noire striée de chevrons d'or (plus longue séance).
  */
 export type MedalStyle = 'enamel' | 'split' | 'dark' | 'half';
-export type MedalMetal = 'gold' | 'silver';
+export type MedalMetal = 'gold' | 'silver' | 'rose';
 
 /** Apparence d'une médaille. from / to : teintes de l'émail (claire, profonde), reprises par les jauges. */
 export interface BadgeArt {
@@ -35,6 +35,8 @@ export interface BadgeArt {
   sparkle?: boolean;
   /** Nombre d'étincelles (4 par défaut, jusqu'à 8 pour les plus rares). */
   stars?: number;
+  /** Illustration posée sur la médaille comme un autocollant, qui en déborde (trophées personnels). */
+  image?: string;
   /** Varie la disposition des cercles d'émail d'une médaille à l'autre. */
   seed: number;
 }
@@ -111,6 +113,8 @@ const DESIGN: Record<string, Partial<Design>> = {
   'steps-15k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 1 },
   'steps-20k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 2 },
   'steps-30k': { style: 'half', shape: 'circle', icon: 'steps', chevrons: 3 },
+  // Trophée personnel de Wijden : or rose, fond laqué rose, et son portrait en autocollant.
+  'wijden-17k': { style: 'dark', shape: 'circle', metal: 'rose', image: '/awards/wijden-17k.webp', sparkle: true, stars: 8 },
   'steps-total-100k': { text: '100k' },
   'steps-total-1m': { text: '1M' },
 

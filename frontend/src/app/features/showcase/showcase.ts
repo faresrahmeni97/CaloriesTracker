@@ -21,6 +21,7 @@ const STYLE_LABEL: Record<VfxStyle, string> = {
   fire: 'Feu',
   star: 'Étoile',
   sparkler: 'Cierge magique',
+  fireworks: 'Feu d’artifice',
 };
 
 /** Familles de trophées fêtés par leur médaille (les défis ont leur section). */

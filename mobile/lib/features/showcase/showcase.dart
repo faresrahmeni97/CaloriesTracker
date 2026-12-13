@@ -22,6 +22,7 @@ const _styleLabel = {
   VfxStyle.fire: 'Feu',
   VfxStyle.star: 'Étoile',
   VfxStyle.sparkler: 'Cierge magique',
+  VfxStyle.fireworks: 'Feu d’artifice',
 };
 
 /// Familles de trophées fêtés par leur médaille (les défis ont leur section).

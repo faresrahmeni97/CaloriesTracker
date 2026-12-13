@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'bubbles.dart';
 import 'core.dart';
 import 'eclipse.dart';
+import 'fireworks.dart';
 import 'plasma.dart';
 import 'scene.dart';
 import 'silk.dart';
@@ -27,8 +28,9 @@ export 'core.dart' show FxColors;
 /// eclipse   couronne d'étincelles autour d'un disque sombre, qui explose (Supernova, Constellation) ;
 /// fire      la même en feu, avec des braises qui montent ;
 /// star      étoile d'or dessinée au cierge magique, qui s'effrite (Journée complète) ;
-/// sparkler  anneau tracé au cierge magique, étincelles qui retombent (objectif de pas).
-enum VfxStyle { silk, ribbon, smoke, plasma, bubbles, eclipse, fire, star, sparkler }
+/// sparkler  anneau tracé au cierge magique, étincelles qui retombent (objectif de pas) ;
+/// fireworks feu d'artifice, grand cœur de feu, cœurs qui montent et ciel étoilé (17K de Wijden).
+enum VfxStyle { silk, ribbon, smoke, plasma, bubbles, eclipse, fire, star, sparkler, fireworks }
 
 class VfxSpec {
   const VfxSpec(this.style, this.colors, {this.power = 2});
@@ -51,6 +53,7 @@ Scene createScene(Kit kit, VfxSpec spec) => switch (spec.style) {
       VfxStyle.fire => EclipseScene(kit, spec.colors, power: spec.power, embers: true),
       VfxStyle.star => StarScene(kit, spec.colors),
       VfxStyle.sparkler => SparklerScene(kit, spec.colors.first),
+      VfxStyle.fireworks => FireworksScene(kit, spec.colors),
     };
 
 /// Instants clés d'un effet (choc, arrivée des textes), sans le jouer.

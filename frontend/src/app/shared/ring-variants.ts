@@ -63,6 +63,8 @@ export interface ChallengeFx {
   prism?: boolean;
   /** Médaille nacrée (Supernova, Constellation). */
   nova?: boolean;
+  /** Illustration qui saute à l'écran après le choc (trophées personnels). */
+  image?: string;
 }
 
 const FIRE: FxColors[] = [
@@ -197,6 +199,16 @@ export const CHALLENGE_FX: Record<string, ChallengeFx> = {
       { color: '#e6dcff', glow: '#8a4dff', hot: '#ffffff' },
       { color: '#ffe9a3', glow: '#ffbf1f', hot: '#ffffff' },
       { color: '#7dffe6', glow: '#1ff2df', hot: '#ffffff' },
+    ],
+  },
+  // Trophée personnel de Wijden : feu d'artifice, cœurs et étoiles, et son portrait qui saute à l'écran.
+  'wijden-17k': {
+    name: 'Coup de cœur', rarity: 'Unique', tier: 4, style: 'fireworks', chip: 'linear-gradient(90deg, #ff3f8e, #ffb3d9, #ffd76a, #ff3f8e)', dark: true,
+    image: '/awards/wijden-17k.webp',
+    stops: [
+      { color: '#ff3f8e', glow: '#e8174f', hot: '#ffd6ea' },
+      { color: '#ffd23f', glow: '#ff9f0a', hot: '#fff6d6' },
+      { color: '#b48cff', glow: '#7a3dff', hot: '#efe6ff' },
     ],
   },
 };

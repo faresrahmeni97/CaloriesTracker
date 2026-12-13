@@ -83,6 +83,12 @@ final _metals = {
     const Color(0x80282834),
     const Color(0xA6FFFFFF),
   ),
+  MedalMetal.rose: _Metal(
+    [hex('#fff0f3'), hex('#f4b7c4'), hex('#b9677a'), hex('#ffd9e1'), hex('#a85a6c'), hex('#f7c6d1')],
+    [hex('#ffe9ee'), hex('#e8a2b3'), hex('#9c4e60')],
+    const Color(0x8C5A1428),
+    const Color(0x99FFEBF0),
+  ),
 };
 
 final _prism = [hex('#ff5a7a'), hex('#ffcc33'), hex('#6bff6b'), hex('#3de0ff'), hex('#a77bff')];
@@ -156,7 +162,7 @@ class MedalBodyPainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(inner);
     _face(canvas, metal);
-    _glyph(canvas, metal);
+    if (art.image == null) _glyph(canvas, metal);
     canvas.restore();
 
     // Biseau et fil intérieur
@@ -341,6 +347,20 @@ class MedalBodyPainter extends CustomPainter {
   }
 
   void _darkFace(Canvas canvas) {
+    // Sous l'autocollant d'un trophée personnel : laque rose.
+    if (art.image != null && earned) {
+      canvas.drawRect(
+        _bounds,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(0, -0.16),
+            radius: 0.6,
+            colors: [Color(0xFFFF7FB8), Color(0xFFD81B60), Color(0xFF5C0A2E)],
+            stops: [0, 0.6, 1],
+          ).createShader(_bounds),
+      );
+      return;
+    }
     canvas.drawRect(
       _bounds,
       Paint()
@@ -707,6 +727,20 @@ class _MedalState extends State<Medal> with SingleTickerProviderStateMixin {
                     painter: _FxLayer(_c, () => _running, art, _period, _delay, stars),
                   ),
                 ),
+              // Autocollant : il déborde de la médaille ; grisé tant qu'il reste à gagner.
+              if (art.image case final image?)
+                Positioned(
+                  left: -size * 0.07,
+                  top: -size * 0.09,
+                  width: size * 1.14,
+                  height: size * 1.14,
+                  child: earned
+                      ? Image.asset(image, fit: BoxFit.contain)
+                      : Opacity(
+                          opacity: 0.35,
+                          child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grayscale), child: Image.asset(image, fit: BoxFit.contain)),
+                        ),
+                ),
             ],
           ),
         );
@@ -736,6 +770,13 @@ class _MedalState extends State<Medal> with SingleTickerProviderStateMixin {
     );
   }
 }
+
+const _grayscale = <double>[
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0, 0, 0, 1, 0,
+];
 
 /// Couche animée : se redessine à chaque image du contrôleur sans toucher au corps de la médaille.
 class _FxLayer extends CustomPainter {

@@ -20,6 +20,8 @@ export interface RingShow {
   /** 0 = objectifs du jour, 1 à 4 = rareté du défi. Les plus simples passent en premier. */
   tier: number;
   replay: boolean;
+  /** Illustration qui saute à l'écran au choc (trophées personnels). */
+  image?: string;
   /** Objectif de pas : l'animation de l'anneau bleu ciel et sa médaille, à la place des anneaux classiques. */
   steps?: { value: number; goal: number };
 }
@@ -119,6 +121,7 @@ export class RingsStore {
       fx: challengeSpec(fx),
       tier: fx.tier,
       replay,
+      image: fx.image,
     });
     return true;
   }

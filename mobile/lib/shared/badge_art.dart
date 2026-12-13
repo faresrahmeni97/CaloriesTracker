@@ -18,7 +18,7 @@ enum MedalIcon { flame, rings, spark, target, steps }
 /// half    moitié haute en or gravé, moitié basse noire striée de chevrons d'or (plus longue séance).
 enum MedalStyle { enamel, split, dark, half }
 
-enum MedalMetal { gold, silver }
+enum MedalMetal { gold, silver, rose }
 
 /// Apparence d'une médaille. from / to : teintes de l'émail (claire, profonde), reprises par les jauges.
 class BadgeArt {
@@ -35,6 +35,7 @@ class BadgeArt {
     this.chevrons = 0,
     this.sparkle = false,
     this.stars = 4,
+    this.image,
     required this.seed,
   });
 
@@ -51,6 +52,9 @@ class BadgeArt {
 
   /// Nombre d'étincelles (4 par défaut, jusqu'à 8 pour les plus rares).
   final int stars;
+
+  /// Illustration posée sur la médaille comme un autocollant, qui en déborde (trophées personnels).
+  final String? image;
   final int seed;
 }
 
@@ -89,6 +93,7 @@ class _Design {
     this.sparkle,
     this.enamel,
     this.stars,
+    this.image,
   });
 
   final MedalStyle? style;
@@ -99,6 +104,7 @@ class _Design {
   final int? chevrons;
   final bool? sparkle;
   final int? stars;
+  final String? image;
 }
 
 /// Une famille = un style et une forme ; chaque trophée y ajoute son chiffre ou son pictogramme.
@@ -147,6 +153,9 @@ const _design = <String, _Design>{
   'steps-15k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 1),
   'steps-20k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 2),
   'steps-30k': _Design(style: MedalStyle.half, shape: MedalShape.circle, icon: MedalIcon.steps, chevrons: 3),
+  // Trophée personnel de Wijden : or rose, fond laqué rose, et son portrait en autocollant.
+  'wijden-17k': _Design(
+      style: MedalStyle.dark, shape: MedalShape.circle, metal: MedalMetal.rose, image: 'assets/awards/wijden_17k.webp', sparkle: true, stars: 8),
   'steps-total-100k': _Design(text: '100k'),
   'steps-total-1m': _Design(text: '1M'),
 
@@ -207,6 +216,7 @@ BadgeArt badgeArt(String id, AchievementCategory category) {
     chevrons: spec.chevrons ?? fam.chevrons ?? 0,
     sparkle: spec.sparkle ?? fam.sparkle ?? false,
     stars: spec.stars ?? 4,
+    image: spec.image,
     seed: _hash(id),
   );
 }

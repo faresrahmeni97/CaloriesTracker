@@ -34,6 +34,7 @@ class RingShow {
     required this.tier,
     required this.replay,
     this.steps,
+    this.image,
   });
 
   final int id;
@@ -51,6 +52,9 @@ class RingShow {
   /// Objectif de pas : l'animation de l'anneau bleu ciel et sa médaille, à la place des anneaux classiques.
   final ({double value, double goal})? steps;
 
+  /// Illustration qui saute à l'écran au choc (trophées personnels), chemin d'asset.
+  final String? image;
+
   RingShow withId(int id) => RingShow(
         id: id,
         eyebrow: eyebrow,
@@ -63,6 +67,7 @@ class RingShow {
         tier: tier,
         replay: replay,
         steps: steps,
+        image: image,
       );
 }
 
@@ -257,6 +262,7 @@ class RingsStore extends ChangeNotifier {
       fx: challengeSpec(fx),
       tier: fx.tier,
       replay: replay,
+      image: fx.image,
     ));
     return true;
   }

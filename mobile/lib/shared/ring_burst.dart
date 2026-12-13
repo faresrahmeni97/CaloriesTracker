@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -24,7 +25,8 @@ class RingBurst extends StatefulWidget {
 
 class _RingBurstState extends State<RingBurst> with SingleTickerProviderStateMixin {
   final _stage = GlobalKey();
-  late final double _textAt = vfxTiming(widget.show.fx).textAt;
+  late final _timing = vfxTiming(widget.show.fx);
+  late final double _textAt = _timing.textAt;
   int _round = 0;
   bool _still = false;
   double _size = 360;
@@ -94,7 +96,23 @@ class _RingBurstState extends State<RingBurst> with SingleTickerProviderStateMix
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Transform.translate(offset: const Offset(0, -24), child: SizedBox(key: _stage, width: _size, height: _size)),
+                  Transform.translate(
+                    offset: const Offset(0, -24),
+                    child: SizedBox(
+                      key: _stage,
+                      width: _size,
+                      height: _size,
+                      child: s.image == null
+                          ? null
+                          : _Portrait(
+                              key: ValueKey('p$_round'),
+                              image: s.image!,
+                              // L'illustration jaillit après le choc, quand le grand cœur se défait.
+                              delay: _still ? Duration.zero : Duration(milliseconds: ((lead + _timing.hitAt + 0.7) * 1000).round()),
+                              still: _still,
+                            ),
+                    ),
+                  ),
                   Transform.translate(
                     offset: const Offset(0, -28),
                     child: ConstrainedBox(
@@ -143,6 +161,91 @@ class _RingBurstState extends State<RingBurst> with SingleTickerProviderStateMix
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Illustration d'un trophée personnel : elle jaillit en tournant, rebondit, puis flotte devant une aura
+/// rose qui bat comme un cœur.
+class _Portrait extends StatefulWidget {
+  const _Portrait({super.key, required this.image, required this.delay, required this.still});
+
+  final String image;
+  final Duration delay;
+  final bool still;
+
+  @override
+  State<_Portrait> createState() => _PortraitState();
+}
+
+class _PortraitState extends State<_Portrait> with TickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final AnimationController _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.still) {
+      _in.value = 1;
+      return;
+    }
+    _timer = Timer(widget.delay, () {
+      _in.forward();
+      _loop.repeat();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _in.dispose();
+    _loop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_in, _loop]),
+      builder: (_, child) {
+        final u = _in.value;
+        // Entrée : de 20 % en tournant, dépasse un peu (106 %), puis se pose.
+        final scale = u < 0.7 ? 0.2 + 0.86 * Curves.easeOutCubic.transform(u / 0.7) : 1.06 - 0.06 * Curves.easeInOut.transform((u - 0.7) / 0.3);
+        final turn = u < 0.7 ? -0.24 * (1 - Curves.easeOutCubic.transform(u / 0.7)) + 0.05 * Curves.easeOutCubic.transform(u / 0.7) : 0.05 * (1 - (u - 0.7) / 0.3);
+        final l = _loop.value * math.pi * 2;
+        final beat = 0.95 + 0.06 * math.pow(math.max(0, math.sin(l * 2)), 6) + 0.04 * math.pow(math.max(0, math.sin(l * 2 - 0.6)), 6);
+        final portrait = Opacity(
+          opacity: math.min(1, u / 0.45),
+          child: Transform.scale(
+            scale: scale,
+            child: Transform.rotate(
+              angle: turn,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Transform.scale(
+                    scale: 1.12 * beat,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(colors: [Color(0x8cff3f8e), Color(0x2effd76a), Color(0x00ff3f8e)], stops: [0, 0.45, 0.7]),
+                      ),
+                    ),
+                  ),
+                  Transform.translate(
+                    offset: Offset(0, -8 * (0.5 - 0.5 * math.cos(l))),
+                    child: Transform.rotate(angle: 0.026 * math.sin(l), child: child),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        // Dans le haut de la scène, pour laisser la place aux textes en dessous.
+        return Align(alignment: Alignment.topCenter, child: FractionallySizedBox(widthFactor: 0.82, heightFactor: 0.82, child: portrait));
+      },
+      child: Image.asset(widget.image, fit: BoxFit.contain),
     );
   }
 }

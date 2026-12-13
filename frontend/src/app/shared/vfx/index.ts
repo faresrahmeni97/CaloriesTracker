@@ -1,6 +1,7 @@
 import { FxColors, Kit } from './core';
 import { BubblesScene } from './bubbles';
 import { EclipseScene } from './eclipse';
+import { FireworksScene } from './fireworks';
 import { PlasmaScene } from './plasma';
 import { Scene } from './scene';
 import { SilkScene } from './silk';
@@ -20,9 +21,10 @@ export type { FxColors } from './core';
  * eclipse   couronne d'étincelles autour d'un disque sombre, qui explose (Supernova, Constellation) ;
  * fire      la même en feu, avec des braises qui montent ;
  * star      étoile d'or dessinée au cierge magique, qui s'effrite (Journée complète) ;
- * sparkler  anneau tracé au cierge magique, étincelles qui retombent (objectif de pas).
+ * sparkler  anneau tracé au cierge magique, étincelles qui retombent (objectif de pas) ;
+ * fireworks feu d'artifice, grand cœur de feu, cœurs qui montent et ciel étoilé (17K de Wijden).
  */
-export type VfxStyle = 'silk' | 'ribbon' | 'smoke' | 'plasma' | 'bubbles' | 'eclipse' | 'fire' | 'star' | 'sparkler';
+export type VfxStyle = 'silk' | 'ribbon' | 'smoke' | 'plasma' | 'bubbles' | 'eclipse' | 'fire' | 'star' | 'sparkler' | 'fireworks';
 
 export interface VfxSpec {
   style: VfxStyle;
@@ -66,6 +68,8 @@ export function createScene(kit: Kit, spec: VfxSpec): Scene {
       return new StarScene(kit, spec.colors);
     case 'sparkler':
       return new SparklerScene(kit, spec.colors[0]);
+    case 'fireworks':
+      return new FireworksScene(kit, spec.colors);
   }
 }
 

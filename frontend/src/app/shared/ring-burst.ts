@@ -24,7 +24,16 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
       } @else {
         <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="rb-title" aria-describedby="rb-desc">
           <canvas #fx class="fx" aria-hidden="true"></canvas>
-          <div #stage class="stage" [style.width.px]="size" [style.height.px]="size"></div>
+          <div #stage class="stage" [style.width.px]="size" [style.height.px]="size">
+            @if (s.image) {
+              @for (r of [round()]; track r) {
+                <div class="portrait" [style.--lead]="lead()" [style.--at]="popAt()" aria-hidden="true">
+                  <div class="aura"></div>
+                  <img [src]="s.image" alt="" decoding="async" />
+                </div>
+              }
+            }
+          </div>
           @for (r of [round()]; track r) {
             <div class="content" [style.--lead]="lead()" [style.--at]="textAt()">
               @if (s.eyebrow) {
@@ -72,6 +81,69 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
       position: relative;
       flex: none;
       margin-top: -24px;
+    }
+    /* Illustration d'un trophée personnel : elle jaillit au choc, rebondit, puis flotte en battant comme un cœur. */
+    .portrait {
+      position: absolute;
+      inset: 0 9% 18%;
+      animation: portrait-in 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.25) calc(var(--lead) + var(--at)) both;
+    }
+    .portrait img {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.55));
+      animation: float 3.2s ease-in-out calc(var(--lead) + var(--at) + 0.9s) infinite;
+    }
+    .aura {
+      position: absolute;
+      inset: -6%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 63, 142, 0.55), rgba(255, 215, 106, 0.18) 45%, rgba(255, 63, 142, 0) 70%);
+      animation: beat 1.6s ease-in-out calc(var(--lead) + var(--at)) infinite;
+    }
+    @keyframes portrait-in {
+      0% {
+        opacity: 0;
+        transform: scale(0.2) rotate(-14deg);
+      }
+      45% {
+        opacity: 1;
+      }
+      70% {
+        transform: scale(1.06) rotate(3deg);
+      }
+      100% {
+        transform: scale(1) rotate(0deg);
+      }
+    }
+    @keyframes float {
+      0%,
+      100% {
+        transform: translateY(0) rotate(-1.5deg);
+      }
+      50% {
+        transform: translateY(-8px) rotate(1.5deg);
+      }
+    }
+    @keyframes beat {
+      0%,
+      100% {
+        transform: scale(0.92);
+        opacity: 0.7;
+      }
+      15% {
+        transform: scale(1.06);
+        opacity: 1;
+      }
+      30% {
+        transform: scale(0.97);
+      }
+      45% {
+        transform: scale(1.04);
+        opacity: 0.9;
+      }
     }
     .content {
       position: relative;
@@ -160,6 +232,8 @@ export class RingBurst {
   protected readonly lead = computed(() => (this.round() === 0 && !this.current()[0]?.replay ? '0.55s' : '0s'));
   /** Les textes arrivent au moment fort de l'effet (fermeture, éclatement). */
   protected readonly textAt = signal('1s');
+  /** L'illustration jaillit après le choc, quand le grand cœur se défait. */
+  protected readonly popAt = signal('1.75s');
 
   constructor() {
     effect(onCleanup => {
@@ -179,7 +253,10 @@ export class RingBurst {
         onHit: () => navigator.userActivation?.hasBeenActive && navigator.vibrate?.([30, 50, 60]),
       });
       this.fx = fx;
-      untracked(() => this.textAt.set(`${Math.max(0, fx.timing.textAt - 0.1)}s`));
+      untracked(() => {
+        this.textAt.set(`${Math.max(0, fx.timing.textAt - 0.1)}s`);
+        this.popAt.set(`${fx.timing.hitAt + 0.7}s`);
+      });
       // À l'ouverture de l'app, la page se charge encore derrière : on laisse le fond apparaître
       // et la page se poser avant de lancer l'animation, pour qu'aucune image ne saute.
       const timer = setTimeout(() => fx.play(), show.replay ? 0 : 550);
