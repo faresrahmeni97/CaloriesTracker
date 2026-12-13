@@ -322,17 +322,17 @@ class _TrendsPageState extends State<TrendsPage> {
               ),
             ),
           ),
-          SectionTitle(tr('Points clés'), small: '${s.summary.daysLogged} / ${s.summary.daysInPeriod} jours saisis'),
-          // Recréées à chaque période : les animations d'entrée se rejouent quand on change de semaine ou de mois.
-          KeyedSubtree(key: ValueKey('${s.from}${s.period.name}'), child: _grid([for (final (i, k) in _kpis(s).indexed) KpiCard(kpi: k, index: i)])),
-          if (s.summary.daysLogged > 0) ...[
-            SectionTitle(tr('Répartition des calories')),
-            MacroCard(key: ValueKey('macro${s.from}${s.period.name}'), summary: s.summary, goals: goals),
-          ],
           if (records.isNotEmpty) ...[
             SectionTitle(tr('Records personnels')),
             _grid([for (final r in records) RecordCard(r, fresh: _inPeriod(r, s))]),
           ],
+          if (s.summary.daysLogged > 0) ...[
+            SectionTitle(tr('Répartition des calories')),
+            MacroCard(key: ValueKey('macro${s.from}${s.period.name}'), summary: s.summary, goals: goals),
+          ],
+          SectionTitle(tr('Points clés'), small: '${s.summary.daysLogged} / ${s.summary.daysInPeriod} jours saisis'),
+          // Recréées à chaque période : les animations d'entrée se rejouent quand on change de semaine ou de mois.
+          KeyedSubtree(key: ValueKey('${s.from}${s.period.name}'), child: _grid([for (final (i, k) in _kpis(s).indexed) KpiCard(kpi: k, index: i)])),
           if (s.weight != null) ...[
             SectionTitle(tr('Poids')),
             // Le suivi complet (historique, scan corporel, composition) a son propre onglet.

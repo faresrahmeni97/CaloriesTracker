@@ -240,6 +240,20 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
           />
         </section>
 
+        @if (records().length) {
+          <h2 class="section-title">{{ 'Records personnels' | t }}</h2>
+          <div class="grid-2 grid-3-md" role="list">
+            @for (r of records(); track r.id) {
+              <app-record-card [record]="r" [fresh]="inPeriod(r, s)" />
+            }
+          </div>
+        }
+
+        @if (s.summary.daysLogged) {
+          <h2 class="section-title">{{ 'Répartition des calories' | t }}</h2>
+          <app-macro-card [summary]="s.summary" [goals]="goals()" />
+        }
+
         <h2 class="section-title">
           {{ 'Points clés' | t }}
           <small>{{
@@ -252,20 +266,6 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
           <div class="grid-2 grid-3-md">
             @for (k of kpis(); track k.key; let i = $index) {
               <app-kpi-card [kpi]="k" [style.--i]="i" />
-            }
-          </div>
-        }
-
-        @if (s.summary.daysLogged) {
-          <h2 class="section-title">{{ 'Répartition des calories' | t }}</h2>
-          <app-macro-card [summary]="s.summary" [goals]="goals()" />
-        }
-
-        @if (records().length) {
-          <h2 class="section-title">{{ 'Records personnels' | t }}</h2>
-          <div class="grid-2 grid-3-md" role="list">
-            @for (r of records(); track r.id) {
-              <app-record-card [record]="r" [fresh]="inPeriod(r, s)" />
             }
           </div>
         }
