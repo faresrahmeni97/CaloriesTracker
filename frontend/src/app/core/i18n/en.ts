@@ -55,6 +55,7 @@ export const EN: Record<string, string> = {
   'Calories max / jour': 'Max calories / day',
   'Calories max par jour': 'Max calories per day',
   'Calories, protéines et fibres : les trois objectifs sont tenus.': 'Calories, protein and fiber: all three goals met.',
+  'Cette période': 'This period',
   'Changer le mot de passe': 'Change password',
   'Chaque jour': 'Every day',
   'Chargement des trophées…': 'Loading awards…',

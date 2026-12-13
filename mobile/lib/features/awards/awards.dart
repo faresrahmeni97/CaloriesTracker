@@ -10,9 +10,9 @@ import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/badge_art.dart';
-import '../../shared/flame.dart';
 import '../../shared/medal.dart';
 import '../../shared/page_scroll.dart';
+import '../../shared/record_card.dart';
 import '../../shared/ui.dart';
 import 'badge_detail.dart';
 
@@ -24,26 +24,6 @@ const _order = [
   AchievementCategory.nutrition,
   AchievementCategory.weight,
 ];
-
-/// Apparence d'un record : couleur et pictogramme.
-const _recordStyle = <String, (Color, String)>{
-  'max-burn': (C.burned, 'flame'),
-  'best-week-burn': (C.burned, 'flame'),
-  'max-steps': (C.steps, 'steps'),
-  'best-week-steps': (C.steps, 'steps'),
-  'longest-steps-streak': (C.steps, 'calendar'),
-  'longest-streak': (Color(0xFF64D2FF), 'calendar'),
-  'longest-perfect': (C.proteinEnd, 'rings'),
-  'lowest-weight': (Color(0xFFC58CFF), 'scale'),
-  'best-deficit': (C.caloriesEnd, 'down'),
-};
-
-const _recordSvg = {
-  'calendar': '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  'rings': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="2"/>',
-  'scale': '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8.5 9.5a5 5 0 0 1 7 0L12 13z"/>',
-  'down': '<path d="M12 4v15M6 13l6 6 6-6"/>',
-};
 
 /// Trophées : vitrine des médailles par famille, records personnels et objectifs à portée de main.
 class AwardsPage extends StatelessWidget {
@@ -159,7 +139,7 @@ class AwardsPage extends StatelessWidget {
           clipBehavior: Clip.none,
           itemCount: a.records.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
-          itemBuilder: (context, i) => _Record(a.records[i]),
+          itemBuilder: (context, i) => SizedBox(width: math.max(150, (MediaQuery.sizeOf(context).width - 32) * 0.46), child: RecordCard(a.records[i])),
         ),
       ),
 
@@ -246,43 +226,6 @@ class _Chip extends StatelessWidget {
           TextSpan(text: ' $text'),
         ]), style: const TextStyle(fontSize: 13, color: C.text2)),
       );
-}
-
-class _Record extends StatelessWidget {
-  const _Record(this.r);
-  final PersonalRecord r;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = _recordStyle[r.id] ?? (C.text2, 'rings');
-    final color = style.$1;
-    final empty = r.value == null;
-    final icon = switch (style.$2) {
-      'flame' => Flame(intensity: empty ? 0 : 2.2, size: 26),
-      'steps' => Svg(stepsSvg, size: 26, color: color),
-      final k => Svg(_recordSvg[k] ?? _recordSvg['rings']!, size: 26, color: color),
-    };
-    return SizedBox(
-      width: math.max(150, (MediaQuery.sizeOf(context).width - 32) * 0.46),
-      child: Opacity(
-        opacity: empty ? 0.85 : 1,
-        child: AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-            SizedBox(height: 34, child: Align(alignment: Alignment.bottomLeft, child: icon)),
-            const SizedBox(height: 4),
-            Opacity(opacity: empty ? 0.6 : 1, child: Text(r.title.toUpperCase(), style: T.eyebrow, maxLines: 2, overflow: TextOverflow.ellipsis)),
-            if (!empty) ...[
-              ValueUnit(r.unit == 'kg' ? n1(r.value) : n0(r.value), r.unit, style: T.valueLg.copyWith(fontSize: 28)),
-              Text(r.date == null ? '' : (r.id.startsWith('best-week') ? tr('Semaine du {date}', {'date': formatShortDay(r.date!)}) : formatShortDay(r.date!)), style: T.small),
-            ] else ...[
-              Text('–', style: T.valueLg.copyWith(fontSize: 28, color: C.text3)),
-              Text(tr('Pas encore de record'), style: T.small),
-            ],
-          ]),
-        ),
-      ),
-    );
-  }
 }
 
 class _Badge extends StatelessWidget {

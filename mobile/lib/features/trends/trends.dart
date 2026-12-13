@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/charts.dart';
 import '../../shared/page_scroll.dart';
+import '../../shared/record_card.dart';
 import '../../shared/ui.dart';
 import '../../shared/widgets.dart';
 import 'kpi_card.dart';
@@ -50,6 +51,19 @@ const _previous = {
   StatsPeriod.sixMonths: 'vs 6 mois préc.',
   StatsPeriod.year: 'vs an préc.',
 };
+
+/// Ordre des records sur la page : pas, calories actives et régularité d'abord.
+const _recordOrder = [
+  'max-steps',
+  'max-burn',
+  'longest-streak',
+  'best-week-steps',
+  'best-week-burn',
+  'longest-steps-streak',
+  'longest-perfect',
+  'best-deficit',
+  'lowest-weight',
+];
 
 /// Même date, une période plus tôt ou plus tard.
 String _shift(String anchor, StatsPeriod period, int dir) => switch (period) {
@@ -218,6 +232,7 @@ class _TrendsPageState extends State<TrendsPage> {
     final s = _stats;
     final m = _metric;
     final goals = _store.goals;
+    final records = _records(context.watch<AchievementsStore>().data?.records ?? const []);
 
     return PageScroll(
       onRefresh: () async {
@@ -309,10 +324,14 @@ class _TrendsPageState extends State<TrendsPage> {
           ),
           SectionTitle(tr('Points clés'), small: '${s.summary.daysLogged} / ${s.summary.daysInPeriod} jours saisis'),
           // Recréées à chaque période : les animations d'entrée se rejouent quand on change de semaine ou de mois.
-          KeyedSubtree(key: ValueKey('${s.from}${s.period.name}'), child: _kpiGrid(_kpis(s))),
+          KeyedSubtree(key: ValueKey('${s.from}${s.period.name}'), child: _grid([for (final (i, k) in _kpis(s).indexed) KpiCard(kpi: k, index: i)])),
           if (s.summary.daysLogged > 0) ...[
             SectionTitle(tr('Répartition des calories')),
             MacroCard(key: ValueKey('macro${s.from}${s.period.name}'), summary: s.summary, goals: goals),
+          ],
+          if (records.isNotEmpty) ...[
+            SectionTitle(tr('Records personnels')),
+            _grid([for (final r in records) RecordCard(r, fresh: _inPeriod(r, s))]),
           ],
           if (s.weight != null) ...[
             SectionTitle(tr('Poids')),
@@ -356,20 +375,34 @@ class _TrendsPageState extends State<TrendsPage> {
 
   double _round1(double v) => (v * 10).round() / 10;
 
-  Widget _kpiGrid(List<Kpi> kpis) {
+  /// Records de tout l'historique, calculés avec les trophées.
+  List<PersonalRecord> _records(List<PersonalRecord> list) {
+    int rank(PersonalRecord r) {
+      final i = _recordOrder.indexOf(r.id);
+      return i < 0 ? _recordOrder.length : i;
+    }
+
+    return [...list]..sort((a, b) => rank(a) - rank(b));
+  }
+
+  /// Record établi sur la période affichée (semaine du record : son lundi).
+  bool _inPeriod(PersonalRecord r, Stats s) => r.date != null && r.date!.compareTo(s.from) >= 0 && r.date!.compareTo(s.to) <= 0;
+
+  /// Grille de cartes, 2 colonnes (3 sur grand écran), cartes d'une même rangée à la même hauteur.
+  Widget _grid(List<Widget> cards) {
     return LayoutBuilder(builder: (context, box) {
       final cols = box.maxWidth >= 640 ? 3 : 2;
       final rows = <Widget>[];
-      for (var i = 0; i < kpis.length; i += cols) {
+      for (var i = 0; i < cards.length; i += cols) {
         rows.add(IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var c = 0; c < cols; c++) ...[
               if (c > 0) const SizedBox(width: 12),
-              Expanded(child: i + c < kpis.length ? KpiCard(kpi: kpis[i + c], index: i + c) : const SizedBox.shrink()),
+              Expanded(child: i + c < cards.length ? cards[i + c] : const SizedBox.shrink()),
             ],
           ]),
         ));
-        if (i + cols < kpis.length) rows.add(const SizedBox(height: 12));
+        if (i + cols < cards.length) rows.add(const SizedBox(height: 12));
       }
       return Column(children: rows);
     });

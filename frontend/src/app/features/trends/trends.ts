@@ -9,7 +9,8 @@ import {
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Goals, Stats, StatsBucket, StatsPeriod } from '../../core/api/models';
+import { Goals, PersonalRecord, Stats, StatsBucket, StatsPeriod } from '../../core/api/models';
+import { AchievementsStore } from '../../core/achievements-store';
 import { TrackingApi } from '../../core/api/tracking-api';
 import { TrackingStore } from '../../core/tracking-store';
 import { TPipe, lang, tr } from '../../core/i18n/i18n';
@@ -30,6 +31,7 @@ import {
 import { BarChart, BarPoint } from '../../shared/bar-chart';
 import { Kpi, KpiCard } from './kpi-card';
 import { MacroCard } from './macro-card';
+import { RecordCard } from '../../shared/record-card';
 import { SegmentOption, SegmentedControl } from '../../shared/segmented-control';
 
 type MetricKey = 'eaten' | 'burned' | 'steps' | 'protein' | 'carbs' | 'fat' | 'fiber';
@@ -147,6 +149,19 @@ const PREVIOUS: Record<StatsPeriod, string> = {
   year: 'vs an préc.',
 };
 
+/** Ordre des records sur la page : pas, calories actives et régularité d'abord. */
+const RECORD_ORDER = [
+  'max-steps',
+  'max-burn',
+  'longest-streak',
+  'best-week-steps',
+  'best-week-burn',
+  'longest-steps-streak',
+  'longest-perfect',
+  'best-deficit',
+  'lowest-weight',
+];
+
 /** Même date, une période plus tôt ou plus tard. */
 function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
   switch (period) {
@@ -164,7 +179,7 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
 @Component({
   selector: 'app-trends',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, RouterLink, TPipe],
+  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, RecordCard, RouterLink, TPipe],
   template: `
     <main class="page">
       <h1 class="large-title">{{ 'Tendances' | t }}</h1>
@@ -244,6 +259,15 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
         @if (s.summary.daysLogged) {
           <h2 class="section-title">{{ 'Répartition des calories' | t }}</h2>
           <app-macro-card [summary]="s.summary" [goals]="goals()" />
+        }
+
+        @if (records().length) {
+          <h2 class="section-title">{{ 'Records personnels' | t }}</h2>
+          <div class="grid-2 grid-3-md" role="list">
+            @for (r of records(); track r.id) {
+              <app-record-card [record]="r" [fresh]="inPeriod(r, s)" />
+            }
+          </div>
         }
 
         @if (s.weight; as w) {
@@ -378,6 +402,7 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
 export class Trends {
   private readonly api = inject(TrackingApi);
   private readonly store = inject(TrackingStore);
+  private readonly achievements = inject(AchievementsStore);
 
   protected readonly metrics = METRICS;
   protected readonly periods = computed(() => (lang() === 'en' ? PERIODS_EN : PERIODS));
@@ -392,6 +417,15 @@ export class Trends {
   protected readonly loading = signal(false);
 
   protected readonly goals = this.store.goals;
+  /** Records de tout l'historique, calculés avec les trophées. */
+  protected readonly records = computed(() => {
+    const list = this.achievements.data()?.records ?? [];
+    const rank = (r: PersonalRecord) => {
+      const i = RECORD_ORDER.indexOf(r.id);
+      return i < 0 ? RECORD_ORDER.length : i;
+    };
+    return [...list].sort((a, b) => rank(a) - rank(b));
+  });
   protected readonly metric = computed(() => METRICS.find((m) => m.key === this.metricKey())!);
 
   protected readonly isCurrent = computed(() => {
@@ -613,6 +647,9 @@ export class Trends {
     });
     return items;
   });
+
+  /** Record établi sur la période affichée (semaine du record : son lundi). */
+  protected inPeriod = (r: PersonalRecord, s: Stats) => !!r.date && r.date >= s.from && r.date <= s.to;
 
   protected fmt1 = n1;
   protected signed = (v: number) => {
