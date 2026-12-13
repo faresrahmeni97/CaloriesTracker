@@ -6,11 +6,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/models.dart';
-import '../../core/auth/auth_service.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
+import '../../shared/account_switcher.dart';
 import '../../shared/activity_rings.dart';
 import '../../shared/badge_art.dart';
 import '../../shared/count_up.dart';
@@ -152,12 +152,10 @@ class _SummaryPageState extends State<SummaryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthService>();
     final goals = _goals;
     final entry = _entry;
     final selected = _store.selectedDate;
     final isCurrentWeek = _weekStart == startOfWeek(_today);
-    final initial = (auth.user?.displayName ?? '?').characters.firstOrNull?.toUpperCase() ?? '?';
 
     return PageScroll(
       onRefresh: () async {
@@ -173,17 +171,7 @@ class _SummaryPageState extends State<SummaryPage> {
               LargeTitle(tr('Résumé')),
             ]),
           ),
-          Pressable(
-            onTap: () => _store.goToTab(5),
-            child: Container(
-              width: 36,
-              height: 36,
-              margin: const EdgeInsets.only(bottom: 10),
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF5E5CE6), Color(0xFFBF5AF2)])),
-              child: Text(initial, style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
-            ),
-          ),
+          const AccountSwitcher(),
         ]),
 
         // Bande de la semaine avec mini-anneaux

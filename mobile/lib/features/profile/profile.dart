@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/activity_rings.dart';
 import '../../shared/date_field.dart';
+import '../../shared/account_switcher.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/ui.dart';
 import '../../shared/widgets.dart';
@@ -183,7 +184,7 @@ class _ProfilePageState extends State<ProfilePage> {
       },
       topExtra: _store.isOther ? 56 : 0,
       children: [
-        LargeTitle(tr('Profil')),
+        PageTitle(tr('Profil')),
         if (viewed != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),

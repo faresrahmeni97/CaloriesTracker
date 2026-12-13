@@ -33,6 +33,7 @@ import { Kpi, KpiCard } from './kpi-card';
 import { MacroCard } from './macro-card';
 import { RecordCard } from '../../shared/record-card';
 import { SegmentOption, SegmentedControl } from '../../shared/segmented-control';
+import { AccountSwitcher } from '../../shared/account-switcher';
 
 type MetricKey = 'eaten' | 'burned' | 'steps' | 'protein' | 'carbs' | 'fat' | 'fiber';
 
@@ -179,10 +180,13 @@ function shift(anchor: string, period: StatsPeriod, dir: -1 | 1): string {
 @Component({
   selector: 'app-trends',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, RecordCard, RouterLink, TPipe],
+  imports: [SegmentedControl, BarChart, KpiCard, MacroCard, RecordCard, RouterLink, TPipe, AccountSwitcher],
   template: `
     <main class="page">
-      <h1 class="large-title">{{ 'Tendances' | t }}</h1>
+      <header class="page-head">
+        <h1 class="large-title">{{ 'Tendances' | t }}</h1>
+        <app-account-switcher />
+      </header>
 
       <app-segmented-control [options]="periods()" [(value)]="period" />
 

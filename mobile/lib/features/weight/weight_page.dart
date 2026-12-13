@@ -9,6 +9,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
+import '../../shared/account_switcher.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/ui.dart';
 import '../trends/composition_card.dart';
@@ -305,8 +306,7 @@ class _WeightPageState extends State<WeightPage> {
       onRefresh: _load,
       topExtra: _store.isOther ? 56 : 0,
       children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.center, children: [
-          LargeTitle(tr('Poids')),
+        PageTitle(tr('Poids'), actions: [
           if (_store.canWrite)
             Semantics(
               button: true,

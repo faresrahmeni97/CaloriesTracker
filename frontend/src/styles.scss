@@ -104,6 +104,14 @@ a {
   margin: 8px 0 4px;
 }
 
+/* Titre de page avec l'avatar qui change de suivi à droite. */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .eyebrow {
   font-size: 13px;
   font-weight: 600;

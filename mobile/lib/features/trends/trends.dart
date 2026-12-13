@@ -9,6 +9,7 @@ import '../../core/stores.dart';
 import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/charts.dart';
+import '../../shared/account_switcher.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/record_card.dart';
 import '../../shared/ui.dart';
@@ -240,7 +241,7 @@ class _TrendsPageState extends State<TrendsPage> {
       },
       topExtra: _store.isOther ? 56 : 0,
       children: [
-        LargeTitle(tr('Tendances')),
+        PageTitle(tr('Tendances')),
         Segmented<StatsPeriod>(
           options: [for (final p in _periods) (p.$1, I18n.instance.isEnglish ? _periodsEn[p.$1]! : p.$2)],
           value: _period,

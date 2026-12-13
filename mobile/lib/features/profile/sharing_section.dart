@@ -66,7 +66,7 @@ class _SharingSectionState extends State<SharingSection> {
       for (final s in o.incoming) {
         _grant.putIfAbsent(s.id, () => s.permission);
       }
-      _store.setPending(o.incoming.where((s) => s.pending).length);
+      _store.setShares(o);
       if (mounted) setState(() {
         _o = o;
         _busy = false;

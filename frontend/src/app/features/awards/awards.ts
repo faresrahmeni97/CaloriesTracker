@@ -7,6 +7,7 @@ import { BadgeArt, CATEGORY_LABEL, badgeArt, progressOf, progressText, remaining
 import { Medal } from '../../shared/medal';
 import { RecordCard } from '../../shared/record-card';
 import { BadgeDetail } from './badge-detail';
+import { AccountSwitcher } from '../../shared/account-switcher';
 
 type ArtBadge = Achievement & { art: BadgeArt };
 
@@ -16,10 +17,13 @@ const ORDER: AchievementCategory[] = ['challenge', 'activity', 'steps', 'consist
 @Component({
   selector: 'app-awards',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Medal, BadgeDetail, RecordCard, TPipe],
+  imports: [Medal, BadgeDetail, RecordCard, TPipe, AccountSwitcher],
   template: `
     <main class="page">
-      <h1 class="large-title">{{ 'Trophées' | t }}</h1>
+      <header class="page-head">
+        <h1 class="large-title">{{ 'Trophées' | t }}</h1>
+        <app-account-switcher />
+      </header>
 
       @if (data(); as a) {
         <!-- Vitrine : les trois derniers trophées gagnés -->

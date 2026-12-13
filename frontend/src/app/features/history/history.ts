@@ -8,15 +8,19 @@ import { TPipe } from '../../core/i18n/i18n';
 import { addDays, addMonths, formatLongDay, formatMonth, n0, toIso, todayIso, fromIso } from '../../core/util/dates';
 import { ActivityRings } from '../../shared/activity-rings';
 import { dayRings } from '../../shared/day-rings';
+import { AccountSwitcher } from '../../shared/account-switcher';
 
 /** Journal : tous les jours du mois (du plus récent au plus ancien), saisis ou non. */
 @Component({
   selector: 'app-history',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActivityRings, TPipe],
+  imports: [ActivityRings, TPipe, AccountSwitcher],
   template: `
     <main class="page">
-      <h1 class="large-title">{{ 'Journal' | t }}</h1>
+      <header class="page-head">
+        <h1 class="large-title">{{ 'Journal' | t }}</h1>
+        <app-account-switcher />
+      </header>
 
       <div class="nav">
         <button class="icon-btn" type="button" (click)="move(-1)" [attr.aria-label]="'Mois précédent' | t">‹</button>

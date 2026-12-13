@@ -123,6 +123,9 @@ class TrackingStore extends ChangeNotifier {
   /// Demandes d'accès à mon suivi en attente de réponse (badge de l'onglet Profil).
   int pendingShareRequests = 0;
 
+  /// Suivis des autres que j'ai le droit de consulter (partages acceptés) : comptes du sélecteur de l'avatar.
+  List<Share> sharedWithMe = const [];
+
   /// Un écran demande à changer d'onglet (0 Résumé … 5 Profil) ; la coquille l'exécute.
   final tabRequest = ValueNotifier<int?>(null);
 
@@ -179,14 +182,17 @@ class TrackingStore extends ChangeNotifier {
     goals = null;
     selectedDate = todayIso();
     pendingShareRequests = 0;
+    sharedWithMe = const [];
     achievements.reset();
     rings.reset();
     notifyListeners();
   }
 
-  void setPending(int n) {
-    if (pendingShareRequests == n) return;
-    pendingShareRequests = n;
+  /// Met à jour le compteur de demandes et la liste des suivis consultables après une lecture des partages.
+  void setShares(SharesOverview o) {
+    pendingShareRequests = o.incoming.where((s) => s.pending).length;
+    sharedWithMe = o.outgoing.where((s) => !s.pending).toList()
+      ..sort((a, b) => a.owner.displayName.compareTo(b.owner.displayName));
     notifyListeners();
   }
 }

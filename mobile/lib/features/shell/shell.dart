@@ -64,7 +64,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _store.addListener(_onStore);
     _store.tabRequest.addListener(_onTabRequest);
     _onStore();
-    _store.api.getShares().then((o) => _store.setPending(o.incoming.where((s) => s.pending).length)).catchError((_) {});
+    _store.api.getShares().then(_store.setShares).catchError((_) {});
   }
 
   @override

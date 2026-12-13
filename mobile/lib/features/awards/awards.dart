@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/badge_art.dart';
 import '../../shared/medal.dart';
+import '../../shared/account_switcher.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/record_card.dart';
 import '../../shared/ui.dart';
@@ -40,7 +41,7 @@ class AwardsPage extends StatelessWidget {
       },
       topExtra: store.isOther ? 56 : 0,
       children: [
-        LargeTitle(tr('Trophées')),
+        PageTitle(tr('Trophées')),
         if (a == null)
           const Padding(padding: EdgeInsets.only(top: 8), child: Skeleton(height: 160))
         else

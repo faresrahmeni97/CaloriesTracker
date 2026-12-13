@@ -13,6 +13,7 @@ import { describeError } from '../auth/auth-page';
 import { GoalsDraft, draftFrom, toUpsert } from '../onboarding/goals-draft';
 import { ApiKeysSection } from './api-keys-section';
 import { SharingSection } from './sharing-section';
+import { AccountSwitcher } from '../../shared/account-switcher';
 
 interface GoalField {
   key: keyof GoalsDraft;
@@ -56,10 +57,13 @@ type SheetId = 'account' | 'goals' | 'sharing' | 'claude' | 'language' | 'passwo
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, ApiKeysSection, SharingSection, Sheet, ActivityRings, TPipe],
+  imports: [FormsModule, RouterLink, ApiKeysSection, SharingSection, Sheet, ActivityRings, TPipe, AccountSwitcher],
   template: `
     <main class="page">
-      <h1 class="large-title">{{ 'Profil' | t }}</h1>
+      <header class="page-head">
+        <h1 class="large-title">{{ 'Profil' | t }}</h1>
+        <app-account-switcher />
+      </header>
 
       @if (view.viewed(); as v) {
         <section class="card viewing">

@@ -21,6 +21,7 @@ import { CompositionCard } from '../trends/composition-card';
 import { Kpi, KpiCard } from '../trends/kpi-card';
 import { BodyScan } from './body-scan';
 import { WeightJourney } from './weight-journey';
+import { AccountSwitcher } from '../../shared/account-switcher';
 
 const SHORT_DATE = { day: 'numeric', month: 'short' } as const;
 const PILL_DAY = { day: 'numeric' } as const;
@@ -63,21 +64,24 @@ function loadAllWeights(
 @Component({
   selector: 'app-weight-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WeightJourney, BodyScan, KpiCard, CompositionCard, TPipe],
+  imports: [WeightJourney, BodyScan, KpiCard, CompositionCard, AccountSwitcher, TPipe],
   template: `
     <main class="page">
       <div class="title-row">
         <h1 class="large-title">{{ 'Poids' | t }}</h1>
-        @if (canWrite()) {
-          <button
-            type="button"
-            class="plus"
-            (click)="add()"
-            [attr.aria-label]="'Saisir une pesée' | t"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          </button>
-        }
+        <div class="title-actions">
+          @if (canWrite()) {
+            <button
+              type="button"
+              class="plus"
+              (click)="add()"
+              [attr.aria-label]="'Saisir une pesée' | t"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+          }
+          <app-account-switcher />
+        </div>
       </div>
 
       @if (logs(); as logs) {
@@ -213,6 +217,14 @@ function loadAllWeights(
       align-items: center;
       justify-content: space-between;
       margin-bottom: 12px;
+    }
+    .title-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-actions app-account-switcher {
+      margin-bottom: 0;
     }
     .plus {
       appearance: none;

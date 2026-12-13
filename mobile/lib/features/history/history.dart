@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../core/util/dates.dart';
 import '../../shared/activity_rings.dart';
 import '../../shared/count_up.dart';
+import '../../shared/account_switcher.dart';
 import '../../shared/page_scroll.dart';
 import '../../shared/ui.dart';
 import '../entry/entry_editor.dart';
@@ -106,7 +107,7 @@ class _HistoryPageState extends State<HistoryPage> {
       onRefresh: _load,
       topExtra: _store.isOther ? 56 : 0,
       children: [
-        LargeTitle(tr('Journal')),
+        PageTitle(tr('Journal')),
         Padding(
           padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
